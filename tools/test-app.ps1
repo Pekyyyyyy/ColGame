@@ -1,0 +1,60 @@
+param(
+    [string]$Godot = '',
+    [ValidateRange(2,8)][int]$Players = 4,
+    [ValidateRange(0,6)][int]$AI = 0,
+    [int]$Latency = 0,
+    [double]$Loss = 0,
+    [int]$Jitter = 0,
+    [switch]$Screenshot
+)
+$ErrorActionPreference = 'Stop'
+if ($Players + $AI -gt 8) { throw 'Humans and AI together must not exceed 8 actors' }
+. (Join-Path $PSScriptRoot 'godot-path.ps1')
+$Godot = Resolve-ColGameGodot $Godot
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$testData = Join-Path $projectRoot 'build/test-userdata'
+New-Item -ItemType Directory -Force -Path $testData | Out-Null
+$processes = @()
+try {
+    for ($index = 0; $index -lt $Players; $index++) {
+        $report = Join-Path $projectRoot "build/app-$index.json"
+        if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
+        $arguments = @('--path', ('"' + $projectRoot + '"'), '--log-file', "build/app-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
+        if ($Screenshot -and $index -eq 0) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
+        $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
+        if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
+    }
+    foreach ($process in $processes) {
+        if (-not $process.WaitForExit(55000)) { throw 'Application probe timeout' }
+        if ($process.ExitCode -ne 0) { throw "Probe process failed: $($process.ExitCode)" }
+    }
+    $baseline = $null
+    $baselineReports = $null
+    $maximumError = 0.0
+    for ($index = 0; $index -lt $Players; $index++) {
+        $log = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/app-$index.log")
+        $errors = @($log -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|^ERROR:' -and $_ -notmatch 'root certificate store' })
+        if ($errors.Count -gt 0) { throw "Runtime failure in app-$index.log : $($errors[0])" }
+        $result = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/app-$index.json") | ConvertFrom-Json
+        if (-not $result.passed -or $result.reports.Count -ne 2) { throw 'Incomplete rounds' }
+        $summary = @($result.reports | ForEach-Object { $_.result | ConvertTo-Json -Compress -Depth 10 }) -join '|'
+        if ($null -eq $baseline) { $baseline = $summary; $baselineReports = $result.reports } elseif ($summary -ne $baseline) { throw 'Peers disagree on results' }
+        if ($Players + $AI -gt 2) {
+            for ($roundIndex = 0; $roundIndex -lt 2; $roundIndex++) {
+                for ($actorIndex = 0; $actorIndex -lt ($Players + $AI); $actorIndex++) {
+                    $a = $baselineReports[$roundIndex].states[$actorIndex].position
+                    $b = $result.reports[$roundIndex].states[$actorIndex].position
+                    $distance = [Math]::Sqrt([Math]::Pow($a[0] - $b[0], 2) + [Math]::Pow($a[1] - $b[1], 2))
+                    $maximumError = [Math]::Max($maximumError, $distance)
+                }
+            }
+        }
+        foreach ($round in $result.reports) {
+            if ($round.deaths -lt 1) { throw 'Rear collision was not exercised' }
+        }
+    }
+    if ($maximumError -gt 1.0) { throw "Final physics did not converge: $maximumError pixels" }
+    Write-Output "APP PASS: $Players peers + $AI AI, 2 rounds, error $maximumError px, latency $Latency ms / jitter $Jitter ms / loss $Loss percent"
+} finally {
+    foreach ($process in $processes) { if (-not $process.HasExited) { Stop-Process -Id $process.Id } }
+}

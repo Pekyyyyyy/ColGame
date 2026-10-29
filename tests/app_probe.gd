@@ -1,0 +1,159 @@
+extends "res://scripts/main.gd"
+## Exercises the actual room, match, presentation and result flow in separate processes.
+var probe_index := 0
+var expected_players := 2
+var rounds := 2
+var reports: Array = []
+var done_peers: Dictionary = {}
+var _launching := false
+var _age := 0.0
+var _latency := 0
+var _loss := 0.0
+var _jitter := 0
+var _screenshot := false
+var _confirmed_for_probe: Array = []
+var _ai_count := 0
+
+func _ready() -> void:
+	super._ready()
+	bot_mode = true
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--index="): probe_index = int(arg.get_slice("=", 1))
+		if arg.begins_with("--players="): expected_players = int(arg.get_slice("=", 1))
+		if arg.begins_with("--latency="): _latency = int(arg.get_slice("=", 1))
+		if arg.begins_with("--loss="): _loss = float(arg.get_slice("=", 1))
+		if arg.begins_with("--jitter="): _jitter = int(arg.get_slice("=", 1))
+		if arg.begins_with("--ai="): _ai_count = int(arg.get_slice("=", 1))
+		if arg == "--screenshot": _screenshot = true
+	Session.changed.connect(_room_changed)
+	await get_tree().process_frame
+	if _screenshot:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/menu.png")
+	if probe_index == 0:
+		if _latency > 0 or _loss > 0:
+			var proxy = load("res://tests/jitter_proxy.gd").new()
+			add_child(proxy)
+			proxy.hostname = "127.0.0.1"
+			proxy.server_port = Session.PORT
+			proxy._udp_proxy_port = Session.PORT + 1
+			proxy.latency_ms = _latency
+			proxy.packet_loss_percent = _loss
+			proxy.jitter_ms = _jitter
+			proxy._start_udp_proxy()
+		Session.host("Probe 0")
+		for index in _ai_count:
+			Session.change_ai_count(1)
+	else:
+		Session.join("127.0.0.1", "Probe %d" % probe_index, Session.PORT + (1 if _latency > 0 or _loss > 0 else 0))
+
+func _room_changed(snapshot: Dictionary) -> void:
+	if snapshot.phase != "lobby":
+		return
+	if not snapshot.host:
+		if not snapshot.players.get(snapshot.local_id, {}).get("ready", false):
+			Session.set_ready.call_deferred(true)
+	elif Session.human_count() == expected_players and snapshot.players.size() == expected_players + _ai_count and not _launching:
+		for player in snapshot.players.values():
+			if not player.ready:
+				return
+		_launching = true
+		Session.start_round.call_deferred()
+
+func _build_round(ids: Array, number: int) -> void:
+	super._build_round(ids, number)
+	game.rules = game.rules.duplicate()
+	game.rules.round_ticks = 420
+	game.finished.connect(_result)
+	_confirmed_for_probe.clear()
+	game.sound_event.connect(func(event): _confirmed_for_probe.append(event))
+	for actor in game.actors:
+		if actor.command.is_ai:
+			assert(actor.command.get_multiplayer_authority() == 1)
+			assert((actor.command.brain != null) == multiplayer.is_server())
+	# One real rear impact, while remaining bodies exercise ordinary movement.
+	for index in mini(2, game.actors.size()):
+		var actor := game.actors[index]
+		actor.position = Vector2(520 + index * 100, 350)
+		actor.facing = Vector2.RIGHT
+
+func _begin_round(tick: int) -> void:
+	super._begin_round(tick)
+	if NetworkTime.before_tick.is_connected(_scripted_pair_input):
+		NetworkTime.before_tick.disconnect(_scripted_pair_input)
+	NetworkTime.before_tick.connect(_scripted_pair_input)
+	if _screenshot:
+		_capture_game()
+
+func _scripted_pair_input(_delta: float, tick: int) -> void:
+	if not is_instance_valid(game) or game.start_tick < 0:
+		return
+	var actor := game.local_actor()
+	var age := tick - game.start_tick
+	# Let actual AI move, then settle before comparing final physical states.
+	if multiplayer.is_server() and age >= 300:
+		for participant in game.actors:
+			if participant.command.is_ai:
+				participant.command.enabled = false
+	if actor.slot > 1:
+		return
+	actor.command.movement = Vector2.RIGHT if actor.slot == 0 and age >= 0 and age < 80 else Vector2.ZERO
+	actor.command.dash_sequence = 1 if actor.slot == 0 and age >= 10 else 0
+
+func _capture_game() -> void:
+	await get_tree().create_timer(2.4).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://build/game.png")
+
+func _result(result: Dictionary) -> void:
+	var deaths := 0
+	for key in game.seen_events:
+		if ":death:" in key: deaths += 1
+	var states: Array = []
+	for actor in game.actors:
+		var position_value: Vector2 = actor.direct_state.transform.origin
+		states.append({"id": actor.actor_id, "dead": actor.confirmed_dead, "dashes": actor.dash_count, "position": [position_value.x, position_value.y]})
+	# Duplicate delivery must not increment scores or effects.
+	var before := game.scores.duplicate()
+	var event_count := _confirmed_for_probe.size()
+	for event in _confirmed_for_probe.duplicate():
+		game._confirm_event(event)
+	if before != game.scores or event_count != _confirmed_for_probe.size():
+		_fail("duplicate event changed score")
+		return
+	reports.append({"result": result, "deaths": deaths, "states": states, "steps": game.driver.step_count, "replays": game.driver.replay_count})
+	print("APP ROUND ", probe_index, ": ", result)
+	if reports.size() < rounds:
+		if multiplayer.is_server():
+			await get_tree().create_timer(0.8).timeout
+			_launching = false
+			Session.return_to_lobby()
+	else:
+		var file := FileAccess.open("res://build/app-%d.json" % probe_index, FileAccess.WRITE)
+		file.store_string(JSON.stringify({"passed": true, "reports": reports}))
+		file.close()
+		_done.rpc_id(1)
+
+@rpc("any_peer", "call_local", "reliable")
+func _done() -> void:
+	if not multiplayer.is_server(): return
+	var id := multiplayer.get_remote_sender_id()
+	done_peers[1 if id == 0 else id] = true
+	if done_peers.size() == expected_players:
+		_quit.rpc()
+
+@rpc("authority", "call_local", "reliable")
+func _quit() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Session.leave()
+	get_tree().quit()
+
+func _process(delta: float) -> void:
+	_age += delta
+	if _age > 45.0:
+		_fail("timeout phase=" + Session.phase)
+
+func _fail(message: String) -> void:
+	push_error("APP PROBE: " + message)
+	Session.leave()
+	get_tree().quit(1)

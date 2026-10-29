@@ -1,5 +1,80 @@
 extends Node
 
+var ui: ColGameUI
+var game: ColGameMatch
+var bot_mode := false
 
 func _ready() -> void:
-	print("ColGame is ready.")
+	_install_inputs()
+	RenderingServer.set_default_clear_color(Color.BLACK)
+	ui = ColGameUI.new()
+	add_child(ui)
+	ui.solo_requested.connect(Session.start_solo)
+	ui.host_requested.connect(Session.host)
+	ui.join_requested.connect(Session.join)
+	ui.ready_requested.connect(Session.set_ready)
+	ui.start_requested.connect(Session.start_round)
+	ui.ai_count_requested.connect(Session.change_ai_count)
+	ui.leave_requested.connect(Session.leave)
+	ui.lobby_requested.connect(Session.return_to_lobby)
+	Session.changed.connect(ui.show_room)
+	Session.notice.connect(ui.show_notice)
+	Session.round_requested.connect(_build_round)
+	Session.simulation_requested.connect(_begin_round)
+	Session.simulation_stopped.connect(func():
+		if is_instance_valid(game): game._stop_simulation())
+	Session.round_closed.connect(_close_round)
+
+func _build_round(ids: Array, round_id: int) -> void:
+	_close_round()
+	game = ColGameMatch.new()
+	var building_game := game
+	game.name = "Match"
+	add_child(game)
+	game.build(ids, round_id, bot_mode)
+	game.status_changed.connect(ui.show_status)
+	game.finished.connect(ui.show_result)
+	var perception := LocalPerception.new()
+	game.add_child(perception)
+	perception.initialize(game)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(building_game) and building_game == game:
+		if not NetworkTime.is_initial_sync_done():
+			await NetworkTime.after_sync
+		if not is_instance_valid(building_game) or building_game != game:
+			return
+		game.prepare_network()
+		# RPC endpoints must exist on every peer before any state transmission.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_instance_valid(building_game) and building_game == game:
+			Session.round_loaded()
+
+func _begin_round(tick: int) -> void:
+	game.begin(tick)
+
+func _close_round() -> void:
+	if is_instance_valid(game):
+		remove_child(game)
+		game.queue_free()
+		game = null
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		var window := get_window()
+		window.mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_cancel") and Session.phase != "menu":
+		Session.leave()
+
+func _install_inputs() -> void:
+	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE]}
+	for action in actions:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key in actions[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)

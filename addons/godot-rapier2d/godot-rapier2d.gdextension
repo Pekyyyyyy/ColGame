@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "rapier_2d_init"
+compatibility_minimum = 4.7
+
+[libraries]
+windows.debug.x86_64 = "bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll"
+windows.release.x86_64 = "bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll"
+
+[icons]
+Fluid2D = "icons/Fluid2D.svg"
+StateManager2D = "icons/StateManager2D.svg"

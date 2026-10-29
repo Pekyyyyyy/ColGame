@@ -35,6 +35,10 @@ mono_crash.*.json
 *.pck
 *.zip
 
+# Vendored Windows x64 Rapier runtime (checksum recorded in dependencies.lock.json).
+!/addons/godot-rapier2d/bin/
+!/addons/godot-rapier2d/bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll
+
 # 操作系统生成的文件
 .DS_Store
 Thumbs.db

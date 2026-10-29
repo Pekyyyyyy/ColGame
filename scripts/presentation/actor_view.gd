@@ -1,0 +1,52 @@
+extends Node2D
+class_name ActorView
+## Replace this scene/script to use sprites, Skeleton2D, or AnimationTree.
+## All animation code consumes snapshots; it never drives simulation.
+
+var state: ActorState
+var _flash: float = 0.0
+var _seen_events: Dictionary[String, bool] = {}
+
+
+func present(next_state: ActorState) -> void:
+	state = next_state
+	queue_redraw()
+
+
+func play_event(event: Dictionary) -> void:
+	var event_id := str(event.id)
+	if _seen_events.has(event_id):
+		return
+	_seen_events[event_id] = true
+	_flash = 1.0
+
+
+func _process(delta: float) -> void:
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - delta * 4.0)
+		queue_redraw()
+
+
+func _draw() -> void:
+	if state == null:
+		return
+	var tint := state.color.lerp(Color.WHITE, _flash * 0.65)
+	if not state.alive:
+		draw_circle(Vector2.ZERO, 12.0, tint.darkened(0.65), false, 2.0)
+		draw_line(Vector2(-6, -6), Vector2(6, 6), tint, 2.0)
+		draw_line(Vector2(-6, 6), Vector2(6, -6), tint, 2.0)
+		return
+	draw_set_transform(Vector2(0, 9), 0, Vector2(1, 0.45))
+	draw_circle(Vector2.ZERO, 20.0, Color(0.0, 0.0, 0.0, 0.45))
+	draw_set_transform(Vector2.ZERO)
+	var radius := 18.0 + (2.0 if state.action == ActorState.Action.DASH else 0.0)
+	draw_circle(Vector2(0, -5), radius, tint.darkened(0.35))
+	draw_circle(Vector2(0, -8), radius - 2.0, tint)
+	var forward := state.facing.normalized()
+	var side := forward.orthogonal()
+	draw_circle(Vector2(0, -8) + forward * 9 + side * 5, 3.5, Color("101827"))
+	draw_circle(Vector2(0, -8) + forward * 9 - side * 5, 3.5, Color("101827"))
+	# Rear marker is part of the same lit canvas, so it cannot leak in darkness.
+	draw_circle(Vector2(0, -8) - forward * 13, 3.0, Color("ff687b"))
+	if state.action == ActorState.Action.DASH:
+		draw_arc(Vector2(0, -8), 24, forward.angle() - 0.7, forward.angle() + 0.7, 14, Color.WHITE, 2.0, true)

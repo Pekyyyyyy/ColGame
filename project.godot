@@ -14,10 +14,46 @@ config/name="ColGame"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
+[autoload]
+
+NetworkTime="*uid://cnqdxyjptkfvp"
+NetworkTimeSynchronizer="*uid://5rmn2ik3kjo8"
+NetworkRollback="*uid://gas743comroj"
+NetworkEvents="*uid://bdmobxxptryj0"
+NetworkPerformance="*uid://cqgf7aqmjfoa3"
+Session="*res://scripts/network/session.gd"
+
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=2
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="ColGame"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/netfox.internals/plugin.cfg", "res://addons/netfox/plugin.cfg")
+
+[netfox]
+
+general/clear_settings=false
+time/tickrate=60
+time/suppress_offline_peer_warning=true
+rollback/history_limit=120
+rollback/input_redundancy=3
+rollback/input_delay=0
+rollback/display_offset=0
+events/enabled=false
+
+[physics]
+
+2d/physics_engine="Rapier2D"
+2d/default_gravity=0.0
 
 [rendering]
 

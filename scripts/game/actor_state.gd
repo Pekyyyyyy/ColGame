@@ -1,0 +1,17 @@
+extends RefCounted
+class_name ActorState
+## View snapshot; animation implementations must treat it as read-only.
+
+enum Action { IDLE, MOVE, DASH, DEAD }
+
+var actor_id: int
+var position: Vector2
+var velocity: Vector2
+var facing: Vector2
+var action: Action
+var action_start_tick: int
+var action_progress: float
+var action_age_ticks: int
+var cooldown_progress: float
+var alive: bool
+var color: Color

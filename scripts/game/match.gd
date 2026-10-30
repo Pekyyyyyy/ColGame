@@ -8,6 +8,10 @@ signal sound_event(event: Dictionary)
 var rules: GameRules = preload("res://resources/default_rules.tres")
 var actors: Array[PlayerActor] = []
 var arena: ColGameArena
+var world: WorldSimulation
+var monsters: Array[MonsterActor] = []
+var death_records: Dictionary = {}
+var spectator_index := 0
 var driver: ColGamePhysicsDriver
 var round_id: int
 var start_tick := -1
@@ -23,7 +27,9 @@ func build(ids: Array, number: int, bots: bool = false) -> void:
 	round_id = number
 	PhysicsServer2D.space_set_active(get_world_2d().space, false)
 	arena = ColGameArena.new()
+	arena.high_points_enabled = rules.high_points_enabled
 	add_child(arena)
+	arena.prepare_navigation(rules.body_radius)
 	for index in ids.size():
 		var actor := PlayerActor.new()
 		actor.configure(ids[index], index, rules, arena.spawn_position(index), ids[index] < 0)
@@ -32,6 +38,15 @@ func build(ids: Array, number: int, bots: bool = false) -> void:
 		add_child(actor)
 		actors.append(actor)
 		scores[ids[index]] = 0
+	world = WorldSimulation.new()
+	world.initialize(self)
+	add_child(world)
+	if rules.environment_enabled:
+		for index in 2:
+			var monster := MonsterActor.new()
+			monster.configure(world, index, Vector2(400 + index * 352, 576))
+			add_child(monster)
+			monsters.append(monster)
 	if multiplayer.is_server():
 		for actor in actors:
 			if actor.command.is_ai:
@@ -43,12 +58,16 @@ func build(ids: Array, number: int, bots: bool = false) -> void:
 func prepare_network() -> void:
 	driver = ColGamePhysicsDriver.new()
 	add_child(driver)
-	var bodies: Array[Node] = []
-	bodies.assign(actors)
+	var bodies: Array[Node] = [world]
+	bodies.append_array(actors)
+	bodies.append_array(monsters)
 	driver.initialize(self, bodies, 2147483647)
 	driver.stepped.connect(_resolve_contacts)
 	for actor in actors:
 		actor.enable_synchronization()
+	world.enable_synchronization()
+	for monster in monsters:
+		monster.enable_synchronization()
 	NetworkRollback.after_loop.connect(_after_simulation)
 
 
@@ -58,10 +77,25 @@ func begin(tick: int) -> void:
 	driver.arm(tick)
 	for actor in actors:
 		actor.command.bot_start_tick = tick
+		actor.command.game_start_tick = tick
 		if actor.command.brain:
 			actor.command.brain.start_tick = tick
 		actor.synchronizer.visibility_filter.default_visibility = true
 		actor.synchronizer.visibility_filter.update_visibility()
+	for participant in [world] + monsters:
+		participant.synchronizer.visibility_filter.default_visibility = true
+		participant.synchronizer.visibility_filter.update_visibility()
+
+func observed_actor() -> PlayerActor:
+	var local := local_actor()
+	if local and not local.confirmed_dead:
+		return local
+	var living := actors.filter(func(actor): return not actor.confirmed_dead)
+	return living[spectator_index % living.size()] if not living.is_empty() else local
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("spectate"):
+		spectator_index += 1
 
 
 func local_actor() -> PlayerActor:
@@ -72,37 +106,74 @@ func local_actor() -> PlayerActor:
 
 
 func _resolve_contacts(tick: int) -> void:
-	# Collect the whole contact batch before changing any participant's state.
-	var victims: Dictionary = {}
-	var tick_events: Array = []
+	var impacts: Array = []
 	for attacker in actors:
 		if attacker.death_tick >= 0:
 			continue
-		if tick == attacker.dash_until - rules.dash_ticks:
-			tick_events.append(_event("dash", tick, attacker, attacker.applied_dash_sequence))
-		elif tick % rules.sound_interval_ticks == 0 and attacker.direct_state.linear_velocity.length() > 35.0:
-			tick_events.append(_event("step", tick, attacker, tick))
+		if attacker.charge_until == tick + rules.charge_ticks:
+			world.emit_sound("charge", tick, attacker.actor_id, attacker.direct_state.transform.origin, 1.0, attacker.applied_dash_sequence)
+		if tick >= attacker.next_sound_tick and attacker.direct_state.linear_velocity.length() > 8.0 and attacker.transit_until < 0:
+			attacker.next_sound_tick = tick + rules.sound_interval_ticks
+			world.emit_sound("step", tick, attacker.actor_id, attacker.direct_state.transform.origin, 0.45, tick)
 		if tick >= attacker.dash_until:
 			continue
+		var first := 2.0
+		var target: PlayerActor = null
+		var stopped := false
+		for other in actors:
+			if other == attacker or other.death_tick >= 0 or other.height_layer != attacker.height_layer:
+				continue
+			var from: Vector2 = attacker.before_step_position - other.before_step_position
+			var to: Vector2 = attacker.direct_state.transform.origin - other.direct_state.transform.origin
+			var fraction := Geometry2D.segment_intersects_circle(from, to, Vector2.ZERO, rules.body_radius * 2.0 + 0.5)
+			if fraction >= 0 and fraction < first:
+				first = fraction
+				target = other
 		for contact in attacker.direct_state.get_contact_count():
 			var victim = attacker.direct_state.get_contact_collider_object(contact)
-			if victim is not PlayerActor or victim.death_tick >= 0:
-				continue
-			var offset: Vector2 = attacker.before_step_position - victim.before_step_position
-			if rules.is_rear_hit(victim.facing, offset):
-				# Multiple attackers in one tick get one shared kill, one victim event.
-				if not victims.has(victim.actor_id):
-					victims[victim.actor_id] = []
-				if not attacker.actor_id in victims[victim.actor_id]:
-					victims[victim.actor_id].append(attacker.actor_id)
+			if victim is PlayerActor and victim != attacker and victim.death_tick < 0 and victim.height_layer == attacker.height_layer:
+				if first > 1.0:
+					first = 1.0
+					target = victim
+			elif victim is StaticBody2D or victim is MonsterActor:
+				stopped = true
+		if target:
+			# Sweep candidates must still have an unobstructed physical route.
+			if arena.has_clear_path(attacker.before_step_position, target.before_step_position, 0, attacker.height_layer):
+				impacts.append({"attacker": attacker, "target": target, "time": first})
+			stopped = true
+		if stopped:
+			attacker.finish_dash(tick)
+	impacts.sort_custom(func(a, b): return a.time < b.time)
+	var victims: Dictionary = {}
+	var death_times: Dictionary = {}
+	for impact in impacts:
+		var attacker: PlayerActor = impact.attacker
+		var victim: PlayerActor = impact.target
+		if death_times.get(attacker.actor_id, INF) < impact.time - 0.001:
+			continue
+		if death_times.get(victim.actor_id, INF) < impact.time - 0.001:
+			continue
+		if rules.rear_hit_required and not rules.is_rear_hit(victim.facing, attacker.before_step_position - victim.before_step_position):
+			continue
+		death_times[victim.actor_id] = impact.time
+		if not victims.has(victim.actor_id):
+			victims[victim.actor_id] = {"victim": victim.actor_id, "cause": "玩家冲撞", "killers": []}
+		victims[victim.actor_id].killers.append(attacker.actor_id)
+	for death in world.collect_deaths(tick):
+		if not victims.has(death.victim):
+			victims[death.victim] = death
 	for victim in actors:
-		if victims.has(victim.actor_id):
-			victim.death_tick = tick
-			NetworkRollback.mutate(victim, tick)
-			var event := _event("death", tick, victim, 0)
-			event["killers"] = victims[victim.actor_id]
-			tick_events.append(event)
-	events[tick] = tick_events
+		if not victims.has(victim.actor_id):
+			continue
+		victim.death_tick = tick
+		victim.death_cause = victims[victim.actor_id].cause
+		victim.charge_until = -1
+		var event := _event("death", tick, victim, 0)
+		event["killers"] = victims[victim.actor_id].killers
+		event["cause"] = victim.death_cause
+		world.pending_events.append(event)
+	events[tick] = world.pending_events.duplicate(true)
 
 
 func _event(kind: String, tick: int, actor: PlayerActor, sequence: int) -> Dictionary:
@@ -110,7 +181,7 @@ func _event(kind: String, tick: int, actor: PlayerActor, sequence: int) -> Dicti
 
 
 func _after_simulation() -> void:
-	if ended or start_tick < 0 or NetworkTime.tick < start_tick:
+	if ended or start_tick < 0:
 		return
 	# Only final input-backed ticks may create irreversible gameplay events.
 	if multiplayer.is_server():
@@ -126,7 +197,10 @@ func _after_simulation() -> void:
 				for actor in actors:
 					if not actor.confirmed_dead:
 						survivors.append(actor.actor_id)
-				_finish.rpc({"round": round_id, "survivors": survivors, "scores": scores, "tick": tick})
+				var final_states: Dictionary = {}
+				for participant in [world] + actors + monsters:
+					final_states[participant.name] = participant.synchronizer.snapshot_at(tick + 1)
+				_finish.rpc({"round": round_id, "survivors": survivors, "scores": scores, "tick": tick, "elapsed": (tick - start_tick) / 60.0, "deaths": death_records.duplicate(true)}, final_states)
 				break
 	for tick in events.keys():
 		if tick < NetworkRollback.history_start:
@@ -134,7 +208,20 @@ func _after_simulation() -> void:
 	if NetworkTime.tick != _last_status:
 		_last_status = NetworkTime.tick
 		var local := local_actor()
-		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "tick": NetworkTime.tick})
+		var observed := observed_actor()
+		var pad_time := 0.0
+		var interaction := ""
+		if observed and rules.high_points_enabled:
+			if observed.platform_index >= 0:
+				pad_time = maxf(0, (world.frame.pads[observed.platform_index].end - NetworkTime.tick) / 60.0)
+				interaction = "E 离开高点"
+			else:
+				for index in arena.platforms.size():
+					for side in 2:
+						if observed.direct_state.transform.origin.distance_to(arena.ladder_position(index, side)) < 35:
+							var remaining: float = (world.frame.pads[index].cooldown - NetworkTime.tick) / 60.0
+							interaction = "高点冷却 %.1f 秒" % remaining if remaining > 0 else "E 攀登高点"
+		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": interaction, "observer": observed.actor_id if observed else 0})
 
 
 @rpc("authority", "call_local", "reliable")
@@ -147,7 +234,9 @@ func _confirm_event(event: Dictionary) -> void:
 			actor.view.play_event(event)
 			if event.type == "death":
 				actor.confirmed_dead = true
+				actor.confirmed_death_tick = event.tick
 	if event.type == "death":
+		death_records[event.actor] = {"cause": event.get("cause", "玩家冲撞"), "time": (event.tick - start_tick) / 60.0, "killers": event.killers}
 		for id in event.killers:
 			scores[id] += 1
 	sound_event.emit(event)
@@ -162,12 +251,21 @@ func _alive_count() -> int:
 
 
 @rpc("authority", "call_local", "reliable")
-func _finish(result: Dictionary) -> void:
+func _finish(result: Dictionary, final_states: Dictionary) -> void:
 	if ended:
 		return
 	ended = true
 	# Deferred: never disconnect rollback callbacks while the loop is emitting.
-	_stop_simulation.call_deferred()
+	_complete_round.call_deferred(result, final_states)
+
+func _complete_round(result: Dictionary, final_states: Dictionary) -> void:
+	_stop_simulation()
+	# End on the committed tick. Clients may otherwise freeze different future
+	# predictions while a moving monster is still pushing a participant.
+	for participant in [world] + actors + monsters:
+		participant.synchronizer.restore_snapshot(final_states[participant.name])
+	for actor in actors:
+		actor._capture_display()
 	finished.emit(result)
 
 

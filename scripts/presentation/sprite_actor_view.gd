@@ -6,7 +6,7 @@ class_name SpriteActorView
 
 func present(next_state: ActorState) -> void:
 	state = next_state
-	var animation: StringName = [&"idle", &"move", &"dash", &"dead"][state.action]
+	var animation: StringName = [&"idle", &"move", &"dash", &"dead", &"charge", &"climb"][state.action]
 	if not sprite.sprite_frames.has_animation(animation):
 		animation = &"idle"
 	sprite.animation = animation

@@ -58,11 +58,19 @@ func _room_changed(snapshot: Dictionary) -> void:
 			if not player.ready:
 				return
 		_launching = true
+		# Changing a rule must preserve readiness and reach every peer before loading.
+		Session.update_settings({"zone": not Session.settings.zone})
+		for player in Session.roster.values():
+			if not player.ready:
+				_fail("changing room settings cleared readiness")
+				return
 		Session.start_round.call_deferred()
 
 func _build_round(ids: Array, number: int) -> void:
+	if Session.settings.zone != (number % 2 == 0):
+		_fail("updated room settings did not reach peer before loading")
+		return
 	super._build_round(ids, number)
-	game.rules = game.rules.duplicate()
 	game.rules.round_ticks = 420
 	game.finished.connect(_result)
 	_confirmed_for_probe.clear()
@@ -71,11 +79,12 @@ func _build_round(ids: Array, number: int) -> void:
 		if actor.command.is_ai:
 			assert(actor.command.get_multiplayer_authority() == 1)
 			assert((actor.command.brain != null) == multiplayer.is_server())
-	# One real rear impact, while remaining bodies exercise ordinary movement.
+	# One real charged impact, while remaining bodies exercise ordinary movement.
 	for index in mini(2, game.actors.size()):
 		var actor := game.actors[index]
-		actor.position = Vector2(520 + index * 100, 350)
+		actor.position = Vector2(520 + index * 100, 520)
 		actor.facing = Vector2.RIGHT
+		actor.command.aim = Vector2.RIGHT
 
 func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
@@ -98,6 +107,7 @@ func _scripted_pair_input(_delta: float, tick: int) -> void:
 	if actor.slot > 1:
 		return
 	actor.command.movement = Vector2.RIGHT if actor.slot == 0 and age >= 0 and age < 80 else Vector2.ZERO
+	actor.command.aim = Vector2.RIGHT
 	actor.command.dash_sequence = 1 if actor.slot == 0 and age >= 10 else 0
 
 func _capture_game() -> void:
@@ -144,13 +154,15 @@ func _done() -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _quit() -> void:
-	await get_tree().create_timer(0.5).timeout
+	# Keep the proxy alive for reliable retransmission, then close the host
+	# before clients so ENet does not relay seven simultaneous client teardowns.
+	await get_tree().create_timer(4.0 if multiplayer.is_server() else 5.0).timeout
 	Session.leave()
 	get_tree().quit()
 
 func _process(delta: float) -> void:
 	_age += delta
-	if _age > 45.0:
+	if _age > 55.0:
 		_fail("timeout phase=" + Session.phase)
 
 func _fail(message: String) -> void:

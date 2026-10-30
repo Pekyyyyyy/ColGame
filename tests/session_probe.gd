@@ -13,7 +13,7 @@ func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
 	was_playing = true
 	if (mode == "host-leaves" and probe_index == 0) or (mode == "client-leaves" and probe_index == 1):
-		await get_tree().create_timer(2.5).timeout
+		await get_tree().create_timer(6.0).timeout
 		Session.leave()
 
 func _result(_data: Dictionary) -> void:

@@ -5,7 +5,7 @@ class_name TimelineActorView
 
 func present(next_state: ActorState) -> void:
 	state = next_state
-	var animation: StringName = [&"idle", &"move", &"dash", &"dead"][state.action]
+	var animation: StringName = [&"idle", &"move", &"dash", &"dead", &"charge", &"climb"][state.action]
 	if not animator.has_animation(animation):
 		return
 	if animator.current_animation != animation:

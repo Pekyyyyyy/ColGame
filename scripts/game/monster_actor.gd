@@ -1,0 +1,54 @@
+extends NetworkRigidBody2D
+class_name MonsterActor
+
+var index: int
+var world: Node
+var synchronizer: RollbackSynchronizer
+var before_step_position: Vector2
+
+func configure(owner_world: Node, number: int, point: Vector2) -> void:
+	world = owner_world
+	index = number
+	name = "Monster_%d" % number
+	position = point
+	mass = 2.0
+	gravity_scale = 0
+	lock_rotation = true
+	can_sleep = false
+	collision_layer = 2
+	collision_mask = 3
+	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
+	var shape := CircleShape2D.new()
+	shape.radius = 14
+	var collider := CollisionShape2D.new()
+	collider.shape = shape
+	add_child(collider)
+
+func enable_synchronization() -> void:
+	synchronizer = SpaceRollbackSynchronizer.new()
+	synchronizer.name = "Rollback"
+	synchronizer.root = self
+	synchronizer.state_properties = [":physics_state"]
+	synchronizer.enable_prediction = true
+	synchronizer.visibility_filter.default_visibility = false
+	add_child(synchronizer)
+
+func _rollback_tick(_delta: float, _tick: int, _fresh: bool) -> void:
+	pass
+
+func _physics_rollback_tick(_delta: float, _tick: int) -> void:
+	before_step_position = direct_state.transform.origin
+	var mind: Dictionary = world.frame.monsters[index]
+	var velocity: Vector2 = mind.velocity
+	apply_central_force((velocity - direct_state.linear_velocity) * mass * 12.0)
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+func _draw() -> void:
+	draw_colored_polygon(PackedVector2Array([Vector2(-14, 8), Vector2(-10, -12), Vector2(0, -7), Vector2(10, -12), Vector2(14, 8)]), Color("cd727c"))
+	var mind: Dictionary = world.frame.monsters[index]
+	if mind.phase in ["warning", "attack"]:
+		var direction: Vector2 = mind.direction
+		var side := direction.orthogonal() * 12.8
+		draw_colored_polygon(PackedVector2Array([-side, side, direction * 38.4 + side, direction * 38.4 - side]), Color(1, 0.3, 0.35, 0.5))

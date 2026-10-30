@@ -3,6 +3,8 @@ class_name PlayerCommand
 ## Input ownership belongs to one peer; actor state remains host-owned.
 
 var movement: Vector2 = Vector2.ZERO
+var aim: Vector2 = Vector2.RIGHT
+var interact_sequence: int = 0
 var dash_sequence: int = 0
 var enabled: bool = true
 var is_ai := false
@@ -10,6 +12,8 @@ var brain: SimpleAI
 var bot_slot: int = -1
 var bot_start_tick: int = 0
 var _requested_sequence: int = 0
+var _interact_requested: int = 0
+var game_start_tick := 2147483647
 
 
 func _ready() -> void:
@@ -17,6 +21,10 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if NetworkTime.tick < game_start_tick:
+		return
+	if enabled and not is_ai and is_multiplayer_authority() and event.is_action_pressed("interact") and not event.is_echo():
+		_interact_requested += 1
 	if enabled and not is_ai and is_multiplayer_authority() and event.is_action_pressed("dash") and not event.is_echo():
 		_requested_sequence += 1
 
@@ -24,20 +32,30 @@ func _unhandled_input(event: InputEvent) -> void:
 func _gather(_delta: float, tick: int) -> void:
 	if not is_multiplayer_authority():
 		return
-	if not enabled:
+	if not enabled or tick < game_start_tick:
 		movement = Vector2.ZERO
 	elif is_ai:
 		# Decisions run once during input gathering. Rollback replays these commands.
 		movement = brain.gather(tick) if brain else Vector2.ZERO
 		if brain and brain.request_dash:
 			_requested_sequence += 1
+		if brain:
+			aim = brain.aim
+			if brain.request_interact:
+				_interact_requested += 1
 	elif bot_slot >= 0:
 		var age := tick - bot_start_tick
 		movement = Vector2.from_angle(float(bot_slot) * TAU / 8.0 + PI) if age >= 0 and age < 240 else Vector2.ZERO
 		_requested_sequence = 1 if age >= 80 else 0
+		aim = movement.normalized() if not movement.is_zero_approx() else aim
 	else:
 		movement = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO
+		var body := get_parent() as Node2D
+		var offset := body.get_global_mouse_position() - body.global_position
+		if offset.length_squared() > 1.0:
+			aim = offset.normalized()
 	dash_sequence = _requested_sequence
+	interact_sequence = _interact_requested
 
 
 func _exit_tree() -> void:

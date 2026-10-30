@@ -8,7 +8,9 @@ signal round_closed
 signal notice(message: String)
 
 const PORT := 24870
-const BUILD := "colgame-4/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-5/netfox-1.35.3/rapier-0.36.0"
+const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var roster: Dictionary = {}
 var phase := "menu"
 var round_id := 0
@@ -24,8 +26,10 @@ var _awaiting_registration := false
 
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(_connected)
-	multiplayer.connection_failed.connect(func(): leave("连接失败，请检查 IP、端口和防火墙。"))
-	multiplayer.server_disconnected.connect(func(): leave("房主已退出，房间已关闭。"))
+	multiplayer.connection_failed.connect(func():
+		if _peer: leave("连接失败，请检查 IP、端口和防火墙。"))
+	multiplayer.server_disconnected.connect(func():
+		if _peer: leave("房主已退出，房间已关闭。"))
 	multiplayer.peer_disconnected.connect(_disconnected)
 
 
@@ -55,7 +59,15 @@ func start_solo(display_name: String) -> void:
 		_insert_ai()
 	NetworkTime.start()
 	_publish()
-	start_round.call_deferred()
+	# Offline and LAN share the settings/lobby step; starting is explicit.
+
+func update_settings(changes: Dictionary) -> void:
+	if not multiplayer.is_server() or phase != "lobby":
+		return
+	for key in DEFAULT_SETTINGS:
+		if changes.has(key):
+			settings[key] = bool(changes[key])
+	_publish()
 
 
 func human_count() -> int:
@@ -103,6 +115,8 @@ func join(address: String, display_name: String, port: int = PORT) -> void:
 
 
 func _connected() -> void:
+	if _peer == null:
+		return
 	await NetworkTime.start()
 	# Other clients may publish the lobby while this peer is still syncing.
 	# A received room snapshot must not suppress this peer's registration.
@@ -188,7 +202,7 @@ func _loaded_request() -> void:
 	if _loaded.size() == human_count():
 		phase = "playing"
 		_publish()
-		_start_simulation.rpc(NetworkTime.tick + (120 if human_count() > 1 else 3))
+		_start_simulation.rpc(NetworkTime.tick + 300)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -251,7 +265,12 @@ func _close_round() -> void:
 
 
 func _disconnected(id: int) -> void:
-	if not multiplayer.is_server() or not roster.has(id):
+	# ENet can report several disconnects in one poll. Broadcast only after
+	# that poll has removed every disconnected packet peer from its channel map.
+	_handle_disconnected.call_deferred(id)
+
+func _handle_disconnected(id: int) -> void:
+	if _peer == null or not roster.has(id) or not multiplayer.is_server():
 		return
 	roster.erase(id)
 	if phase == "settling":
@@ -276,6 +295,7 @@ func leave(message: String = "") -> void:
 	_closing_round = false
 	_awaiting_registration = false
 	roster.clear()
+	settings = DEFAULT_SETTINGS.duplicate()
 	phase = "menu"
 	_publish()
 	if not message.is_empty():
@@ -284,18 +304,19 @@ func leave(message: String = "") -> void:
 
 func _publish() -> void:
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and phase != "menu":
-		_room_state.rpc(roster, phase)
+		_room_state.rpc(roster, phase, settings)
 	else:
-		_room_state(roster, phase)
+		_room_state(roster, phase, settings)
 
 
 @rpc("authority", "call_local", "reliable")
-func _room_state(players: Dictionary, room_phase: String) -> void:
+func _room_state(players: Dictionary, room_phase: String, room_settings: Dictionary = DEFAULT_SETTINGS) -> void:
+	settings = room_settings.duplicate()
 	roster = players.duplicate(true)
 	if roster.has(multiplayer.get_unique_id()):
 		_awaiting_registration = false
 	phase = room_phase
-	changed.emit({"players": roster.duplicate(true), "phase": phase, "host": multiplayer.is_server(), "local_id": multiplayer.get_unique_id(), "offline": offline_mode})
+	changed.emit({"players": roster.duplicate(true), "phase": phase, "settings": settings.duplicate(), "host": multiplayer.is_server(), "local_id": multiplayer.get_unique_id(), "offline": offline_mode})
 
 
 func _process(_delta: float) -> void:

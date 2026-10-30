@@ -13,6 +13,7 @@ var host_mode: bool = false
 var reported: bool = false
 var report_tick: int = 0
 var confirmed_samples: Dictionary = {}
+var completed_peers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -117,7 +118,26 @@ func _finish(data: Dictionary) -> void:
 	print("M0_NETWORK ", JSON.stringify(data))
 	var file := FileAccess.open(result_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
 	NetworkTime.stop()
 	if is_instance_valid(driver):
 		driver.shutdown()
-	get_tree().quit(0 if data.get("passed", false) else 1)
+	if not data.get("passed", false):
+		get_tree().quit(1)
+		return
+	# Neither peer may close the connection while the other is one tick short
+	# of sampling; both simulations must be stopped before transport teardown.
+	_probe_done.rpc_id(1)
+
+@rpc("any_peer", "call_local", "reliable")
+func _probe_done() -> void:
+	if not multiplayer.is_server(): return
+	var sender := multiplayer.get_remote_sender_id()
+	completed_peers[1 if sender == 0 else sender] = true
+	if completed_peers.size() == 2:
+		_quit_probe.rpc()
+
+@rpc("authority", "call_local", "reliable")
+func _quit_probe() -> void:
+	await get_tree().create_timer(1.0 if host_mode else 0.25).timeout
+	get_tree().quit()

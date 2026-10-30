@@ -19,13 +19,13 @@ try {
     for ($index = 0; $index -lt $Players; $index++) {
         $report = Join-Path $projectRoot "build/app-$index.json"
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
-        $arguments = @('--path', ('"' + $projectRoot + '"'), '--log-file', "build/app-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
+        $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/app-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
         if ($Screenshot -and $index -eq 0) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
         $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
         if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
     }
     foreach ($process in $processes) {
-        if (-not $process.WaitForExit(55000)) { throw 'Application probe timeout' }
+        if (-not $process.WaitForExit(60000)) { throw 'Application probe timeout' }
         if ($process.ExitCode -ne 0) { throw "Probe process failed: $($process.ExitCode)" }
     }
     $baseline = $null
@@ -50,7 +50,7 @@ try {
             }
         }
         foreach ($round in $result.reports) {
-            if ($round.deaths -lt 1) { throw 'Rear collision was not exercised' }
+            if ($round.deaths -lt 1) { throw 'Confirmed elimination was not exercised' }
         }
     }
     if ($maximumError -gt 1.0) { throw "Final physics did not converge: $maximumError pixels" }

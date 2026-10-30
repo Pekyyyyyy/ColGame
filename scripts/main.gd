@@ -17,6 +17,8 @@ func _ready() -> void:
 	ui.ai_count_requested.connect(Session.change_ai_count)
 	ui.leave_requested.connect(Session.leave)
 	ui.lobby_requested.connect(Session.return_to_lobby)
+	ui.settings_requested.connect(Session.update_settings)
+	ui.setup_requested.connect(_setup_room)
 	Session.changed.connect(ui.show_room)
 	Session.notice.connect(ui.show_notice)
 	Session.round_requested.connect(_build_round)
@@ -25,18 +27,41 @@ func _ready() -> void:
 		if is_instance_valid(game): game._stop_simulation())
 	Session.round_closed.connect(_close_round)
 
+func _setup_room(mode: int, address: String, display_name: String, ai_count: int, options: Dictionary) -> void:
+	ai_count = clampi(ai_count, 1 if mode == 0 else 0, 7)
+	if mode == 2:
+		Session.join(address, display_name)
+		return
+	if mode == 0:
+		Session.start_solo(display_name)
+	else:
+		Session.host(display_name)
+	if Session.phase != "lobby":
+		return
+	Session.update_settings(options)
+	while Session.roster.size() - Session.human_count() != ai_count:
+		Session.change_ai_count(1 if Session.roster.size() - Session.human_count() < ai_count else -1)
+	if mode == 0:
+		Session.start_round()
+
 func _build_round(ids: Array, round_id: int) -> void:
 	_close_round()
 	game = ColGameMatch.new()
 	var building_game := game
 	game.name = "Match"
 	add_child(game)
+	game.rules = game.rules.duplicate()
+	game.rules.rear_hit_required = Session.settings.rear_hit
+	game.rules.environment_enabled = Session.settings.environment
+	game.rules.high_points_enabled = Session.settings.high_points
+	game.rules.zone_enabled = Session.settings.zone
 	game.build(ids, round_id, bot_mode)
 	game.status_changed.connect(ui.show_status)
 	game.finished.connect(ui.show_result)
-	var perception := LocalPerception.new()
-	game.add_child(perception)
-	perception.initialize(game)
+	if DisplayServer.get_name() != "headless":
+		var perception := LocalPerception.new()
+		game.add_child(perception)
+		perception.initialize(game)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if is_instance_valid(building_game) and building_game == game:
@@ -67,9 +92,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("ui_cancel") and Session.phase != "menu":
 		Session.leave()
+	elif event.is_action_pressed("ui_cancel") and ui.page == "setup":
+		ui.show_menu()
 
 func _install_inputs() -> void:
-	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE]}
+	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE], "interact": [KEY_E], "spectate": [KEY_TAB]}
 	for action in actions:
 		if InputMap.has_action(action):
 			continue

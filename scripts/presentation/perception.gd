@@ -13,9 +13,11 @@ var _tones: Dictionary = {}
 var _excluded_bodies: Array[RID] = []
 var enemy_marks: Dictionary = {}
 var _previous_positions: Dictionary = {}
-var _next_step: Dictionary = {}
 var _next_enemy_mark: Dictionary = {}
 var _elapsed := 0.0
+var _cone: ImageTexture
+var _circle: ImageTexture
+var _played: Dictionary = {}
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 
 func initialize(game: ColGameMatch) -> void:
@@ -23,7 +25,7 @@ func initialize(game: ColGameMatch) -> void:
 	observer = game.local_actor()
 	# Keep the same physical arena on every aspect ratio. UI lives in CanvasLayer.
 	camera = Camera2D.new()
-	camera.position = Vector2(640, 360)
+	camera.position = observer.position
 	add_child(camera)
 	get_viewport().size_changed.connect(_fit_camera)
 	_fit_camera()
@@ -33,7 +35,9 @@ func initialize(game: ColGameMatch) -> void:
 	darkness.color = Color.BLACK
 	add_child(darkness)
 	light = PointLight2D.new()
-	light.texture = _cone_texture(game.rules.view_cone_degrees)
+	_cone = _cone_texture(game.rules.view_cone_degrees)
+	_circle = _cone_texture(360.0)
+	light.texture = _cone
 	light.texture_scale = game.rules.view_distance / 256.0
 	light.shadow_enabled = true
 	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
@@ -49,18 +53,31 @@ func initialize(game: ColGameMatch) -> void:
 	observer.view.material = unshaded
 	z_index = 2000
 	game.sound_event.connect(play_event)
-	for kind in ["step", "dash", "death"]:
+	for kind in ["step", "dash", "charge", "death", "monster", "monster_step", "trap"]:
 		_tones[kind] = _tone(kind)
 
 func _process(delta: float) -> void:
+	var next_observer := match_node.observed_actor()
+	if next_observer != observer and is_instance_valid(next_observer):
+		if is_instance_valid(observer):
+			observer.view.material = null
+		observer = next_observer
+		observer.view.material = material
+		waves.clear()
+		enemy_marks.clear()
 	if not is_instance_valid(observer):
 		return
 	light.global_position = observer.view.global_position
 	light.global_rotation = observer.facing.angle()
+	var elevated := observer.has_elevated_vision(NetworkTime.tick)
+	light.texture = _circle if elevated else _cone
+	light.texture_scale = (match_node.rules.elevated_view_distance if elevated else match_node.rules.view_distance) / 256.0
+	light.shadow_item_cull_mask = 2 if elevated else 1
+	camera.position = observer.view.global_position
 	listener.global_position = light.global_position
-	if observer.dash_count > _predicted_dash:
-		_predicted_dash = observer.dash_count
-		play_event({"id": "%d:dash:%d:%d" % [match_node.round_id, observer.actor_id, observer.applied_dash_sequence], "type": "dash", "actor": observer.actor_id, "position": observer.view.global_position, "intensity": 1.0, "tick": NetworkTime.tick})
+	if observer == match_node.local_actor() and observer.charge_count > _predicted_dash:
+		_predicted_dash = observer.charge_count
+		play_event({"id": "%d:charge:%d:%d" % [match_node.round_id, observer.actor_id, observer.applied_dash_sequence], "type": "charge", "actor": observer.actor_id, "position": observer.view.global_position, "intensity": 1.0, "tick": NetworkTime.tick})
 	_advance_echoes(delta)
 
 func _advance_echoes(delta: float) -> void:
@@ -76,9 +93,23 @@ func _advance_echoes(delta: float) -> void:
 		var position := actor.view.global_position
 		targets.append({"id": actor.actor_id, "previous": _previous_positions.get(actor.actor_id, position), "position": position, "radius": actor.rules.body_radius})
 		_previous_positions[actor.actor_id] = position
+	for monster in match_node.monsters:
+		var point: Vector2 = monster.global_position
+		var id: int = -100 - monster.index
+		targets.append({"id": id, "kind": "monster", "position": point, "previous": _previous_positions.get(id, point), "radius": 14.0})
+		_previous_positions[id] = point
+	if match_node.rules.environment_enabled:
+		for index in match_node.arena.traps.size():
+			var point: Vector2 = match_node.arena.traps[index]
+			targets.append({"id": -200 - index, "kind": "trap", "position": point, "previous": point, "radius": 19.2})
 	for wave in waves:
-		for hit in wave.advance(delta, targets):
-			if hit.id == observer.actor_id or hit.age >= match_node.rules.echo_enemy_hold or _elapsed < _next_enemy_mark.get(hit.id, -1.0):
+		var hits: Array = wave.advance(delta, targets)
+		if hits.any(func(hit): return hit.id == observer.actor_id):
+			wave.audible = true
+		for hit in hits:
+			if hit.id == observer.actor_id:
+				_play_audio(wave.event)
+			if not wave.audible or hit.id == observer.actor_id or hit.age >= match_node.rules.echo_enemy_hold or _elapsed < _next_enemy_mark.get(hit.id, -1.0):
 				continue
 			enemy_marks[hit.id] = hit
 			_next_enemy_mark[hit.id] = _elapsed - hit.age + match_node.rules.echo_enemy_cooldown
@@ -87,7 +118,7 @@ func _advance_echoes(delta: float) -> void:
 
 func _fit_camera() -> void:
 	var viewport_size := get_viewport_rect().size
-	var fit := minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
+	var fit := minf(viewport_size.x / 960.0, viewport_size.y / 720.0)
 	camera.zoom = Vector2.ONE * fit
 	camera.force_update_scroll()
 
@@ -95,12 +126,16 @@ func play_event(event: Dictionary) -> void:
 	if seen.has(event.id) or not is_instance_valid(observer):
 		return
 	seen[event.id] = true
-	var distance := observer.view.global_position.distance_to(event.position)
-	if distance > match_node.rules.hearing_distance * event.intensity:
-		return
 	_emit_wave(event)
+	if event.actor == observer.actor_id:
+		_play_audio(event)
+
+func _play_audio(event: Dictionary) -> void:
+	if _played.has(event.id):
+		return
+	_played[event.id] = true
 	var player := AudioStreamPlayer2D.new()
-	player.stream = _tones[event.type]
+	player.stream = _tones.get(event.type, _tones.step)
 	player.position = event.position
 	player.max_distance = match_node.rules.hearing_distance
 	player.volume_db = -13.0 if event.type == "step" else -6.0
@@ -109,33 +144,26 @@ func play_event(event: Dictionary) -> void:
 	player.play()
 
 func _emit_wave(event: Dictionary) -> void:
-	var emitter: int = event.get("actor", 0)
-	if event.type == "step" and _elapsed < _next_step.get(emitter, -1.0):
-		return
 	var rules := match_node.rules
-	_next_step[emitter] = _elapsed + rules.echo_step_interval
-	# One footstep trace per emitter; louder actions replace its old footstep.
-	waves = waves.filter(func(wave): return wave.kind != "step" or wave.emitter_id != emitter)
-	var step_indexes: Array[int] = []
-	for index in waves.size():
-		if waves[index].kind == "step":
-			step_indexes.append(index)
-	if event.type == "step" and step_indexes.size() >= rules.echo_max_step_pulses:
-		waves.remove_at(step_indexes[0])
-	elif waves.size() >= rules.echo_max_pulses:
-		if not step_indexes.is_empty():
-			waves.remove_at(step_indexes[0])
-		elif event.type == "step":
-			return
-		else:
-			waves.pop_front()
+	# Retain every wave for contact detection. Only drawing is budgeted below.
 	var pulse = EchoPulse.new()
 	pulse.initialize(get_world_2d().direct_space_state, event, rules, _excluded_bodies)
+	pulse.audible = event.actor == observer.actor_id
 	waves.append(pulse)
 
 func _draw() -> void:
-	for wave in waves:
-		var tint := Color("ff8197") if wave.kind == "death" else Color("f1f5fa")
+	if match_node == null:
+		return
+	if match_node.start_tick >= 0 and match_node.rules.zone_enabled:
+		var radius := match_node.rules.safe_radius(NetworkTime.tick - match_node.start_tick)
+		if radius > 0:
+			draw_arc(ColGameArena.CENTER, radius, 0, TAU, 128, Color("c37e6a"), 2.0, true)
+		if is_instance_valid(observer) and observer.outside_since >= 0:
+			var point := observer.view.global_position
+			var direction := point.direction_to(ColGameArena.CENTER)
+			draw_line(point + direction * 25, point + direction * 60, Color("ffd17a"), 3)
+	for wave in displayed_waves():
+		var tint := Color("ff8197") if wave.kind in ["death", "monster"] else Color("ffc46f") if wave.kind == "trap" else Color("a5dce8") if wave.kind == "charge" else Color("f1f5fa")
 		var fade := pow(clampf(1.0 - wave.age * wave.speed / (wave.distance + wave.trail_length), 0.0, 1.0), 0.6)
 		var batches: Array[PackedVector2Array] = wave.visible_lines()
 		for bounce in batches.size():
@@ -149,12 +177,26 @@ func _draw() -> void:
 			draw_multiline(impacts, tint, 1.0, true)
 	for mark in enemy_marks.values():
 		var progress: float = mark.age / match_node.rules.echo_enemy_hold
-		var tint := Color("efbb76")
-		tint.a = (1.0 - progress) * 0.85
-		var angle: float = mark.normal.angle()
-		# Contact-side echo only: a fixed last-known contour, not a lit actor.
-		draw_arc(mark.position, mark.radius + 2.0, angle - 1.0, angle + 1.0, 14, tint, 1.8, true)
+		var tint := Color("efbb76") if mark.get("kind", "player") == "player" else Color("ef7b79")
+		tint.a = (1.0 - progress) * (1.0 if mark.age < 0.12 else 0.6)
+		# A fixed contact snapshot never tracks the actor's subsequent position.
+		draw_arc(mark.position, mark.radius + 2.0, 0, TAU, 24, tint, 1.5, true)
 		draw_circle(mark.point, 1.6, tint)
+
+func displayed_waves() -> Array:
+	var selected: Array = []
+	var candidates := waves.duplicate()
+	candidates = candidates.filter(func(wave): return wave.audible)
+	candidates.reverse()
+	for wave in candidates:
+		if wave.kind not in ["step", "monster_step"] and selected.size() < match_node.rules.echo_max_pulses:
+			selected.append(wave)
+	var steps := 0
+	for wave in candidates:
+		if wave.kind in ["step", "monster_step"] and steps < match_node.rules.echo_max_step_pulses and selected.size() < match_node.rules.echo_max_pulses:
+			selected.append(wave)
+			steps += 1
+	return selected
 
 func _cone_texture(degrees: float) -> ImageTexture:
 	var image := Image.create(512, 512, false, Image.FORMAT_RGBA8)
@@ -173,7 +215,8 @@ func _tone(kind: String) -> AudioStreamWAV:
 	stream.mix_rate = 22050
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	var duration := 0.07 if kind == "step" else 0.18
-	var frequency := 180.0 if kind == "step" else 430.0 if kind == "dash" else 90.0
+	var frequencies := {"step": 180.0, "charge": 520.0, "dash": 430.0, "monster_step": 110.0, "monster": 240.0, "trap": 820.0, "death": 90.0}
+	var frequency: float = frequencies[kind]
 	var samples := int(duration * stream.mix_rate)
 	var data := PackedByteArray()
 	data.resize(samples * 2)

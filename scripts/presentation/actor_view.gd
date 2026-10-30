@@ -39,7 +39,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 9), 0, Vector2(1, 0.45))
 	draw_circle(Vector2.ZERO, 20.0, Color(0.0, 0.0, 0.0, 0.45))
 	draw_set_transform(Vector2.ZERO)
-	var radius := 18.0 + (2.0 if state.action == ActorState.Action.DASH else 0.0)
+	var radius := state.radius + (2.0 if state.action == ActorState.Action.DASH else 0.0)
 	draw_circle(Vector2(0, -5), radius, tint.darkened(0.35))
 	draw_circle(Vector2(0, -8), radius - 2.0, tint)
 	var forward := state.facing.normalized()
@@ -47,6 +47,10 @@ func _draw() -> void:
 	draw_circle(Vector2(0, -8) + forward * 9 + side * 5, 3.5, Color("101827"))
 	draw_circle(Vector2(0, -8) + forward * 9 - side * 5, 3.5, Color("101827"))
 	# Rear marker is part of the same lit canvas, so it cannot leak in darkness.
-	draw_circle(Vector2(0, -8) - forward * 13, 3.0, Color("ff687b"))
+	if state.action == ActorState.Action.CHARGE:
+		draw_arc(Vector2.ZERO, radius + 8, -PI / 2, -PI / 2 + TAU * state.action_progress, 32, Color("ffd17a"), 2, true)
+		draw_line(Vector2.ZERO, forward * 45, Color("ffd17a"), 2)
+	if state.action == ActorState.Action.CLIMB:
+		draw_arc(Vector2.ZERO, radius + 6, 0, TAU, 24, Color("a8d8e7"), 1.5, true)
 	if state.action == ActorState.Action.DASH:
 		draw_arc(Vector2(0, -8), 24, forward.angle() - 0.7, forward.angle() + 0.7, 14, Color.WHITE, 2.0, true)

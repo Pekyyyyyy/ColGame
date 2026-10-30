@@ -1,5 +1,5 @@
 extends "res://scripts/main.gd"
-## Real offline game flow and real AI inputs, with a controlled rear opportunity.
+## Real offline UI flow and AI inputs, with a controlled charge opportunity.
 var _port_blocker: ENetMultiplayerPeer
 var _rounds := 0
 var _age := 0.0
@@ -19,7 +19,9 @@ func _ready() -> void:
 	if _screenshot:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/solo-menu.png")
-	Session.start_solo("Solo probe")
+	ui.show_setup()
+	assert(ui.page == "setup" and Session.phase == "menu")
+	ui.setup_requested.emit(0, "127.0.0.1", "Solo probe", 3, Session.DEFAULT_SETTINGS.duplicate())
 
 
 func _build_round(ids: Array, number: int) -> void:
@@ -29,17 +31,16 @@ func _build_round(ids: Array, number: int) -> void:
 	assert(multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	assert(Session._peer == null and Session.human_count() == 1)
 	assert(ids.size() == (4 if _rounds == 0 else 8))
-	game.rules = game.rules.duplicate()
 	game.rules.round_ticks = 360
 	game.finished.connect(_result)
 	_distances.clear()
 	_previous.clear()
 	for actor in game.actors:
 		if actor.actor_id == 1:
-			actor.position = Vector2(620, 350)
+			actor.position = Vector2(620, 520)
 			actor.facing = Vector2.RIGHT
 		if actor.actor_id == -1:
-			actor.position = Vector2(500, 350)
+			actor.position = Vector2(500, 520)
 			actor.facing = Vector2.RIGHT
 		if actor.command.is_ai:
 			assert(actor.command.get_multiplayer_authority() == 1 and actor.command.brain != null)
@@ -54,15 +55,22 @@ func _build_round(ids: Array, number: int) -> void:
 
 func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
+	await get_tree().create_timer(0.4).timeout
+	assert(NetworkTime.tick < tick and game.driver.step_count == 0, "Countdown simulated early")
+	var early := InputEventAction.new()
+	early.action = "dash"
+	early.pressed = true
+	game.local_actor().command._unhandled_input(early)
+	assert(game.local_actor().command._requested_sequence == 0, "Countdown accepted a charge request")
 	if _screenshot and _rounds == 0:
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(5.0).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/solo-game.png")
 
 
 func _process(delta: float) -> void:
 	_age += delta
-	if _age > 30.0:
+	if _age > 40.0:
 		push_error("SOLO TIMEOUT " + Session.phase)
 		get_tree().quit(1)
 	if is_instance_valid(game) and game.start_tick >= 0 and not game.ended:
@@ -73,7 +81,7 @@ func _process(delta: float) -> void:
 
 
 func _result(result: Dictionary) -> void:
-	assert(game.local_actor().confirmed_dead, "AI did not take the rear attack opportunity")
+	assert(game.local_actor().confirmed_dead, "AI did not take the charge opportunity")
 	assert(game.scores[-1] >= 1, "AI kill was not confirmed")
 	var dashes := 0
 	var movers := 0
@@ -113,5 +121,5 @@ func _result(result: Dictionary) -> void:
 		var file := FileAccess.open("res://build/solo.json", FileAccess.WRITE)
 		file.store_string(JSON.stringify({"passed": true, "reports": _reports}))
 		file.close()
-		print("SOLO PASS: offline port-independent play, real AI rear kill, 4/8 actors, restart and cleanup")
+		print("SOLO PASS: offline port-independent play, real AI charged kill, 4/8 actors, restart and cleanup")
 		get_tree().quit()

@@ -91,7 +91,8 @@ func _result(result: Dictionary) -> void:
 		if actor.command.is_ai:
 			dashes += actor.dash_count
 			movers += int(_distances[actor.actor_id] > 80.0)
-	assert(dashes > 0 and movers >= 2, "AI did not move and dash")
+	# Only the engaged bot is guaranteed a clue; uninformed bots must now wait.
+	assert(dashes > 0 and movers >= 1, "Engaged AI did not move and dash")
 	_reports.append({"actors": game.actors.size(), "ai_dashes": dashes, "ai_movers": movers, "result": result})
 	_rounds += 1
 	await get_tree().process_frame

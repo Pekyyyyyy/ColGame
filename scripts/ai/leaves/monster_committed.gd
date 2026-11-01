@@ -1,6 +1,6 @@
 @tool
 extends ActionLeaf
-## All persistent monster state lives in the rollback frame, never in leaf fields.
+
 func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var mind: Dictionary = blackboard.get_value("mind")
 	var now: int = blackboard.get_value("tick")
@@ -11,9 +11,14 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 		mind.phase = "recover"
 		mind.until = now + 48
 	elif mind.phase == "recover" and now >= mind.until:
-		mind.phase = "investigate" if now - int(mind.heard_tick) < 180 else "search"
-		mind.until = now + 180
-		mind.search_origin = mind.goal
-		mind.search_step = -1
-		mind.search_tick = now
-	return SUCCESS if mind.phase in ["warning", "attack", "recover"] else FAILURE
+		mind.gap_until = now + 60
+		mind.gap_origin = blackboard.get_value("monster").direct_state.transform.origin
+		mind.phase = "alert"
+		if mind.round_start >= 0:
+			var evidence := MonsterStrategy.selected(mind, now)
+			if evidence.is_empty():
+				MonsterStrategy.pause(mind, now)
+			else:
+				MonsterStrategy.begin_search(mind, evidence.position)
+	mind.decision = mind.phase
+	return SUCCESS if MonsterStrategy.committed(mind) else FAILURE

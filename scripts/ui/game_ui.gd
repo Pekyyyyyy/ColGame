@@ -219,6 +219,8 @@ func show_status(data: Dictionary) -> void:
 	var action := "蓄力中" if data.get("charge", false) else "冲撞就绪" if data.cooldown >= 1.0 else "冲撞冷却"
 	var observed_name: String = _room.get("players", {}).get(data.get("observer", 0), {}).get("name", "玩家")
 	hud.text = "%d / %d 存活    %02d:%02d    %s\n%s" % [data.alive, data.total, data.seconds / 60, data.seconds % 60, "观战 " + observed_name if data.dead else action, data.get("zone", "")]
+	if not data.get("pressure", "").is_empty():
+		hud.text += "    " + data.pressure
 	if data.get("outside", -1.0) >= 0:
 		hud.text += "    圈外 %.1f 秒后淘汰" % data.outside
 	if data.get("platform", 0.0) > 0:

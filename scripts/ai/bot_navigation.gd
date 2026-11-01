@@ -9,6 +9,8 @@ var _progress_tick := -1
 var _escape_until := -1
 var _escape_goal := Vector2.ZERO
 var repaths := 0
+var _failed_routes := 0
+var _progress_goal := Vector2.ZERO
 
 func direction(ai) -> Vector2:
 	var point: Vector2 = ai.point
@@ -20,14 +22,24 @@ func direction(ai) -> Vector2:
 		_progress_tick = ai.tick
 		_progress_point = point
 		return Vector2.ZERO
-	if _progress_tick < 0 or point.distance_to(_progress_point) > 10:
+	if _progress_tick < 0 or point.distance_to(_progress_goal) < _progress_point.distance_to(_progress_goal) - 9.6:
 		_progress_tick = ai.tick
 		_progress_point = point
+		_progress_goal = goal
+		_failed_routes = 0
 	elif ai.tick - _progress_tick >= 60:
+		_failed_routes += 1
+		if _failed_routes >= 2:
+			_failed_routes = 0
+			ai.begin_regroup()
+			_progress_tick = ai.tick
+			return Vector2.ZERO
 		# A local detour frees an actor blocked by bodies or a bad waypoint.
 		_escape_goal = choose_step(ai, point.direction_to(goal).orthogonal() * ai.side, 70)
 		_escape_until = ai.tick + 42
 		_progress_tick = ai.tick
+		_progress_point = point
+		_progress_goal = goal
 		_next_path = -1
 		goal = _escape_goal
 	var hazards: PackedVector2Array = ai.perception.hazards(ai.tick) if ai.actor.height_layer == 0 else PackedVector2Array()
@@ -78,6 +90,20 @@ func choose_step(ai, desired: Vector2, length: float = 90) -> Vector2:
 		if score > best_score:
 			best_score = score
 			best = candidate
+	return best
+
+func cover_position(ai, target: Vector2, distance: float) -> Vector2:
+	var away: Vector2 = target.direction_to(ai.point)
+	var best := choose_step(ai, away)
+	var best_score := INF
+	for angle in [-1.2, -0.6, 0.0, 0.6, 1.2]:
+		var location: Vector2 = ai.clamp_goal(target + away.rotated(angle) * distance)
+		var cost: float = ai.route_length(location) + risk(ai, location)
+		if not ai.arena.has_clear_path(target, location, ai.actor.rules.body_radius, ai.actor.height_layer):
+			cost -= 64
+		if cost < best_score:
+			best_score = cost
+			best = location
 	return best
 
 func traversable(ai, from: Vector2, to: Vector2) -> bool:

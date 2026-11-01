@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/ai/bot_tree.gd" id="1"]
 [ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/ai/leaves/combat_position.gd" id="10"]
 [ext_resource type="Script" path="res://scripts/ai/leaves/investigate_sound.gd" id="11"]
 [ext_resource type="Script" path="res://scripts/ai/leaves/patrol.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/regroup.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/blind_attack.gd" id="14"]
 
 [node name="BotBehavior" type="Node"]
 script = ExtResource("1")
@@ -33,6 +35,9 @@ script = ExtResource("6")
 [node name="UsePlatform" type="Node" parent="Priorities"]
 script = ExtResource("7")
 
+[node name="RegroupDistance" type="Node" parent="Priorities"]
+script = ExtResource("13")
+
 [node name="Combat" type="Node" parent="Priorities"]
 script = ExtResource("3")
 
@@ -48,8 +53,11 @@ script = ExtResource("9")
 [node name="CombatPosition" type="Node" parent="Priorities/Combat/Tactics"]
 script = ExtResource("10")
 
+[node name="FreshClueBlindAttack" type="Node" parent="Priorities"]
+script = ExtResource("14")
+
 [node name="InvestigateAndSearch" type="Node" parent="Priorities"]
 script = ExtResource("11")
 
-[node name="Patrol" type="Node" parent="Priorities"]
+[node name="AlertWait" type="Node" parent="Priorities"]
 script = ExtResource("12")

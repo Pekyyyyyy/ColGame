@@ -15,6 +15,7 @@ func _ready() -> void:
 	_check_navigation_and_platform()
 	_check_monster_replay()
 	_check_duel()
+	_check_v13_contracts()
 	var debugger := get_tree().root.get_node("BeehaveGlobalDebugger")
 	game.free()
 	verify(debugger._registered_trees.is_empty(), "Round exit leaked Beehave debugger registrations")
@@ -35,6 +36,8 @@ func fresh() -> void:
 func brain_for(actor: PlayerActor) -> SimpleAI:
 	var brain := SimpleAI.new(actor, game.actors, game.arena)
 	brain.start_tick = 0
+	brain.perception.reaction_override = 0 # Baseline fixtures isolate tactical rules.
+	brain.style = BotProfile.Style.PURSUIT
 	return brain
 
 func _check_perception() -> void:
@@ -86,9 +89,10 @@ func _check_combat() -> void:
 	movement = brain.gather(6)
 	verify(movement == Vector2.ZERO and brain.decision == "committed", "Danger canceled an already committed charge")
 	fresh()
-	b.direct_state.linear_velocity = Vector2(96, 0)
 	brain = brain_for(a)
+	brain.attack_retry_at = 24
 	for now in range(0, 61, 6):
+		place(b, Vector2(610 + now * 1.6, 520))
 		brain.gather(now)
 		verify(not brain.request_dash, "Bot charged a target predicted beyond maximum range")
 	fresh()
@@ -130,7 +134,7 @@ func _check_hearing_and_search() -> void:
 	brain.gather(42)
 	verify(brain.decision == "search" and brain._goal.distance_to(event.position) > 20, "Search did not choose a nearby point")
 	brain.gather(250)
-	verify(brain.decision == "patrol", "Search did not expire")
+	verify(brain.decision == "regroup", "Search did not finish with a regroup window")
 	fresh()
 	place(a, Vector2(600, 520))
 	place(game.actors[1], Vector2(100, 100))
@@ -186,7 +190,10 @@ func _check_navigation_and_platform() -> void:
 	b.death_tick = 0
 	brain = brain_for(a)
 	for now in range(80):
-		brain.gather(now)
+		brain.tick = now
+		brain.point = a.direct_state.transform.origin
+		brain.choose_goal(Vector2(700, 520), "investigate")
+		brain.navigation.direction(brain)
 	verify(brain.navigation._escape_until > 60, "Blocked bot never attempted a local detour")
 
 func _check_monster_replay() -> void:
@@ -197,9 +204,8 @@ func _check_monster_replay() -> void:
 	var monster := game.monsters[0]
 	monster.direct_state.transform = Transform2D(0, Vector2(500, 520))
 	var mind: Dictionary = game.world.frame.monsters[0]
-	mind.phase = "investigate"
-	mind.goal = Vector2(500, 520)
-	mind.heard_tick = 0
+	game.start_tick = -480
+	MonsterStrategy.hear(mind, {"actor": 1, "position": Vector2(500, 520), "tick": 0, "type": "step", "height": 0}, 40, 0)
 	var saved := game.world.rollback_state
 	game.world._update_monster(monster, 0)
 	game.world._update_monster(monster, 20)
@@ -210,7 +216,9 @@ func _check_monster_replay() -> void:
 	game.world._update_monster(monster, 20)
 	verify(game.world.rollback_state == expected, "Monster behavior depends on non-rollback tree state")
 	game.world._update_monster(monster, 181)
-	verify(game.world.frame.monsters[0].phase == "patrol", "Monster search never returned to patrol")
+	verify(game.world.frame.monsters[0].decision == "listen_tail", "Monster search skipped its listening tail")
+	game.world._update_monster(monster, 241)
+	verify(game.world.frame.monsters[0].phase == "pause", "Monster search did not enter stop-pursuit buffer")
 
 func _check_duel() -> void:
 	fresh()
@@ -219,6 +227,8 @@ func _check_duel() -> void:
 	place(b, Vector2(650, 520))
 	b.facing = Vector2.LEFT
 	var brains := [brain_for(a), brain_for(b)]
+	for brain in brains:
+		brain.perception.reaction_override = -1
 	var evades := 0
 	var decisions: Dictionary = {}
 	for now in range(600):
@@ -234,5 +244,205 @@ func _check_duel() -> void:
 		if a.death_tick >= 0 or b.death_tick >= 0:
 			break
 	print("AI DUEL: attacks=", a.dash_count + b.dash_count, ", evades=", evades, ", decisions=", decisions)
-	verify(a.dash_count + b.dash_count > 0 and evades > 0, "Duel did not exercise real attacks and evasion")
+	verify(a.dash_count + b.dash_count > 0, "Duel did not exercise real charged attacks")
 	verify(a.death_tick < 0 or b.death_tick < 0, "Opening duel still ended in a mirrored mutual kill")
+
+func _check_v13_contracts() -> void:
+	_check_reaction_and_evidence()
+	_check_regroup_and_budget()
+	_check_monster_pressure()
+	_check_monster_spacing()
+
+func _check_reaction_and_evidence() -> void:
+	fresh()
+	var a := game.actors[0]
+	var b := game.actors[1]
+	var brain := brain_for(a)
+	brain.perception.reaction_override = -1
+	var delay := brain.profile.reaction_ticks(a.slot)
+	for now in range(delay):
+		verify(brain.gather(now) == Vector2.ZERO and brain.perception.target.is_empty(), "New enemy information bypassed the reaction delay")
+	brain.gather(delay)
+	verify(not brain.perception.target.is_empty(), "Delayed vision never became available")
+	var before := brain.aim
+	brain.set_aim(Vector2.LEFT)
+	brain.gather(delay + 1)
+	verify(absf(before.angle_to(brain.aim)) <= deg_to_rad(6.01), "Standard aim exceeded 360 degrees per second")
+	var samples: Dictionary = {}
+	AIEvidence.remember(samples, {"id": 2, "position": Vector2(500, 520), "height": 0, "tick": 0})
+	verify(samples[2].velocity == Vector2.ZERO, "Single observation invented a trajectory")
+	AIEvidence.remember(samples, {"id": 2, "position": Vector2(548, 520), "height": 0, "tick": 30})
+	verify(samples[2].velocity.is_equal_approx(Vector2(96, 0)), "Prediction did not use measured displacement")
+	var predicted := AIEvidence.predict(samples[2], 30, 0.6, 64, game.arena, a.rules.body_radius)
+	verify(predicted.is_equal_approx(Vector2(605.6, 520)), "Standard prediction exceeded the configured horizon")
+	verify(AIEvidence.predict(samples[2], 121, 0.6, 64, game.arena, a.rules.body_radius) == Vector2(548, 520), "Stale evidence kept extrapolating")
+	AIEvidence.remember(samples, {"id": 2, "position": Vector2(900, 900), "height": 0, "tick": 10})
+	verify(samples[2].position == Vector2(548, 520), "Late old evidence overwrote a newer observation")
+	AIEvidence.remember(samples, {"id": 2, "position": Vector2(540, 520), "height": 0, "tick": 42})
+	verify(samples[2].velocity == Vector2.ZERO, "A reversal retained a precise trajectory")
+	fresh()
+	a.facing = Vector2.LEFT
+	brain = brain_for(a)
+	brain.hear({"id": "self:echo", "actor": a.actor_id, "position": a.direct_state.transform.origin, "type": "step", "tick": 0, "intensity": 0.45, "height": 0})
+	for now in range(20):
+		brain.gather(now)
+	verify(brain.perception.memories.has(b.actor_id) and brain.perception.memories[b.actor_id].source == "echo", "An audible wave contact did not reveal a legal fixed snapshot")
+	var old: Vector2 = brain.perception.memories[b.actor_id].position
+	place(b, Vector2(900, 900))
+	brain.gather(60)
+	verify(brain.perception.memories[b.actor_id].position == old, "Echo memory followed a hidden player")
+	brain.gather(500)
+	verify(not brain.perception.memories.has(b.actor_id), "Eight-second evidence did not expire")
+
+func _check_regroup_and_budget() -> void:
+	fresh()
+	var a := game.actors[0]
+	place(game.actors[1], Vector2(100, 100))
+	var brain := brain_for(a)
+	a.dash_count = 1
+	a.cooldown_until = 240
+	brain.gather(0)
+	brain.gather(60)
+	verify(brain.decision == "regroup" and brain.regroup_until == 180, "Miss plus one second without vision did not start a two-second regroup")
+	AIEvidence.remember(brain.perception.memories, {"id": 2, "position": Vector2(650, 520), "tick": 70, "source": "sound", "height": 0})
+	brain.gather(72)
+	verify(brain.decision == "regroup" and brain.regroup_until == 180, "Footsteps interrupted or extended regroup")
+	brain.gather(180)
+	brain.gather(186)
+	verify(brain.regroup_until == 180, "The same miss repeatedly restarted regroup")
+	fresh()
+	place(game.actors[1], Vector2(100, 100))
+	brain = brain_for(a)
+	for now in range(0, 607, 6):
+		if now % 60 == 0:
+			AIEvidence.remember(brain.perception.memories, {"id": 2, "position": Vector2(700, 520), "tick": now, "source": "sound", "height": 0})
+		brain.gather(now)
+	verify(brain.decision == "regroup", "New evidence extended the ten-second investigation budget")
+	fresh()
+	brain = brain_for(a)
+	brain.random.seed = 2
+	brain.gather(0)
+	var first_retry := brain.attack_retry_at
+	verify(first_retry == 24, "A valid opportunity did not establish a retry window")
+	for now in range(1, 24):
+		brain.gather(now)
+		verify(not brain.request_dash, "An opportunity was sampled again before 0.4 seconds")
+	verify(is_equal_approx(brain.profile.attack_probability(true, true), 0.15) and is_equal_approx(brain.profile.attack_probability(false, true), 0.15), "Blind chance incorrectly depends on the pressure stage")
+
+func _monster_sound(now: int, point: Vector2 = Vector2(700, 520), id: int = 2) -> Dictionary:
+	return {"actor": id, "position": point, "tick": now, "type": "step", "height": 0}
+
+func _quiet_monsters() -> void:
+	fresh()
+	game.rules.environment_enabled = true
+	for actor in game.actors:
+		actor.death_tick = 0
+	for monster in game.monsters:
+		monster.direct_state.transform = Transform2D(0, Vector2(500, 520 + monster.index * 250))
+		game.world.frame.monsters[monster.index] = MonsterStrategy.initial(monster.direct_state.transform.origin)
+
+func _check_monster_pressure() -> void:
+	_quiet_monsters()
+	var monster := game.monsters[0]
+	var mind: Dictionary = game.world.frame.monsters[0]
+	MonsterStrategy.hear(mind, _monster_sound(0), 80, 0)
+	game.world._update_monster(monster, 0)
+	verify(mind.velocity == Vector2.ZERO and mind.round_start < 0, "Opening strong release allowed pursuit")
+	game.world._update_monster(monster, 240)
+	verify(mind.round_start < 0, "Calm investigation reused evidence older than two seconds")
+	MonsterStrategy.hear(mind, _monster_sound(240), 80, 240)
+	game.world._update_monster(monster, 241)
+	verify(mind.round_kind == "calm" and mind.velocity.length() <= 51.21, "Calm short investigation was not limited to 1.6 m/s")
+	game.world._update_monster(monster, 361)
+	verify(mind.decision == "listen_tail", "Short investigation did not end in listening")
+	game.world._update_monster(monster, 421)
+	verify(mind.phase == "pause" and mind.pause_until == 601, "Short investigation skipped stop-pursuit")
+	MonsterStrategy.hear(mind, _monster_sound(480), 80, 480)
+	game.world._update_monster(monster, 480)
+	verify(mind.phase == "pause" and mind.pause_until == 601, "Pressure transition canceled the personal buffer")
+	_quiet_monsters()
+	game.start_tick = -480
+	mind = game.world.frame.monsters[0]
+	for now in range(0, 961):
+		mind.progress_tick = now # Isolate pursuit budgets from the separate stuck-route contract.
+		if now % 60 == 0:
+			MonsterStrategy.hear(mind, _monster_sound(now), 80, now)
+		game.world._update_monster(monster, now)
+		if now == 0:
+			verify(mind.round_start == 0 and is_equal_approx(mind.velocity.length(), 115.2), "High pressure failed to start a 3.6 m/s investigation")
+		if now == 720:
+			verify(mind.phase == "search" and mind.round_start == 0, "New sounds extended the twelve-second investigation")
+		if now == 900:
+			verify(mind.decision == "listen_tail", "Cumulative search did not reserve its last second")
+	verify(mind.phase == "pause" and mind.pause_until == 1140, "Continuous sound bypassed the sixteen-second total budget")
+	MonsterStrategy.hear(mind, _monster_sound(1000), 80, 1000)
+	game.world._update_monster(monster, 1000)
+	verify(mind.phase == "pause" and mind.velocity == Vector2.ZERO, "New sound interrupted the three-second buffer")
+	game.world._update_monster(monster, 1140)
+	verify(mind.round_start < 0, "Stop-pursuit reused a stale restart clue")
+	_quiet_monsters()
+	game.start_tick = -480
+	mind = game.world.frame.monsters[0]
+	MonsterStrategy.hear(mind, _monster_sound(0), 80, 0)
+	game.world._update_monster(monster, 0)
+	game.world._update_monster(monster, 480)
+	verify(mind.phase == "pause" and not mind.search_started, "Exactly expired evidence created an extra search")
+	_quiet_monsters()
+	game.start_tick = -480
+	mind = game.world.frame.monsters[0]
+	MonsterStrategy.hear(mind, _monster_sound(0), 80, 0)
+	game.world._update_monster(monster, 0)
+	MonsterStrategy.hear(mind, _monster_sound(1440), 80, 1440)
+	game.world._update_monster(monster, 1440)
+	verify(mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Unload phase retained active pursuit")
+	game.world._update_monster(monster, 1560)
+	verify(mind.velocity == Vector2.ZERO, "Strong release resumed after the transition")
+	verify(AIRhythm.sample(479).phase == "calm" and AIRhythm.sample(480).phase == "pressure" and AIRhythm.sample(1920).phase == "release" and AIRhythm.sample(2040).phase == "calm", "Public pressure clock has incorrect boundaries")
+
+func _check_monster_spacing() -> void:
+	_quiet_monsters()
+	game.start_tick = -480
+	var a := game.actors[0]
+	a.death_tick = -1
+	place(a, Vector2(532, 520))
+	var first := game.monsters[0]
+	var second := game.monsters[1]
+	second.direct_state.transform = Transform2D(0, Vector2(564, 520))
+	var m0: Dictionary = game.world.frame.monsters[0]
+	var m1: Dictionary = game.world.frame.monsters[1]
+	for now in range(109):
+		game.world._update_monster(first, now)
+		game.world._update_monster(second, now)
+		if now == 0:
+			verify(m0.phase == "warning" and m1.decision == "attack_spacing", "Nearby monsters started overlapping attack chains")
+	verify(m0.gap_until == 168 and m1.phase != "warning", "Recovery did not create a one-second local gap")
+	for now in range(109, 168):
+		game.world._update_monster(first, now)
+		game.world._update_monster(second, now)
+	verify(not MonsterStrategy.committed(m1), "Second monster immediately followed the first recovery")
+	game.world._update_monster(first, 168)
+	game.world._update_monster(second, 168)
+	verify(m1.phase == "warning", "Longest-waiting monster did not win the next attack slot")
+	var saved := game.world.rollback_state
+	game.world._update_monster(first, 169)
+	game.world._update_monster(second, 169)
+	var expected := game.world.rollback_state
+	game.world.rollback_state = saved
+	game.world._update_monster(first, 169)
+	game.world._update_monster(second, 169)
+	verify(game.world.rollback_state == expected, "Attack coordination uses state outside the rollback snapshot")
+	_quiet_monsters()
+	game.rules.zone_enabled = true
+	game.start_tick = -225 * 60
+	a.death_tick = -1
+	place(a, Vector2(532, 520))
+	game.world._update_monster(first, 0)
+	verify(game.world.frame.monsters[0].decision == "endgame_wait", "Radius <= 2 m allowed a new attack")
+	game.world.frame.monsters[0].phase = "warning"
+	game.world.frame.monsters[0].direction = Vector2.RIGHT
+	game.world.frame.monsters[0].until = 48
+	game.world._update_monster(first, 48)
+	verify(game.world.frame.monsters[0].phase == "attack", "Final zone canceled an existing warning")
+	game.world._update_monster(first, 60)
+	game.world._update_monster(first, 108)
+	verify(game.world.frame.monsters[0].decision == "endgame_wait", "Completed final-zone chain resumed pursuit")

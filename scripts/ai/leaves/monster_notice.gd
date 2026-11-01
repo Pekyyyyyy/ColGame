@@ -6,18 +6,20 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var monster = blackboard.get_value("monster")
 	var mind: Dictionary = blackboard.get_value("mind")
 	var now: int = blackboard.get_value("tick")
-	var point: Vector2 = monster.direct_state.transform.origin
-	var nearest: PlayerActor
-	var distance := 48.0
-	for actor in world.game.actors:
-		var location: Vector2 = actor.direct_state.transform.origin
-		if actor.death_tick < 0 and actor.height_layer == 0 and point.distance_to(location) <= distance and world.game.arena.has_clear_path(point, location):
-			nearest = actor
-			distance = point.distance_to(location)
-	if nearest == null:
+	if not MonsterStrategy.can_attack(world, monster, now):
 		return FAILURE
+	var evidence: Dictionary = mind.contact
+	if mind.round_start < 0:
+		mind.short_attacked = false
+	MonsterStrategy.start_round(mind, evidence, now)
+	mind.short_attacked = true
+	mind.target_id = evidence.id
+	mind.last_target = evidence.id
 	mind.phase = "warning"
-	mind.direction = point.direction_to(nearest.direct_state.transform.origin)
+	mind.direction = monster.direct_state.transform.origin.direction_to(evidence.position)
 	mind.until = now + 48
-	world.emit_sound("monster", now, -100 - monster.index, point, 1.0, now)
+	mind.request_tick = -1
+	mind.decision = "warning"
+	world.frame.last_monster_attacker = monster.index
+	world.emit_sound("monster", now, -100 - monster.index, monster.direct_state.transform.origin, 1.0, now)
 	return SUCCESS

@@ -8,7 +8,7 @@ signal round_closed
 signal notice(message: String)
 
 const PORT := 24870
-const BUILD := "colgame-7/maps-2/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-8/maps-2/ai-1.3/netfox-1.35.3/rapier-0.36.0"
 const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var roster: Dictionary = {}

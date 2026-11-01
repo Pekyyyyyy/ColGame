@@ -29,6 +29,8 @@ const UNITS_PER_METER := 32.0
 @export var climb_ticks: int = 60
 @export var platform_window_ticks: int = 360
 @export var platform_cooldown_ticks: int = 1200
+@export_group("AI")
+@export var bot_profile: BotProfile = preload("res://resources/ai/default_bot_profile.tres")
 @export_group("Presentation")
 @export var actor_view_scene: PackedScene = preload("res://scenes/actor_view.tscn")
 @export_group("Sound visualization")

@@ -33,6 +33,7 @@ func place(actor: PlayerActor, point: Vector2) -> void:
 	actor.before_step_position = point
 
 func reset() -> void:
+	game.start_tick = 0
 	game.rules.environment_enabled = false
 	game.rules.zone_enabled = false
 	game.rules.rear_hit_required = false
@@ -69,10 +70,8 @@ func reset() -> void:
 	for monster in game.monsters:
 		monster.direct_state.transform = Transform2D(0, Vector2(64, 600 + monster.index * 80))
 		monster.direct_state.linear_velocity = Vector2.ZERO
-		game.world.frame.monsters[monster.index].phase = "search"
-		game.world.frame.monsters[monster.index].until = 999999
-		game.world.frame.monsters[monster.index].heard_tick = -1
-		game.world.frame.monsters[monster.index].goal = monster.position
+		game.world.frame.monsters[monster.index] = MonsterStrategy.initial(monster.direct_state.transform.origin)
+	game.world.frame.erase("last_monster_attacker")
 
 func step(tick: int) -> void:
 	game.world._physics_rollback_tick(1.0 / 60, tick)
@@ -255,6 +254,7 @@ func _check_environment() -> void:
 	game.rules.environment_enabled = true
 	monster.direct_state.transform = Transform2D(0, Vector2(500, 520))
 	place(a, Vector2(532, 520))
+	game.start_tick = -480 # This fixture exercises contact attacks during high pressure.
 	step(0)
 	verify(game.world.frame.monsters[0].phase == "warning" and a.death_tick < 0, "Monster contact must warn without immediate kill")
 	place(a, Vector2(500, 565))

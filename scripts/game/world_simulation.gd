@@ -27,7 +27,7 @@ func initialize(owner_game: Node2D) -> void:
 		frame.traps.append({"phase": "idle", "until": -1})
 	if game.rules.environment_enabled:
 		for index in game.arena.layout.monster_spawns.size():
-			frame.monsters.append({"phase": "patrol", "until": 0, "goal": game.arena.layout.monster_spawns[index], "direction": Vector2.RIGHT, "velocity": Vector2.ZERO, "patrol": index % game.arena.layout.monster_patrol_points.size(), "heard_tick": -1, "strength": -1.0, "distance": INF, "next_sound": 0, "search_origin": game.arena.layout.monster_spawns[index], "search_step": -1, "search_tick": 0})
+			frame.monsters.append(MonsterStrategy.initial(game.arena.layout.monster_spawns[index]))
 
 func enable_synchronization() -> void:
 	synchronizer = SpaceRollbackSynchronizer.new()
@@ -104,6 +104,10 @@ func _send_down(actor: PlayerActor, tick: int) -> void:
 
 func emit_sound(kind: String, tick: int, id: int, point: Vector2, strength: float, sequence: int) -> Dictionary:
 	var event := {"id": "%d:%s:%d:%d" % [game.round_id, kind, id, sequence], "type": kind, "tick": tick, "actor": id, "position": point, "intensity": strength}
+	for actor in game.actors:
+		if actor.actor_id == id:
+			event.height = actor.height_layer
+			break
 	pending_events.append(event)
 	if kind in ["step", "charge"]:
 		frame.waves.append({"event": event, "heard": []})
@@ -135,14 +139,7 @@ func _update_hearing(tick: int) -> void:
 				continue
 			wave.heard.append(monster.index)
 			var mind: Dictionary = frame.monsters[monster.index]
-			if mind.heard_tick == tick and (mind.strength > event.intensity or (mind.strength == event.intensity and mind.distance <= distance)):
-				continue
-			mind.heard_tick = tick
-			mind.strength = event.intensity
-			mind.distance = distance
-			mind.goal = event.position
-			if mind.phase not in ["warning", "attack", "recover"]:
-				mind.phase = "investigate"
+			MonsterStrategy.hear(mind, event, distance, tick)
 	frame.waves = remaining
 	for key in _paths.keys():
 		if _paths[key].tick < tick - 180:
@@ -165,6 +162,9 @@ static func arrival_distance(paths: Array, point: Vector2, radius: float, tail: 
 	return nearest if nearest != INF else -1.0
 
 func _update_monster(monster: MonsterActor, tick: int) -> void:
+	# Prepare all independent requests before any tree wins an attack slot.
+	for participant in game.monsters:
+		MonsterStrategy.prepare(self, participant, tick)
 	var mind: Dictionary = frame.monsters[monster.index]
 	mind.velocity = Vector2.ZERO
 	var board := monster.behavior.blackboard
@@ -175,6 +175,11 @@ func _update_monster(monster: MonsterActor, tick: int) -> void:
 	# Every leaf completes within this tick. Only frame is authoritative; no
 	# Beehave running cursor, timer or blackboard memory is needed for rollback.
 	monster.behavior.tick()
+	board.set_value("decision", mind.decision)
+	board.set_value("phase", mind.rhythm.phase)
+	board.set_value("target_id", mind.target_id)
+	board.set_value("round_age", tick - mind.round_start if mind.round_start >= 0 else 0)
+	board.set_value("pause_remaining", maxi(0, mind.pause_until - tick))
 	if mind.velocity.length_squared() > 1 and tick >= mind.next_sound:
 		mind.next_sound = tick + 60
 		emit_sound("monster_step", tick, -100 - monster.index, monster.direct_state.transform.origin, 0.45, tick)
@@ -183,9 +188,31 @@ func move_monster(monster: MonsterActor, mind: Dictionary, speed: float) -> void
 	var point: Vector2 = monster.direct_state.transform.origin
 	if point.distance_to(mind.goal) < 12:
 		return
-	var direction := point.direction_to(mind.goal)
-	if not game.arena.has_clear_path(point, mind.goal, 16):
-		var path: PackedVector2Array = game.arena.find_path(point, mind.goal)
+	var now: int = mind.last_tick
+	var old_goal: Vector2 = mind.get("progress_goal", mind.goal)
+	if mind.progress_tick < 0 or point.distance_to(old_goal) < Vector2(mind.progress_point).distance_to(old_goal) - 9.6:
+		mind.progress_tick = now
+		mind.progress_point = point
+		mind.progress_goal = mind.goal
+		mind.blocked_attempts = 0
+	elif now - int(mind.progress_tick) >= 60:
+		mind.blocked_attempts += 1
+		mind.progress_tick = now
+		mind.progress_point = point
+		mind.progress_goal = mind.goal
+		if mind.blocked_attempts >= 2:
+			MonsterStrategy.pause(mind, now)
+			return
+		for side in [1, -1]:
+			var detour: Vector2 = point + point.direction_to(mind.goal).orthogonal() * side * 64
+			if game.arena.bounds.grow(-16).has_point(detour) and game.arena.has_clear_path(point, detour, 16):
+				mind.detour_goal = detour
+				mind.detour_until = now + 42
+				break
+	var goal: Vector2 = mind.detour_goal if now < mind.get("detour_until", -1) else mind.goal
+	var direction := point.direction_to(goal)
+	if not game.arena.has_clear_path(point, goal, 16):
+		var path: PackedVector2Array = game.arena.find_path(point, goal)
 		direction = Vector2.ZERO
 		for waypoint in path:
 			if point.distance_to(waypoint) > 18:

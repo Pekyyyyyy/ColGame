@@ -11,6 +11,7 @@ var _screenshot := false
 
 func _ready() -> void:
 	super._ready()
+	Session.map_seed = 20261030
 	_screenshot = "--screenshot" in OS.get_cmdline_user_args()
 	_port_blocker = ENetMultiplayerPeer.new()
 	assert(_port_blocker.create_server(Session.PORT) == OK)
@@ -24,8 +25,9 @@ func _ready() -> void:
 	ui.setup_requested.emit(0, "127.0.0.1", "Solo probe", 3, Session.DEFAULT_SETTINGS.duplicate())
 
 
-func _build_round(ids: Array, number: int) -> void:
-	super._build_round(ids, number)
+func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
+	super._build_round(ids, number, layout)
+	assert(not game.arena.layout.obstacle_polygons.is_empty(), "Solo entry did not use PCG")
 	if _rounds >= 2:
 		return
 	assert(multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
@@ -37,10 +39,10 @@ func _build_round(ids: Array, number: int) -> void:
 	_previous.clear()
 	for actor in game.actors:
 		if actor.actor_id == 1:
-			actor.position = Vector2(620, 520)
+			actor.position = game.arena.center + Vector2(50, 0)
 			actor.facing = Vector2.RIGHT
 		if actor.actor_id == -1:
-			actor.position = Vector2(500, 520)
+			actor.position = game.arena.center - Vector2(50, 0)
 			actor.facing = Vector2.RIGHT
 		if actor.command.is_ai:
 			assert(actor.command.get_multiplayer_authority() == 1 and actor.command.brain != null)

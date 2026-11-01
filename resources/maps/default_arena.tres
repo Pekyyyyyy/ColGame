@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ArenaLayout" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/arena_layout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bounds = Rect2(0, 0, 1152, 1152)
+obstacle_rects = Array[Rect2]([Rect2(288, 160, 12, 240), Rect2(160, 400, 140, 12), Rect2(852, 160, 12, 240), Rect2(852, 400, 140, 12), Rect2(288, 752, 12, 240), Rect2(160, 740, 140, 12), Rect2(852, 752, 12, 240), Rect2(852, 740, 140, 12)])
+platforms = Array[Rect2]([Rect2(384, 160, 128, 128), Rect2(640, 864, 128, 128)])
+traps = Array[Vector2]([Vector2(352, 480), Vector2(800, 672), Vector2(480, 800), Vector2(672, 352)])
+player_spawns = Array[Vector2]([Vector2(128, 128), Vector2(1024, 1024), Vector2(1024, 128), Vector2(128, 1024), Vector2(576, 96), Vector2(576, 1056), Vector2(96, 576), Vector2(1056, 576)])
+monster_spawns = Array[Vector2]([Vector2(400, 576), Vector2(752, 576)])
+monster_patrol_points = Array[Vector2]([Vector2(400, 480), Vector2(752, 480), Vector2(752, 672), Vector2(400, 672)])

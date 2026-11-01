@@ -26,8 +26,8 @@ func initialize(owner_game: Node2D) -> void:
 	for index in game.arena.traps.size():
 		frame.traps.append({"phase": "idle", "until": -1})
 	if game.rules.environment_enabled:
-		for index in 2:
-			frame.monsters.append({"phase": "patrol", "until": 0, "goal": Vector2(400 + index * 352, 576), "direction": Vector2.RIGHT, "velocity": Vector2.ZERO, "patrol": index, "heard_tick": -1, "strength": -1.0, "distance": INF, "next_sound": 0})
+		for index in game.arena.layout.monster_spawns.size():
+			frame.monsters.append({"phase": "patrol", "until": 0, "goal": game.arena.layout.monster_spawns[index], "direction": Vector2.RIGHT, "velocity": Vector2.ZERO, "patrol": index % game.arena.layout.monster_patrol_points.size(), "heard_tick": -1, "strength": -1.0, "distance": INF, "next_sound": 0, "search_origin": game.arena.layout.monster_spawns[index], "search_step": -1, "search_tick": 0})
 
 func enable_synchronization() -> void:
 	synchronizer = SpaceRollbackSynchronizer.new()
@@ -166,49 +166,32 @@ static func arrival_distance(paths: Array, point: Vector2, radius: float, tail: 
 
 func _update_monster(monster: MonsterActor, tick: int) -> void:
 	var mind: Dictionary = frame.monsters[monster.index]
-	var point: Vector2 = monster.direct_state.transform.origin
 	mind.velocity = Vector2.ZERO
-	if mind.phase == "warning" and tick >= mind.until:
-		mind.phase = "attack"
-		mind.until = tick + 12
-	elif mind.phase == "attack" and tick >= mind.until:
-		mind.phase = "recover"
-		mind.until = tick + 48
-	elif mind.phase == "recover" and tick >= mind.until:
-		mind.phase = "investigate" if tick - mind.heard_tick < 180 else "search"
-		mind.until = tick + 180
-	if mind.phase in ["warning", "attack", "recover"]:
+	var board := monster.behavior.blackboard
+	board.set_value("world", self)
+	board.set_value("monster", monster)
+	board.set_value("mind", mind)
+	board.set_value("tick", tick)
+	# Every leaf completes within this tick. Only frame is authoritative; no
+	# Beehave running cursor, timer or blackboard memory is needed for rollback.
+	monster.behavior.tick()
+	if mind.velocity.length_squared() > 1 and tick >= mind.next_sound:
+		mind.next_sound = tick + 60
+		emit_sound("monster_step", tick, -100 - monster.index, monster.direct_state.transform.origin, 0.45, tick)
+
+func move_monster(monster: MonsterActor, mind: Dictionary, speed: float) -> void:
+	var point: Vector2 = monster.direct_state.transform.origin
+	if point.distance_to(mind.goal) < 12:
 		return
-	for actor in game.actors:
-		var offset: Vector2 = actor.direct_state.transform.origin - point
-		if actor.death_tick < 0 and actor.height_layer == 0 and offset.length() <= 48 and game.arena.has_clear_path(point, point + offset):
-			mind.phase = "warning"
-			mind.direction = offset.normalized()
-			mind.until = tick + 48
-			emit_sound("monster", tick, -100 - monster.index, point, 1.0, tick)
-			return
-	if mind.phase == "search":
-		if tick < mind.until:
-			return
-		mind.phase = "patrol"
-	if point.distance_to(mind.goal) < 20:
-		if mind.phase == "investigate":
-			mind.phase = "search"
-			mind.until = tick + 180
-			return
-		mind.patrol = (mind.patrol + 1) % 4
-		mind.goal = [Vector2(400, 480), Vector2(752, 480), Vector2(752, 672), Vector2(400, 672)][mind.patrol]
 	var direction := point.direction_to(mind.goal)
 	if not game.arena.has_clear_path(point, mind.goal, 16):
 		var path: PackedVector2Array = game.arena.find_path(point, mind.goal)
+		direction = Vector2.ZERO
 		for waypoint in path:
 			if point.distance_to(waypoint) > 18:
 				direction = point.direction_to(waypoint)
 				break
-	mind.velocity = direction * (57.6 if mind.phase == "patrol" else 102.4)
-	if tick >= mind.next_sound:
-		mind.next_sound = tick + 60
-		emit_sound("monster_step", tick, -100 - monster.index, point, 0.45, tick)
+	mind.velocity = direction * speed
 
 func collect_deaths(tick: int) -> Array:
 	var deaths: Array = []
@@ -248,7 +231,7 @@ func collect_deaths(tick: int) -> Array:
 	for actor in game.actors:
 		if actor.death_tick >= 0:
 			continue
-		var outside: bool = radius <= 0 or actor.direct_state.transform.origin.distance_to(ColGameArena.CENTER) > radius
+		var outside: bool = radius <= 0 or actor.direct_state.transform.origin.distance_to(game.arena.center) > radius
 		if not outside:
 			actor.outside_since = -1
 		elif actor.outside_since < 0:

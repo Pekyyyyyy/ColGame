@@ -37,4 +37,5 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not generate engine license notices' }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'build/GODOT_COPYRIGHT.txt') -Destination $licenses
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/netfox/LICENSE') -Destination (Join-Path $licenses 'netfox.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot-rapier2d/LICENSE') -Destination (Join-Path $licenses 'godot-rapier2d.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/beehave/LICENSE') -Destination (Join-Path $licenses 'beehave.txt')
 Write-Output "Export ready: $destination"

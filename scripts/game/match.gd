@@ -23,16 +23,18 @@ var scores: Dictionary = {}
 var _last_status := -1
 
 
-func build(ids: Array, number: int, bots: bool = false) -> void:
+func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null) -> void:
 	round_id = number
 	PhysicsServer2D.space_set_active(get_world_2d().space, false)
 	arena = ColGameArena.new()
-	arena.high_points_enabled = rules.high_points_enabled
+	# Direct gameplay fixtures can still use the authored map without a session.
+	arena.configure(map_layout if map_layout else preload("res://resources/maps/default_arena.tres"), rules.high_points_enabled)
 	add_child(arena)
-	arena.prepare_navigation(rules.body_radius)
+	arena.prepare_navigation(maxf(rules.body_radius, 14.0) if rules.environment_enabled else rules.body_radius)
 	for index in ids.size():
 		var actor := PlayerActor.new()
-		actor.configure(ids[index], index, rules, arena.spawn_position(index), ids[index] < 0)
+		var spawn := arena.spawn_position(index)
+		actor.configure(ids[index], index, rules, spawn, ids[index] < 0, spawn.direction_to(arena.center))
 		if bots and ids[index] == multiplayer.get_unique_id():
 			actor.command.bot_slot = index
 		add_child(actor)
@@ -42,9 +44,9 @@ func build(ids: Array, number: int, bots: bool = false) -> void:
 	world.initialize(self)
 	add_child(world)
 	if rules.environment_enabled:
-		for index in 2:
+		for index in arena.layout.monster_spawns.size():
 			var monster := MonsterActor.new()
-			monster.configure(world, index, Vector2(400 + index * 352, 576))
+			monster.configure(world, index, arena.layout.monster_spawns[index])
 			add_child(monster)
 			monsters.append(monster)
 	if multiplayer.is_server():

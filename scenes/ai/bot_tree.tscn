@@ -1,0 +1,55 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/bot_tree.gd" id="1"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/sequence_reactive.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/committed_action.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/evade_danger.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/return_to_zone.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/use_platform.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/has_target.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/attack_opportunity.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/combat_position.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/investigate_sound.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/patrol.gd" id="12"]
+
+[node name="BotBehavior" type="Node"]
+script = ExtResource("1")
+enabled = false
+process_thread = 2
+
+[node name="Priorities" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="CompleteCommittedAction" type="Node" parent="Priorities"]
+script = ExtResource("4")
+
+[node name="EvadeDanger" type="Node" parent="Priorities"]
+script = ExtResource("5")
+
+[node name="ReturnToZone" type="Node" parent="Priorities"]
+script = ExtResource("6")
+
+[node name="UsePlatform" type="Node" parent="Priorities"]
+script = ExtResource("7")
+
+[node name="Combat" type="Node" parent="Priorities"]
+script = ExtResource("3")
+
+[node name="HasVisibleTarget" type="Node" parent="Priorities/Combat"]
+script = ExtResource("8")
+
+[node name="Tactics" type="Node" parent="Priorities/Combat"]
+script = ExtResource("2")
+
+[node name="AttackOpportunity" type="Node" parent="Priorities/Combat/Tactics"]
+script = ExtResource("9")
+
+[node name="CombatPosition" type="Node" parent="Priorities/Combat/Tactics"]
+script = ExtResource("10")
+
+[node name="InvestigateAndSearch" type="Node" parent="Priorities"]
+script = ExtResource("11")
+
+[node name="Patrol" type="Node" parent="Priorities"]
+script = ExtResource("12")

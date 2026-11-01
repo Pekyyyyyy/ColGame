@@ -1,10 +1,16 @@
 extends Node
 
+@export var map_generator: ArenaGenerator = preload("res://resources/maps/default_generator.tres")
+## -1 creates a new seed for each round. Set a value to reproduce generation.
+@export var map_seed: int = -1
+
 var ui: ColGameUI
 var game: ColGameMatch
 var bot_mode := false
 
 func _ready() -> void:
+	Session.map_generator = map_generator
+	Session.map_seed = map_seed
 	_install_inputs()
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	ui = ColGameUI.new()
@@ -44,7 +50,7 @@ func _setup_room(mode: int, address: String, display_name: String, ai_count: int
 	if mode == 0:
 		Session.start_round()
 
-func _build_round(ids: Array, round_id: int) -> void:
+func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	_close_round()
 	game = ColGameMatch.new()
 	var building_game := game
@@ -55,7 +61,7 @@ func _build_round(ids: Array, round_id: int) -> void:
 	game.rules.environment_enabled = Session.settings.environment
 	game.rules.high_points_enabled = Session.settings.high_points
 	game.rules.zone_enabled = Session.settings.zone
-	game.build(ids, round_id, bot_mode)
+	game.build(ids, round_id, bot_mode, layout)
 	game.status_changed.connect(ui.show_status)
 	game.finished.connect(ui.show_result)
 	if DisplayServer.get_name() != "headless":
@@ -74,7 +80,7 @@ func _build_round(ids: Array, round_id: int) -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		if is_instance_valid(building_game) and building_game == game:
-			Session.round_loaded()
+			Session.round_loaded(round_id, game.arena.layout.fingerprint())
 
 func _begin_round(tick: int) -> void:
 	game.begin(tick)

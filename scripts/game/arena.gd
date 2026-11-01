@@ -1,19 +1,41 @@
 extends Node2D
 class_name ColGameArena
 
-const SIZE := 1152.0
-const CENTER := Vector2(576, 576)
-var obstacle_rects: Array[Rect2] = [Rect2(288, 160, 12, 240), Rect2(160, 400, 140, 12), Rect2(852, 160, 12, 240), Rect2(852, 400, 140, 12), Rect2(288, 752, 12, 240), Rect2(160, 740, 140, 12), Rect2(852, 752, 12, 240), Rect2(852, 740, 140, 12)]
-var platforms: Array[Rect2] = [Rect2(384, 160, 128, 128), Rect2(640, 864, 128, 128)]
-var traps: Array[Vector2] = [Vector2(352, 480), Vector2(800, 672), Vector2(480, 800), Vector2(672, 352)]
+const NAV_CELL_SIZE := ArenaGrid.CELL_SIZE
+var layout: ArenaLayout
+var bounds: Rect2:
+	get: return layout.bounds
+var center: Vector2:
+	get: return bounds.get_center()
+var obstacle_rects: Array[Rect2]:
+	get: return layout.obstacle_rects
+var platforms: Array[Rect2]:
+	get: return layout.platforms
+var traps: Array[Vector2]:
+	get: return layout.traps
 var _navigation: AStarGrid2D
+var _polygons: Array[PackedVector2Array] = []
+var _polygon_bounds: Array[Rect2] = []
 var high_points_enabled := true
 
+func configure(map_layout: ArenaLayout, enable_high_points: bool) -> void:
+	# Each match owns its arrays; a generator/template cannot alter a running round.
+	layout = map_layout.duplicate(true) as ArenaLayout
+	_polygons = ArenaGeometry.obstacles(layout)
+	_polygon_bounds.clear()
+	for polygon in _polygons:
+		_polygon_bounds.append(ArenaGeometry.polygon_bounds(polygon))
+	high_points_enabled = enable_high_points
+
 func _ready() -> void:
-	for rectangle in [Rect2(-16, -16, 1184, 16), Rect2(-16, 1152, 1184, 16), Rect2(-16, 0, 16, 1152), Rect2(1152, 0, 16, 1152)]:
+	var origin := bounds.position
+	var end := bounds.end
+	for rectangle in [Rect2(origin - Vector2(16, 16), Vector2(bounds.size.x + 32, 16)), Rect2(Vector2(origin.x - 16, end.y), Vector2(bounds.size.x + 32, 16)), Rect2(origin - Vector2(16, 0), Vector2(16, bounds.size.y)), Rect2(Vector2(end.x, origin.y), Vector2(16, bounds.size.y))]:
 		_add_wall(rectangle, 9, 3)
 	for rectangle in obstacle_rects:
 		_add_wall(rectangle, 1, 1)
+	for polygon in layout.obstacle_polygons:
+		_add_polygon_wall(polygon)
 	if high_points_enabled:
 		for platform in platforms:
 			for edge in [Rect2(platform.position - Vector2(4, 4), Vector2(platform.size.x + 8, 4)), Rect2(platform.position + Vector2(-4, platform.size.y), Vector2(platform.size.x + 8, 4)), Rect2(platform.position - Vector2(4, 0), Vector2(4, platform.size.y)), Rect2(platform.position + Vector2(platform.size.x, 0), Vector2(4, platform.size.y))]:
@@ -21,6 +43,7 @@ func _ready() -> void:
 
 func _add_wall(rectangle: Rect2, layer: int, light_mask: int) -> void:
 	var wall := StaticBody2D.new()
+	wall.name = "Wall_%d" % get_child_count()
 	wall.collision_layer = layer
 	wall.collision_mask = 0
 	wall.position = rectangle.get_center()
@@ -39,8 +62,24 @@ func _add_wall(rectangle: Rect2, layer: int, light_mask: int) -> void:
 		wall.add_child(occluder)
 	add_child(wall)
 
+func _add_polygon_wall(points: PackedVector2Array) -> void:
+	var wall := StaticBody2D.new()
+	wall.name = "Rock_%d" % get_child_count()
+	wall.collision_layer = 1
+	wall.collision_mask = 0
+	var collider := CollisionPolygon2D.new()
+	collider.polygon = points
+	wall.add_child(collider)
+	var occluder := LightOccluder2D.new()
+	var polygon := OccluderPolygon2D.new()
+	polygon.polygon = points
+	occluder.occluder = polygon
+	occluder.occluder_light_mask = 1
+	wall.add_child(occluder)
+	add_child(wall)
+
 func spawn_position(slot: int) -> Vector2:
-	return [Vector2(128, 128), Vector2(1024, 1024), Vector2(1024, 128), Vector2(128, 1024), Vector2(576, 96), Vector2(576, 1056), Vector2(96, 576), Vector2(1056, 576)][slot % 8]
+	return layout.player_spawns[slot]
 
 func ladder_position(index: int, side: int, upper: bool = false) -> Vector2:
 	var rectangle := platforms[index]
@@ -57,31 +96,33 @@ func landing_positions(index: int, side: int) -> Array[Vector2]:
 func prepare_navigation(radius: float) -> void:
 	if _navigation:
 		return
-	_navigation = AStarGrid2D.new()
-	_navigation.region = Rect2i(0, 0, 48, 48)
-	_navigation.cell_size = Vector2(24, 24)
-	_navigation.offset = Vector2(12, 12)
-	_navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_navigation.update()
-	for x in 48:
-		for y in 48:
-			var point := _navigation.get_point_position(Vector2i(x, y))
-			var blocked := not Rect2(Vector2.ZERO, Vector2.ONE * SIZE).grow(-radius - 2).has_point(point)
-			for rectangle in obstacle_rects:
-				blocked = blocked or rectangle.grow(radius + 2).has_point(point)
-			_navigation.set_point_solid(Vector2i(x, y), blocked)
+	_navigation = ArenaGrid.new(layout, radius).make_astar()
 
-func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
-	return _navigation.get_point_path(_nearest_open_cell(from), _nearest_open_cell(to), true)
+func find_path(from: Vector2, to: Vector2, hazards: PackedVector2Array = PackedVector2Array()) -> PackedVector2Array:
+	# Per-request costs: never leave one bot's observed hazards on the shared grid.
+	var weighted: Dictionary = {}
+	for hazard in hazards:
+		var cell := Vector2i(((hazard - bounds.position) / NAV_CELL_SIZE).floor())
+		var reach := ceili(58.0 / NAV_CELL_SIZE)
+		for x in range(maxi(0, cell.x - reach), mini(_navigation.region.end.x, cell.x + reach + 1)):
+			for y in range(maxi(0, cell.y - reach), mini(_navigation.region.end.y, cell.y + reach + 1)):
+				var candidate := Vector2i(x, y)
+				if _navigation.get_point_position(candidate).distance_to(hazard) < 58:
+					weighted[candidate] = true
+					_navigation.set_point_weight_scale(candidate, 12.0)
+	var path := _navigation.get_point_path(_nearest_open_cell(from), _nearest_open_cell(to), true)
+	for cell in weighted:
+		_navigation.set_point_weight_scale(cell, 1.0)
+	return path
 
 func _nearest_open_cell(point: Vector2) -> Vector2i:
-	var cell := Vector2i((point / 24.0).floor()).clamp(Vector2i.ZERO, Vector2i(47, 47))
+	var cell := Vector2i(((point - bounds.position) / NAV_CELL_SIZE).floor()).clamp(Vector2i.ZERO, _navigation.region.end - Vector2i.ONE)
 	if not _navigation.is_point_solid(cell):
 		return cell
 	var best := cell
 	var distance := INF
-	for x in 48:
-		for y in 48:
+	for x in _navigation.region.size.x:
+		for y in _navigation.region.size.y:
 			var candidate := Vector2i(x, y)
 			if not _navigation.is_point_solid(candidate):
 				var current := point.distance_squared_to(_navigation.get_point_position(candidate))
@@ -93,8 +134,9 @@ func _nearest_open_cell(point: Vector2) -> Vector2i:
 func has_clear_path(from: Vector2, to: Vector2, margin: float = 0.0, height: int = 0) -> bool:
 	if height > 0:
 		return true
-	for rectangle in obstacle_rects:
-		if segment_rect_fraction(from, to, rectangle.grow(margin)) >= 0.0:
+	var segment_box := Rect2(from, Vector2.ZERO).expand(to).grow(margin + 0.01)
+	for index in _polygons.size():
+		if segment_box.intersects(_polygon_bounds[index]) and ArenaGeometry.segment_blocked(from, to, _polygons[index], margin):
 			return false
 	return true
 
@@ -110,12 +152,15 @@ static func segment_rect_fraction(from: Vector2, to: Vector2, rectangle: Rect2) 
 	return earliest if earliest != INF else -1.0
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, SIZE, SIZE), Color("17242e"))
-	for axis in range(0, 1153, 32):
-		draw_line(Vector2(axis, 0), Vector2(axis, SIZE), Color("20313a"))
-		draw_line(Vector2(0, axis), Vector2(SIZE, axis), Color("20313a"))
+	draw_rect(bounds, Color("17242e"))
+	for x in range(int(bounds.position.x), int(bounds.end.x) + 1, 32):
+		draw_line(Vector2(x, bounds.position.y), Vector2(x, bounds.end.y), Color("20313a"))
+	for y in range(int(bounds.position.y), int(bounds.end.y) + 1, 32):
+		draw_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color("20313a"))
 	for rectangle in obstacle_rects:
 		draw_rect(rectangle, Color("67828b"))
+	for polygon in layout.obstacle_polygons:
+		draw_colored_polygon(polygon, Color("67828b"))
 	if high_points_enabled:
 		for index in platforms.size():
 			draw_rect(platforms[index], Color("324958"))

@@ -28,7 +28,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 
 ## 当前玩法
 
-世界尺度为 **32 世界单位 = 1 米**，固定地图为 36 米 × 36 米。以下数值作为试玩基线，可在 `GameRules` 调整。
+世界尺度为 **32 世界单位 = 1 米**，默认地图边界为 36 米 × 36 米，内部岩块每局随机生成。以下数值作为试玩基线，可在 `GameRules` 调整。
 
 | 系统 | 默认行为 |
 | --- | --- |
@@ -53,7 +53,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 
 ## AI 与模块
 
-陪练由主机每 12 tick 更新决策，使用独立瞄准、声音到达后的旧位置记忆、原生 AStarGrid2D 绕障、冲撞、基础躲避、回圈与梯口交互。AI 只生成与真人相同的 `PlayerCommand`，回滚消费已记录输入，不重新决策。环境怪物独立于陪练，不计入存活人数。
+陪练使用 Beehave 2.9.3 行为树，由主机在输入采集时默认每 6 tick 手动决策。支持目标保持、冷却退让、攻击机会与短程预测、按攻击通道躲避、旧声源调查与限时搜索、已知危险绕行、卡住恢复、回圈选点和双梯口选择。AI 只生成与真人相同的 `PlayerCommand`，回滚消费已记录输入，不重新决策。环境怪物使用独立的 Beehave 树，搜索旧声源附近的位置；所有怪物行为进度进入世界回滚快照，不计入存活人数。树结构、调参和验证入口见 [AI 实现说明](docs/ai-behavior.md)。
 
 | 入口 | 职责 |
 | --- | --- |
@@ -66,13 +66,19 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 | `scripts/game/world_simulation.gd` | 平台、怪物行为、陷阱、圈外计时和声路听觉；统一 tick 状态 |
 | `scripts/game/monster_actor.gd` | 怪物刚体与占位攻击表现 |
 | `scripts/game/match.gd` | 首次接触、批量死亡、主机确认事件、观战和结算 |
-| `scripts/game/arena.gd` | 固定地图、碰撞层、梯口／落点与原生导航 |
+| `scripts/map/` | GDScript 岩块生成器、配置、布局数据与共用几何／导航校验 |
+| `scripts/game/arena.gd` | 根据布局创建地图、碰撞、遮挡、梯口／落点与原生导航 |
 | `scripts/game/simple_ai.gd` | 主机陪练输入决策 |
+| `scripts/ai/`、`scenes/ai/` | Beehave 行为树、感知、导航、战术叶节点与怪物叶节点 |
+| `resources/ai/default_bot_profile.tres` | 陪练决策频率、观察时间、记忆、搜索与战斗距离参数 |
 | `scripts/presentation/` | 可替换 ActorView、视野、音频和声纹 |
 | `resources/default_rules.tres` | GameRules 参数和角色表现场景 |
+| `resources/maps/` | 默认布局与生成器资源 |
 | `resources/ui_theme.tres` | 共享原生 Theme |
 
 物理参与者在整个回合内保持稳定；死亡关闭碰撞但不删除节点。高点过期按同批预留的分离落点安排下地，优先原入口，无空位时沿梯口外侧扩展备用落点。
+
+地图扩展入口为 `ArenaGenerator.generate(context) -> ArenaLayout`。默认使用从 `ColGameMapGenerate` 迁移的 GDScript 岩块生成器，保留固定边界及玩法点位，随机生成内部实体多边形。房主生成一次并同步完整布局，离线同样适用；各端加载一致后开局。在 `resources/maps/cave_parameters.tres` 调整生成参数，或在 `Main` 设置 `map_seed` 复现布局。接口与接入步骤见 [map-generation.md](docs/map-generation.md)。
 
 ## 依赖与回滚约定
 
@@ -112,6 +118,7 @@ $env:GODOT_BIN = 'Godot 4.7.2 控制台程序完整路径'
 ./tools/test-presentation.ps1
 ./tools/test-app.ps1 -Players 4 -AI 4 -Latency 60 -Jitter 20 -Loss 3
 ./tools/test-app.ps1 -Players 8
+./tools/test-app.ps1 -Players 4 -AI 4 -MapFixture -Latency 60 -Jitter 20 -Loss 3
 ./tools/test-session.ps1 -AI 2
 ./tools/export-windows.ps1
 ```

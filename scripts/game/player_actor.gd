@@ -37,14 +37,14 @@ var _view_position: Vector2
 var _interpolator: TickInterpolator
 
 
-func configure(id: int, index: int, config: GameRules, spawn_position: Vector2, is_ai: bool = false) -> void:
+func configure(id: int, index: int, config: GameRules, spawn_position: Vector2, is_ai: bool = false, spawn_facing: Vector2 = Vector2.DOWN) -> void:
 	actor_id = id
 	slot = index
 	rules = config
 	name = "Player_%d" % id
 	position = spawn_position
 	_view_position = spawn_position
-	facing = (ColGameArena.CENTER - spawn_position).normalized()
+	facing = spawn_facing
 	mass = rules.body_mass
 	gravity_scale = 0.0
 	lock_rotation = true

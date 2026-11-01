@@ -1,123 +1,117 @@
 extends RefCounted
 class_name SimpleAI
-## Host-only command producer. Rollback consumes recorded input, not new decisions.
-const THINK_INTERVAL := 12
-const MEMORY_TICKS := 180
+## Host-only input adapter. Beehave owns branch selection; rollback replays inputs.
+const TREE := preload("res://scenes/ai/bot_tree.tscn")
 var start_tick := 2147483647
 var request_dash := false
 var request_interact := false
 var aim := Vector2.RIGHT
-var _actor: PlayerActor
+var actor: PlayerActor
+var arena: ColGameArena
+var profile: BotProfile
+var perception := BotPerception.new()
+var navigation := BotNavigation.new()
+var tree: BeehaveTree
+var tick := 0
+var point := Vector2.ZERO
+var safe_radius := 100000.0
+var side := 1.0
+var decision := "waiting"
+var evade_until := -1
+var search_id := 0
+var search_started := -1
+var search_slot := 0
+var search_origin := Vector2.ZERO
+var searched: Dictionary = {}
 var _actors: Array[PlayerActor]
-var _arena: ColGameArena
 var _next_think := -1
-var _next_dash := -1
-var _memory_until := -1
-var _last_known_position := Vector2.ZERO
-var _path := PackedVector2Array()
-var _waypoint := 0
 var _patrol_slot := 0
 var _goal := Vector2.ZERO
-var _sounds: Array = []
+var _hold_aim := false
 
-func _init(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena) -> void:
-	_actor = actor
+func _init(owner_actor: PlayerActor, actors: Array[PlayerActor], owner_arena: ColGameArena) -> void:
+	actor = owner_actor
 	_actors = actors
-	_arena = arena
-	_patrol_slot = (actor.slot + 3) % 8
+	arena = owner_arena
+	profile = preload("res://resources/ai/default_bot_profile.tres").duplicate()
+	side = 1.0 if actor.slot % 2 == 0 else -1.0
+	_patrol_slot = (actor.slot + 3) % arena.layout.player_spawns.size()
 	_goal = arena.spawn_position(_patrol_slot)
 	aim = actor.facing
+	tree = TREE.instantiate()
+	tree.actor = actor
+	actor.add_child(tree)
+	tree.blackboard.set_value("controller", self)
 
-func gather(tick: int) -> Vector2:
+func gather(current_tick: int) -> Vector2:
 	request_dash = false
 	request_interact = false
-	if tick < start_tick or _actor.death_tick >= 0:
+	if current_tick < start_tick or actor.death_tick >= 0:
 		return Vector2.ZERO
-	var point: Vector2 = _actor.direct_state.transform.origin
-	var game = _actor.get_parent()
-	var pending: Array = []
-	for event in _sounds:
-		var head: float = (tick - event.tick) / 60.0 * _actor.rules.echo_speed
-		if head <= _actor.rules.echo_distance:
-			pending.append(event)
-		if WorldSimulation.arrival_distance(game.world._wave_paths(event), point, _actor.rules.body_radius, 0, minf(head, _actor.rules.echo_distance)) >= 0:
-			_last_known_position = event.position
-			_memory_until = tick + MEMORY_TICKS
-			pending.erase(event)
-	_sounds = pending
-	var target := _visible_target(point)
-	if target:
-		aim = point.direction_to(target.direct_state.transform.origin)
+	tick = current_tick
+	point = actor.direct_state.transform.origin
+	safe_radius = actor.rules.safe_radius(tick - actor.get_parent().start_tick)
+	perception.update(actor, _actors, arena, tick, profile)
 	if tick >= _next_think:
-		_next_think = tick + THINK_INTERVAL
-		var safe_radius: float = _actor.rules.safe_radius(tick - game.start_tick)
-		if point.distance_to(ColGameArena.CENTER) > maxf(0, safe_radius - 64):
-			_goal = ColGameArena.CENTER
-		elif target:
-			var target_position: Vector2 = target.direct_state.transform.origin
-			_last_known_position = target_position
-			_memory_until = tick + MEMORY_TICKS
-			_goal = target_position
-			if target.height_layer != _actor.height_layer and target.platform_index >= 0:
-				_goal = _arena.ladder_position(target.platform_index, 0)
-				request_interact = point.distance_to(_goal) < 34
-			elif target.action == ActorState.Action.CHARGE and point.distance_to(target_position) < 180:
-				_goal = point + aim.orthogonal() * 100
-			elif point.distance_to(target_position) <= 140 and tick >= maxi(_actor.cooldown_until, _next_dash) and _actor.charge_until < 0:
-				if not _actor.rules.rear_hit_required or _actor.rules.is_rear_hit(target.facing, point - target_position):
-					request_dash = true
-					_next_dash = tick + _actor.rules.charge_ticks + _actor.rules.dash_ticks + _actor.rules.dash_cooldown_ticks
-				else:
-					_goal = target_position - target.facing * 45
-		elif tick < _memory_until and point.distance_to(_last_known_position) > 24:
-			_goal = _last_known_position
-		else:
-			if point.distance_to(_goal) < 35:
-				_patrol_slot = (_patrol_slot + 3) % 8
-			_goal = _arena.spawn_position(_patrol_slot)
-		if _actor.height_layer == 1 and _actor.platform_index >= 0:
-			if safe_radius < 260 or not target:
-				request_interact = true
-			_goal = _goal.clamp(_arena.platforms[_actor.platform_index].position + Vector2.ONE * 14, _arena.platforms[_actor.platform_index].end - Vector2.ONE * 14)
-		_goal = _goal.clamp(Vector2.ONE * 24, Vector2.ONE * (ColGameArena.SIZE - 24))
-		_path = _arena.find_path(point, _goal)
-		_waypoint = 0
-	if not target:
-		aim = point.direction_to(_goal) if point.distance_to(_goal) > 2 else aim
-	if _actor.transit_until >= 0 or _actor.charge_until >= 0:
+		_next_think = tick + profile.think_interval
+		_hold_aim = false
+		tree.blackboard.set_value("tick", tick)
+		tree.tick()
+		tree.blackboard.set_value("decision", decision)
+		tree.blackboard.set_value("goal", _goal)
+		tree.blackboard.set_value("target_id", perception.target.get("id", 0))
+	if not perception.target.is_empty() and not _hold_aim:
+		aim = point.direction_to(predicted_target(profile.prediction_seconds))
+	elif not _hold_aim and point.distance_to(_goal) > 10:
+		aim = point.direction_to(_goal)
+	if actor.transit_until >= 0 or actor.charge_until >= 0:
 		return Vector2.ZERO
-	if tick < _actor.dash_until:
-		return _actor.dash_direction
-	var direction := point.direction_to(_goal)
-	if not _arena.has_clear_path(point, _goal, _actor.rules.body_radius + 2, _actor.height_layer):
-		while _waypoint < _path.size() and point.distance_to(_path[_waypoint]) < 16:
-			_waypoint += 1
-		direction = point.direction_to(_path[_waypoint]) if _waypoint < _path.size() else Vector2.ZERO
-	if _actor.height_layer == 0 and _actor.rules.environment_enabled:
-		for index in _arena.traps.size():
-			var trap: Vector2 = _arena.traps[index]
-			if game.world.frame.traps[index].phase == "reset":
-				continue
-			if point.distance_to(trap) < 65 and direction.dot(point.direction_to(trap)) > 0:
-				direction = point.direction_to(trap).orthogonal()
-	return direction if point.distance_to(_goal) > 10 else Vector2.ZERO
+	if tick < actor.dash_until:
+		return actor.dash_direction
+	return navigation.direction(self)
 
-func _visible_target(point: Vector2) -> PlayerActor:
-	var nearest: PlayerActor
-	var enhanced := _actor.has_elevated_vision(NetworkTime.tick)
-	var best_distance := _actor.rules.elevated_view_distance if enhanced else _actor.rules.view_distance
-	var view_cos := -1.0 if enhanced else cos(deg_to_rad(_actor.rules.view_cone_degrees * 0.5))
-	for other in _actors:
-		if other == _actor or other.death_tick >= 0:
+func choose_goal(location: Vector2, reason: String) -> void:
+	_goal = clamp_goal(location)
+	decision = reason
+
+func clamp_goal(location: Vector2) -> Vector2:
+	var rectangle: Rect2 = arena.bounds.grow(-actor.rules.body_radius - 3)
+	if actor.height_layer == 1 and actor.platform_index >= 0:
+		rectangle = arena.platforms[actor.platform_index].grow(-actor.rules.body_radius - 3)
+	return location.clamp(rectangle.position, rectangle.end)
+
+func predicted_target(seconds: float) -> Vector2:
+	var target := perception.target
+	if target.is_empty():
+		return _goal
+	var velocity: Vector2 = target.velocity
+	var predicted: Vector2 = target.position + velocity.limit_length(actor.rules.move_speed) * seconds
+	if not arena.has_clear_path(target.position, predicted, actor.rules.body_radius, target.height):
+		return target.position
+	return predicted
+
+func zone_goal() -> Vector2:
+	var future_radius := actor.rules.safe_radius(tick - actor.get_parent().start_tick + 180)
+	var radius := maxf(0, minf(safe_radius, future_radius) - profile.zone_margin)
+	var radial := arena.center.direction_to(point)
+	var best := arena.center
+	var best_score := INF
+	for angle in [0.0, 0.5, -0.5, 1.0, -1.0, PI]:
+		var location := clamp_goal(arena.center + radial.rotated(angle) * radius)
+		var path := arena.find_path(point, location, perception.hazards(tick))
+		if path.is_empty() or path[path.size() - 1].distance_to(location) > 36:
 			continue
-		var offset: Vector2 = other.direct_state.transform.origin - point
-		if offset.length() > best_distance or _actor.facing.dot(offset.normalized()) < view_cos:
-			continue
-		if _arena.has_clear_path(point, point + offset, 0, 1 if enhanced else 0):
-			nearest = other
-			best_distance = offset.length()
-	return nearest
+		var distance := 0.0
+		var previous := point
+		for waypoint in path:
+			distance += previous.distance_to(waypoint)
+			previous = waypoint
+		var score := distance + navigation.risk(self, location)
+		if score < best_score:
+			best_score = score
+			best = location
+	return best
 
 func hear(event: Dictionary) -> void:
-	if event.actor != _actor.actor_id and event.type in ["step", "charge"] and _actor.death_tick < 0:
-		_sounds.append(event.duplicate())
+	if actor.death_tick < 0:
+		perception.hear(event, actor.actor_id)

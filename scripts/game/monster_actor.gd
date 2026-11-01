@@ -5,6 +5,7 @@ var index: int
 var world: Node
 var synchronizer: RollbackSynchronizer
 var before_step_position: Vector2
+var behavior: BeehaveTree
 
 func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	world = owner_world
@@ -23,6 +24,9 @@ func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	var collider := CollisionShape2D.new()
 	collider.shape = shape
 	add_child(collider)
+	behavior = preload("res://scenes/ai/monster_tree.tscn").instantiate()
+	behavior.actor = self
+	add_child(behavior)
 
 func enable_synchronization() -> void:
 	synchronizer = SpaceRollbackSynchronizer.new()

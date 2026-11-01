@@ -269,7 +269,7 @@ func _check_zone() -> void:
 	place(a, Vector2(1000, 500))
 	for tick in range(7200, 7375): game.world.collect_deaths(tick)
 	verify(a.outside_since == 7200, "Outside timer not continuous")
-	place(a, ColGameArena.CENTER)
+	place(a, game.arena.center)
 	game.world.collect_deaths(7375)
 	verify(a.outside_since == -1, "Returning at 2.9 seconds must reset timer")
 	place(a, Vector2(1000, 500))
@@ -277,7 +277,7 @@ func _check_zone() -> void:
 	for tick in range(7380, 7560):
 		verify(not game.world.collect_deaths(tick).any(func(d): return d.victim == a.actor_id), "Premature outside death")
 	verify(game.world.collect_deaths(7560).any(func(d): return d.victim == a.actor_id), "High-point projection must still time out outside")
-	place(a, ColGameArena.CENTER)
+	place(a, game.arena.center)
 	a.outside_since = -1
 	game.world.collect_deaths(14400)
 	verify(a.outside_since == 14400 and game.rules.safe_radius(14400) == 0, "Zero radius must exclude circle center")
@@ -294,7 +294,7 @@ func _check_full_round() -> void:
 			actor.confirmed_dead = true
 			continue
 		place(actor, game.arena.spawn_position(actor.slot))
-		actor.facing = actor.position.direction_to(ColGameArena.CENTER)
+		actor.facing = actor.position.direction_to(game.arena.center)
 		var brain := SimpleAI.new(actor, game.actors, game.arena)
 		brain.start_tick = 0
 		brains.append(brain)

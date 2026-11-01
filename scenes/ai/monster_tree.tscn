@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/ai/bot_tree.gd" id="1"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/monster_committed.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/monster_notice.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/monster_search.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/monster_patrol.gd" id="6"]
+
+[node name="MonsterBehavior" type="Node"]
+script = ExtResource("1")
+enabled = false
+process_thread = 2
+
+[node name="Priorities" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="CompleteAttack" type="Node" parent="Priorities"]
+script = ExtResource("3")
+
+[node name="NoticeNearbyPlayer" type="Node" parent="Priorities"]
+script = ExtResource("4")
+
+[node name="InvestigateAndSearch" type="Node" parent="Priorities"]
+script = ExtResource("5")
+
+[node name="Patrol" type="Node" parent="Priorities"]
+script = ExtResource("6")

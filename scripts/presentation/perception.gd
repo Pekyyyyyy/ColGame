@@ -157,10 +157,10 @@ func _draw() -> void:
 	if match_node.start_tick >= 0 and match_node.rules.zone_enabled:
 		var radius := match_node.rules.safe_radius(NetworkTime.tick - match_node.start_tick)
 		if radius > 0:
-			draw_arc(ColGameArena.CENTER, radius, 0, TAU, 128, Color("c37e6a"), 2.0, true)
+			draw_arc(match_node.arena.center, radius, 0, TAU, 128, Color("c37e6a"), 2.0, true)
 		if is_instance_valid(observer) and observer.outside_since >= 0:
 			var point := observer.view.global_position
-			var direction := point.direction_to(ColGameArena.CENTER)
+			var direction := point.direction_to(match_node.arena.center)
 			draw_line(point + direction * 25, point + direction * 60, Color("ffd17a"), 3)
 	for wave in displayed_waves():
 		var tint := Color("ff8197") if wave.kind in ["death", "monster"] else Color("ffc46f") if wave.kind == "trap" else Color("a5dce8") if wave.kind == "charge" else Color("f1f5fa")

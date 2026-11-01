@@ -1,5 +1,13 @@
 {
   "godot": { "version": "4.7.2", "tested_build": "4.7.2.stable.mono.official.ed1daf0bf", "export_build": "4.7.2.stable.official.ed1daf0bf" },
+  "beehave": {
+    "version": "2.9.3",
+    "commit": "773a5f6dd9b3433cdb8735ab35e9043d4cd60674",
+    "url": "https://github.com/bitbrain/beehave/archive/773a5f6dd9b3433cdb8735ab35e9043d4cd60674.zip",
+    "sha256": "337793064d5281a8bdec600265e8c43579249c717c9ef436fdb758576136b135",
+    "directories": ["addons/beehave"],
+    "modifications": "debug/debugger_messages.gd and debug/global_debugger.gd: require EngineDebugger.is_active() before sending messages or registering a capture, to support standalone/headless runs and clean shutdown. All other addon files are unchanged. Project trees and leaves are under scripts/ai and scenes/ai."
+  },
   "netfox": {
     "version": "1.35.3",
     "url": "https://github.com/foxssake/netfox/releases/download/v1.35.3/netfox.extras.v1.35.3.zip",

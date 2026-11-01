@@ -1,11 +1,14 @@
-param([string]$Godot = '')
+param(
+    [string]$Godot = '',
+    [string[]]$Probes = @('physics_probe', 'gameplay_probe', 'rules_probe', 'map_probe', 'pcg_probe', 'ai_probe')
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $testData = Join-Path $projectRoot 'build/test-userdata'
 New-Item -ItemType Directory -Force -Path $testData | Out-Null
-foreach ($probe in @('physics_probe', 'gameplay_probe', 'rules_probe')) {
+foreach ($probe in $Probes) {
     $arguments = @('--headless', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/$probe.log")
     if ($probe -eq 'rules_probe') { $arguments += @('--script', "res://tests/$probe.gd") }
     else { $arguments += "res://tests/$probe.tscn" }

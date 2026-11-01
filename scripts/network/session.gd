@@ -1,14 +1,14 @@
 extends Node
 ## Room commands and immutable UI snapshots. No gameplay physics here.
 signal changed(snapshot: Dictionary)
-signal round_requested(ids: Array, round_id: int)
+signal round_requested(ids: Array, round_id: int, layout: ArenaLayout)
 signal simulation_requested(tick: int)
 signal simulation_stopped
 signal round_closed
 signal notice(message: String)
 
 const PORT := 24870
-const BUILD := "colgame-5/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-7/maps-2/netfox-1.35.3/rapier-0.36.0"
 const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var roster: Dictionary = {}
@@ -16,6 +16,11 @@ var phase := "menu"
 var round_id := 0
 var player_name := "Player"
 var offline_mode := false
+var map_generator: ArenaGenerator = preload("res://resources/maps/default_generator.tres")
+var map_seed := -1
+var round_seed := 0
+var _map_rng := RandomNumberGenerator.new()
+var _layout_hash := ""
 var _loaded: Dictionary = {}
 var _peer: ENetMultiplayerPeer
 var _connecting_since := 0
@@ -171,6 +176,18 @@ func start_round() -> void:
 	if roster.size() == 1:
 		for index in 3:
 			_insert_ai()
+	if map_generator == null:
+		_publish()
+		notice.emit("未配置地图生成器。")
+		return
+	var seed_value: int = map_seed if map_seed >= 0 else _map_rng.randi()
+	var context := ArenaGenerationContext.new(seed_value, round_id + 1, roster.size(), settings)
+	var layout := map_generator.generate(context)
+	var error := layout.validation_error(roster.size()) if layout else "地图生成器未返回布局"
+	if not error.is_empty():
+		_publish()
+		notice.emit("无法开始：" + error + "。")
+		return
 	round_id += 1
 	_loaded.clear()
 	_stopped.clear()
@@ -180,25 +197,38 @@ func start_round() -> void:
 	_publish()
 	var ids := roster.keys()
 	ids.sort_custom(func(a: int, b: int): return a < b if a > 0 and b > 0 else a > b)
-	_prepare_round.rpc(ids, round_id)
+	_prepare_round.rpc(ids, round_id, seed_value, layout.to_data(), layout.fingerprint())
 
 
 @rpc("authority", "call_local", "reliable")
-func _prepare_round(ids: Array, number: int) -> void:
+func _prepare_round(ids: Array, number: int, seed_value: int, map_data: Dictionary, expected_hash: String) -> void:
+	var layout := ArenaLayout.from_data(map_data)
+	if layout == null or not layout.validation_error(ids.size()).is_empty() or layout.fingerprint() != expected_hash:
+		leave("地图加载失败，请重新加入房间。")
+		return
 	round_id = number
-	round_requested.emit(ids, number)
+	round_seed = seed_value
+	_layout_hash = expected_hash
+	round_requested.emit(ids, number, layout)
 
 
-func round_loaded() -> void:
-	_loaded_request.rpc_id(1)
+func round_loaded(number: int, layout_hash: String) -> void:
+	_loaded_request.rpc_id(1, number, layout_hash)
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _loaded_request() -> void:
-	if not multiplayer.is_server() or phase != "loading":
+func _loaded_request(number: int, layout_hash: String) -> void:
+	if not multiplayer.is_server() or phase != "loading" or number != round_id:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	_loaded[1 if id == 0 else id] = true
+	id = 1 if id == 0 else id
+	if not roster.has(id):
+		return
+	if layout_hash != _layout_hash:
+		return_to_lobby()
+		notice.emit("地图加载不一致，已取消开局。")
+		return
+	_loaded[id] = true
 	if _loaded.size() == human_count():
 		phase = "playing"
 		_publish()
@@ -260,6 +290,9 @@ func _finish_transition() -> void:
 @rpc("authority", "call_local", "reliable")
 func _close_round() -> void:
 	round_closed.emit()
+	_layout_hash = ""
+	round_seed = 0
+	_loaded.clear()
 	# A new clock epoch begins only after the old match has left the tree.
 	NetworkTime.start()
 
@@ -295,6 +328,9 @@ func leave(message: String = "") -> void:
 	_closing_round = false
 	_awaiting_registration = false
 	roster.clear()
+	_layout_hash = ""
+	round_seed = 0
+	_loaded.clear()
 	settings = DEFAULT_SETTINGS.duplicate()
 	phase = "menu"
 	_publish()

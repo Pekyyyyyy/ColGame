@@ -13,6 +13,8 @@ var _jitter := 0
 var _screenshot := false
 var _confirmed_for_probe: Array = []
 var _ai_count := 0
+var _map_fixture := false
+var _map_generator_fixture: ArenaGenerator
 
 func _ready() -> void:
 	super._ready()
@@ -25,6 +27,11 @@ func _ready() -> void:
 		if arg.begins_with("--jitter="): _jitter = int(arg.get_slice("=", 1))
 		if arg.begins_with("--ai="): _ai_count = int(arg.get_slice("=", 1))
 		if arg == "--screenshot": _screenshot = true
+		if arg == "--map-fixture": _map_fixture = true
+	if _map_fixture:
+		_map_generator_fixture = load("res://tests/fixtures/arena_generator_fixture.gd").new()
+		Session.map_generator = _map_generator_fixture
+		Session.map_seed = 12345
 	Session.changed.connect(_room_changed)
 	await get_tree().process_frame
 	if _screenshot:
@@ -58,6 +65,8 @@ func _room_changed(snapshot: Dictionary) -> void:
 			if not player.ready:
 				return
 		_launching = true
+		if not _map_fixture:
+			Session.map_seed = 20261030 + reports.size() * 7919
 		# Changing a rule must preserve readiness and reach every peer before loading.
 		Session.update_settings({"zone": not Session.settings.zone})
 		for player in Session.roster.values():
@@ -66,11 +75,22 @@ func _room_changed(snapshot: Dictionary) -> void:
 				return
 		Session.start_round.call_deferred()
 
-func _build_round(ids: Array, number: int) -> void:
+func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	if Session.settings.zone != (number % 2 == 0):
 		_fail("updated room settings did not reach peer before loading")
 		return
-	super._build_round(ids, number)
+	super._build_round(ids, number, layout)
+	if not _map_fixture:
+		assert(not game.arena.layout.obstacle_polygons.is_empty(), "Default entry did not build the native PCG map")
+		assert(Session.map_generator.last_report.is_empty() != multiplayer.is_server(), "PCG must run only on the host")
+	if _map_fixture:
+		assert(_map_generator_fixture.calls == (number if multiplayer.is_server() else 0), "Generator must run once on host, never on clients")
+		assert(game.arena.obstacle_rects.back() == Rect2(544 + number * 8, 352, 16, 48), "Host layout did not reach runtime")
+		assert(game.monsters.size() == (2 if number % 2 else 3), "Monster count did not follow layout")
+		assert(Session.round_seed == 12345)
+		if multiplayer.is_server():
+			assert(_map_generator_fixture.last_context.player_count == ids.size())
+			assert(_map_generator_fixture.last_context.settings == Session.settings)
 	game.rules.round_ticks = 420
 	game.finished.connect(_result)
 	_confirmed_for_probe.clear()
@@ -82,7 +102,7 @@ func _build_round(ids: Array, number: int) -> void:
 	# One real charged impact, while remaining bodies exercise ordinary movement.
 	for index in mini(2, game.actors.size()):
 		var actor := game.actors[index]
-		actor.position = Vector2(520 + index * 100, 520)
+		actor.position = game.arena.center + Vector2(-50 + index * 100, 0)
 		actor.facing = Vector2.RIGHT
 		actor.command.aim = Vector2.RIGHT
 
@@ -131,7 +151,7 @@ func _result(result: Dictionary) -> void:
 	if before != game.scores or event_count != _confirmed_for_probe.size():
 		_fail("duplicate event changed score")
 		return
-	reports.append({"result": result, "deaths": deaths, "states": states, "steps": game.driver.step_count, "replays": game.driver.replay_count})
+	reports.append({"result": result, "deaths": deaths, "states": states, "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed})
 	print("APP ROUND ", probe_index, ": ", result)
 	if reports.size() < rounds:
 		if multiplayer.is_server():

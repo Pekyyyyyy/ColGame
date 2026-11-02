@@ -1,7 +1,9 @@
 extends Node
 
+@export_category("对局配置")
+## 地图生成器。每局由房主调用一次。展开资源可配置地图模板和岩块生成参数；离线模式使用同一入口。
 @export var map_generator: ArenaGenerator = preload("res://resources/maps/default_generator.tres")
-## -1 creates a new seed for each round. Set a value to reproduce generation.
+## 地图随机种子。-1：每局随机；非负整数：固定种子。生成参数和版本相同时，可用相同种子复现地图。
 @export var map_seed: int = -1
 
 var ui: ColGameUI

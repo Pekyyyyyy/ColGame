@@ -16,6 +16,8 @@ func _ready() -> void:
 		assert(not layout.obstacle_polygons.is_empty() and layout.obstacle_rects.is_empty())
 		var grid := ArenaGrid.new(layout, context.navigation_radius)
 		grid.flood(layout.player_spawns[0])
+		assert(grid.reached_count == grid.open_count, "Navigable pocket disconnected from the arena")
+		_check_passage_widths(layout, generator.last_report.passage)
 		for point in generator._required_points(layout):
 			assert(ArenaGeometry.is_open(layout, point, context.navigation_radius), "Gameplay marker inside solid geometry")
 			assert(grid.is_reached(point), "Gameplay marker unreachable")
@@ -26,6 +28,7 @@ func _ready() -> void:
 	assert(repeated.fingerprint() == hashes[20261030], "Fixed seed was not reproducible")
 	assert(hashes[1] != hashes[2], "Different seeds generated the same map")
 	await _preview(repeated)
+	await _check_generated_traversal(repeated, generator._required_points(repeated))
 	var sample_count := 32
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--samples="):
@@ -39,6 +42,8 @@ func _ready() -> void:
 		assert(layout != null, "Seed sweep failed: " + str(generator.last_report))
 		var grid := ArenaGrid.new(layout, context.navigation_radius)
 		grid.flood(layout.player_spawns[0])
+		assert(grid.reached_count == grid.open_count, "Seed sweep produced an isolated navigable pocket")
+		_check_passage_widths(layout, generator.last_report.passage)
 		for point in generator._required_points(layout):
 			assert(grid.is_reached(point) and ArenaGeometry.is_open(layout, point, context.navigation_radius))
 		maximum_ms = maxi(maximum_ms, generator.last_report.milliseconds)
@@ -67,8 +72,28 @@ func _check_geometry() -> void:
 	var generator := CaveArenaGenerator.new()
 	var placed: Array[Dictionary] = [{"polygon": a, "box": ArenaGeometry.polygon_bounds(a)}]
 	assert(not generator._can_place(b, ArenaGeometry.polygon_bounds(b), ArenaLayout.new(), placed, [], 11.2))
+	# A five-unit visual gap used to be allowed because it was narrower than a
+	# player's diameter. Boundary gaps must obey the same positive-width rule.
+	var tiny := ArenaGeometry.rectangle_polygon(Rect2(215, 200, 10, 100))
+	assert(not generator._can_place(tiny, ArenaGeometry.polygon_bounds(tiny), ArenaLayout.new(), placed, [], 11.2), "Impassable decorative gap was accepted")
+	var edge_gap := ArenaGeometry.rectangle_polygon(Rect2(5, 200, 20, 100))
+	assert(not generator._can_place(edge_gap, ArenaGeometry.polygon_bounds(edge_gap), ArenaLayout.new(), [], [], 11.2), "Impassable boundary gap was accepted")
+	var joined := ArenaGeometry.rectangle_polygon(Rect2(205, 200, 10, 100))
+	assert(generator._can_place(joined, ArenaGeometry.polygon_bounds(joined), ArenaLayout.new(), placed, [], 11.2), "Solid merged rocks were incorrectly rejected")
+	var wide := ArenaGeometry.rectangle_polygon(Rect2(282, 200, 10, 100))
+	assert(generator._can_place(wide, ArenaGeometry.polygon_bounds(wide), ArenaLayout.new(), placed, [], 11.2), "A full-width passage was rejected")
 	var enclosed: Array[Vector3] = [Vector3(245, 250, 2)]
 	assert(not generator._can_place(b, ArenaGeometry.polygon_bounds(b), ArenaLayout.new(), [], enclosed, 11.2), "Solid obstacle enclosed a reserved point")
+
+func _check_passage_widths(layout: ArenaLayout, width: float) -> void:
+	for index in layout.obstacle_polygons.size():
+		var polygon := layout.obstacle_polygons[index]
+		var box := ArenaGeometry.polygon_bounds(polygon)
+		for gap in [box.position.x - layout.bounds.position.x, layout.bounds.end.x - box.end.x, box.position.y - layout.bounds.position.y, layout.bounds.end.y - box.end.y]:
+			assert(gap <= 0.01 or gap >= width - 0.01, "Rock-to-boundary passage is too narrow")
+		for other in range(index):
+			var distance := ArenaGeometry.polygon_distance(polygon, layout.obstacle_polygons[other])
+			assert(distance <= 0.001 or distance >= width - 0.01, "Rock-to-rock passage is too narrow")
 
 func _check_polygon_runtime() -> void:
 	var layout := ArenaLayout.new()
@@ -96,6 +121,19 @@ func _check_polygon_runtime() -> void:
 	assert(not game.arena.has_clear_path(Vector2(550, 480), Vector2(550, 520), 30), "LOS margin ignored polygon edges")
 	var path := game.arena.find_path(Vector2(300, 500), Vector2(700, 500))
 	assert(path.size() > 2)
+	# Compare the bounded nearest-cell search to the former exhaustive oracle.
+	for destination in [Vector2(470, 480), Vector2(500, 400), Vector2(0, 0), Vector2(-40, 600), Vector2(1200, 1200)]:
+		var expected := Vector2i.ZERO
+		var distance := INF
+		for x in game.arena._navigation.region.size.x:
+			for y in game.arena._navigation.region.size.y:
+				var cell := Vector2i(x, y)
+				if not game.arena._navigation.is_point_solid(cell):
+					var candidate: float = destination.distance_squared_to(game.arena._navigation.get_point_position(cell))
+					if candidate < distance:
+						distance = candidate
+						expected = cell
+		assert(game.arena._nearest_open_cell(destination) == expected, "Bounded cell search changed the nearest destination")
 	for index in range(1, path.size()):
 		assert(game.arena.has_clear_path(path[index - 1], path[index], game.rules.body_radius), "Navigation crossed solid geometry")
 	var echo: Array = EchoPulse.trace_path(state, Vector2(300, 500), Vector2.RIGHT, 350, 2, [])
@@ -129,6 +167,38 @@ func _replay_polygon_contact(actor: PlayerActor, space: RID) -> PackedVector2Arr
 		result.append(actor.direct_state.transform.origin)
 		result.append(actor.direct_state.linear_velocity)
 	return result
+
+func _check_generated_traversal(layout: ArenaLayout, destinations: Array[Vector2]) -> void:
+	var arena := ColGameArena.new()
+	arena.configure(layout, true)
+	add_child(arena)
+	arena.prepare_navigation(14.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := get_world_2d().direct_space_state
+	var shape := CircleShape2D.new()
+	shape.radius = GameRules.new().body_radius
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.collision_mask = 1 | ColGameArena.PLATFORM_BODY_LAYER
+	var segments := 0
+	for destination in destinations:
+		var path := arena.find_path(layout.player_spawns[0], destination)
+		assert(not path.is_empty())
+		path.push_back(destination)
+		var previous := layout.player_spawns[0]
+		for point in path:
+			query.transform = Transform2D(0, previous)
+			query.motion = Vector2.ZERO
+			assert(space.intersect_shape(query).is_empty(), "Generated route starts inside physical geometry")
+			query.motion = point - previous
+			var fractions := space.cast_motion(query)
+			assert(fractions[0] >= 0.999, "Player circle cannot traverse the generated navigation route")
+			previous = point
+			segments += 1
+	print("PCG PHYSICAL ROUTES: ", destinations.size(), " destinations, ", segments, " swept-circle segments")
+	arena.free()
+	await get_tree().process_frame
 
 func _preview(layout: ArenaLayout) -> void:
 	if not "--screenshot" in OS.get_cmdline_user_args():

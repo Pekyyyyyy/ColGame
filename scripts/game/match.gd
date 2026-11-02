@@ -21,6 +21,7 @@ var events: Dictionary = {}
 var seen_events: Dictionary = {}
 var scores: Dictionary = {}
 var _last_status := -1
+var bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 
 
 func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null) -> void:
@@ -211,18 +212,9 @@ func _after_simulation() -> void:
 		_last_status = NetworkTime.tick
 		var local := local_actor()
 		var observed := observed_actor()
-		var pad_time := 0.0
-		var interaction := ""
-		if observed and rules.high_points_enabled:
-			if observed.platform_index >= 0:
-				pad_time = maxf(0, (world.frame.pads[observed.platform_index].end - NetworkTime.tick) / 60.0)
-				interaction = "E 离开高点"
-			else:
-				for index in arena.platforms.size():
-					for side in 2:
-						if observed.direct_state.transform.origin.distance_to(arena.ladder_position(index, side)) < 35:
-							var remaining: float = (world.frame.pads[index].cooldown - NetworkTime.tick) / 60.0
-							interaction = "高点冷却 %.1f 秒" % remaining if remaining > 0 else "E 攀登高点"
+		var platform_info := world.platform_status(observed, NetworkTime.tick)
+		var pad_time: float = platform_info.platform
+		var interaction: String = platform_info.interaction
 		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": interaction, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
 
 

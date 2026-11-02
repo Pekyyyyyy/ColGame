@@ -20,7 +20,7 @@ var audible := false
 var _hit_actors: Dictionary = {}
 
 
-func initialize(space: PhysicsDirectSpaceState2D, source: Dictionary, rules: GameRules, excluded: Array[RID]) -> void:
+func initialize(space: PhysicsDirectSpaceState2D, source: Dictionary, rules: GameRules, excluded: Array[RID], traced_paths: Array = []) -> void:
 	event = source.duplicate()
 	kind = source.type
 	emitter_id = source.get("actor", 0)
@@ -31,6 +31,9 @@ func initialize(space: PhysicsDirectSpaceState2D, source: Dictionary, rules: Gam
 	reflection_gain = rules.echo_reflection_gain
 	bounce_count = rules.echo_bounces
 	visual_count = int(rules.echo_ray_count * (4.0 / 3.0 if kind in ["dash", "charge"] else 2.0 / 3.0 if kind in ["step", "monster_step"] else 1.0))
+	if not traced_paths.is_empty():
+		paths = traced_paths
+		return
 	var count := PATH_COUNT
 	# Use the same directions as the gameplay acoustic query; only drawing is sparse.
 	var phase := 0.0
@@ -70,6 +73,25 @@ func advance(delta: float, targets: Array) -> Array:
 	var hits: Array = []
 	if new_head <= old_head:
 		return hits
+	# Conservative broad phase: reflected paths cannot reach farther than their
+	# travelled length. Swept boxes also retain fast crossings between samples.
+	var origin := Vector2.INF
+	for path in paths:
+		if not path.is_empty():
+			origin = path[0].from
+			break
+	if not origin.is_finite():
+		return hits
+	var candidates: Array = []
+	for target in targets:
+		if target.id == emitter_id or _hit_actors.has(target.id):
+			continue
+		var nearest := Geometry2D.get_closest_point_to_segment(origin, target.previous, target.position)
+		if nearest.distance_squared_to(origin) > pow(new_head + float(target.radius), 2):
+			continue
+		candidates.append({"target": target, "bounds": Rect2(target.previous, Vector2.ZERO).expand(target.position).grow(target.radius)})
+	if candidates.is_empty():
+		return hits
 	for index in paths.size():
 		for segment in paths[index]:
 			var start := maxf(old_head, segment.start)
@@ -79,8 +101,10 @@ func advance(delta: float, targets: Array) -> Array:
 			var length: float = segment.end - segment.start
 			var from: Vector2 = segment.from.lerp(segment.to, (start - segment.start) / length)
 			var to: Vector2 = segment.from.lerp(segment.to, (end - segment.start) / length)
-			for target in targets:
-				if target.id == emitter_id or _hit_actors.has(target.id):
+			var sweep_box := Rect2(from, Vector2.ZERO).expand(to).grow(0.001)
+			for candidate in candidates:
+				var target: Dictionary = candidate.target
+				if _hit_actors.has(target.id) or not sweep_box.intersects(candidate.bounds, true):
 					continue
 				# Sweep in relative space: a moving enemy can cross the wavefront
 				# between frames. Native geometry solves the circle intersection.
@@ -95,7 +119,7 @@ func advance(delta: float, targets: Array) -> Array:
 				if normal.is_zero_approx():
 					normal = -from.direction_to(to)
 				_hit_actors[target.id] = true
-				hits.append({"id": target.id, "kind": target.get("kind", "player"), "position": center, "point": point, "normal": normal, "radius": target.radius, "age": (new_head - lerpf(start, end, fraction)) / speed})
+				hits.append({"id": target.id, "kind": target.get("kind", "player"), "height": target.get("height", -1), "position": center, "point": point, "normal": normal, "radius": target.radius, "age": (new_head - lerpf(start, end, fraction)) / speed})
 	return hits
 
 

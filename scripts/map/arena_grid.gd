@@ -9,8 +9,9 @@ var size: Vector2i
 var blocked := PackedByteArray()
 var reached := PackedByteArray()
 var reached_count := 0
+var open_count := 0
 
-func _init(layout: ArenaLayout, radius: float) -> void:
+func _init(layout: ArenaLayout, radius: float, include_platforms: bool = true) -> void:
 	bounds = layout.bounds
 	size = Vector2i((bounds.size / CELL_SIZE).ceil())
 	blocked.resize(size.x * size.y)
@@ -18,7 +19,11 @@ func _init(layout: ArenaLayout, radius: float) -> void:
 	var inner := bounds.grow(-clearance)
 	for index in blocked.size():
 		blocked[index] = int(not inner.has_point(position_at(index)))
-	for polygon in ArenaGeometry.obstacles(layout):
+	var obstacles := ArenaGeometry.obstacles(layout)
+	if include_platforms:
+		for platform in layout.platforms:
+			obstacles.append(ArenaGeometry.rectangle_polygon(platform))
+	for polygon in obstacles:
 		for expanded in Geometry2D.offset_polygon(polygon, clearance, Geometry2D.JOIN_ROUND):
 			var box := ArenaGeometry.polygon_bounds(expanded)
 			var start := Vector2i(((box.position - bounds.position) / CELL_SIZE).floor()).clamp(Vector2i.ZERO, size - Vector2i.ONE)
@@ -28,6 +33,12 @@ func _init(layout: ArenaLayout, radius: float) -> void:
 					var index := y * size.x + x
 					if not blocked[index] and Geometry2D.is_point_in_polygon(position_at(index), expanded):
 						blocked[index] = 1
+	open_count = blocked.count(0)
+
+static func minimum_passage(radius: float) -> float:
+	# Two conservative obstacle margins plus one full cell: a route must remain
+	# rasterizable even when the corridor lies between navigation cell centers.
+	return 2.0 * (radius + 2.0 + CELL_SIZE * sqrt(0.5)) + CELL_SIZE
 
 func position_at(index: int) -> Vector2:
 	return bounds.position + (Vector2(index % size.x, index / size.x) + Vector2.ONE * 0.5) * CELL_SIZE

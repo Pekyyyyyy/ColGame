@@ -147,7 +147,7 @@ func _emit_wave(event: Dictionary) -> void:
 	var rules := match_node.rules
 	# Retain every wave for contact detection. Only drawing is budgeted below.
 	var pulse = EchoPulse.new()
-	pulse.initialize(get_world_2d().direct_space_state, event, rules, _excluded_bodies)
+	pulse.initialize(get_world_2d().direct_space_state, event, rules, _excluded_bodies, match_node.world._wave_paths(event))
 	pulse.audible = event.actor == observer.actor_id
 	waves.append(pulse)
 

@@ -15,6 +15,8 @@ var _confirmed_for_probe: Array = []
 var _ai_count := 0
 var _map_fixture := false
 var _map_generator_fixture: ArenaGenerator
+var _platform_fixture := false
+var _platform_seen: Dictionary = {}
 
 func _ready() -> void:
 	super._ready()
@@ -28,6 +30,7 @@ func _ready() -> void:
 		if arg.begins_with("--ai="): _ai_count = int(arg.get_slice("=", 1))
 		if arg == "--screenshot": _screenshot = true
 		if arg == "--map-fixture": _map_fixture = true
+		if arg == "--platform-fixture": _platform_fixture = true
 	if _map_fixture:
 		_map_generator_fixture = load("res://tests/fixtures/arena_generator_fixture.gd").new()
 		Session.map_generator = _map_generator_fixture
@@ -69,6 +72,7 @@ func _room_changed(snapshot: Dictionary) -> void:
 			Session.map_seed = 20261030 + reports.size() * 7919
 		# Changing a rule must preserve readiness and reach every peer before loading.
 		Session.update_settings({"zone": not Session.settings.zone})
+		if _platform_fixture: Session.update_settings({"environment": false})
 		for player in Session.roster.values():
 			if not player.ready:
 				_fail("changing room settings cleared readiness")
@@ -91,7 +95,8 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		if multiplayer.is_server():
 			assert(_map_generator_fixture.last_context.player_count == ids.size())
 			assert(_map_generator_fixture.last_context.settings == Session.settings)
-	game.rules.round_ticks = 420
+	game.rules.round_ticks = 600 if _platform_fixture else 420
+	_platform_seen.clear()
 	game.finished.connect(_result)
 	_confirmed_for_probe.clear()
 	game.sound_event.connect(func(event): _confirmed_for_probe.append(event))
@@ -105,6 +110,9 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		actor.position = game.arena.center + Vector2(-50 + index * 100, 0)
 		actor.facing = Vector2.RIGHT
 		actor.command.aim = Vector2.RIGHT
+	if _platform_fixture:
+		for index in [2, 3]:
+			game.actors[index].position = game.arena.ladder_position(0, index - 2)
 
 func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
@@ -125,6 +133,10 @@ func _scripted_pair_input(_delta: float, tick: int) -> void:
 			if participant.command.is_ai:
 				participant.command.enabled = false
 	if actor.slot > 1:
+		if _platform_fixture:
+			actor.command.movement = Vector2.ZERO
+			actor.command.dash_sequence = 0
+			actor.command.interact_sequence = 1 if age >= (10 if actor.slot == 2 else 90) else 0
 		return
 	actor.command.movement = Vector2.RIGHT if actor.slot == 0 and age >= 0 and age < 80 else Vector2.ZERO
 	actor.command.aim = Vector2.RIGHT
@@ -136,13 +148,22 @@ func _capture_game() -> void:
 	get_viewport().get_texture().get_image().save_png("res://build/game.png")
 
 func _result(result: Dictionary) -> void:
+	if _platform_fixture:
+		for index in [2, 3]:
+			var actor := game.actors[index]
+			if not _platform_seen.get(index, false) or actor.platform_index != -1 or actor.height_layer != 0 or actor.transit_until >= 0 or actor.confirmed_dead:
+				_fail("climber %d failed the replicated climb/forced-exit cycle" % index)
+				return
+		if game.world.frame.pads[0].cooldown <= game.start_tick + 1200:
+			_fail("shared platform window never expired")
+			return
 	var deaths := 0
 	for key in game.seen_events:
 		if ":death:" in key: deaths += 1
 	var states: Array = []
 	for actor in game.actors:
 		var position_value: Vector2 = actor.direct_state.transform.origin
-		states.append({"id": actor.actor_id, "dead": actor.confirmed_dead, "dashes": actor.dash_count, "position": [position_value.x, position_value.y]})
+		states.append({"id": actor.actor_id, "dead": actor.confirmed_dead, "dashes": actor.dash_count, "position": [position_value.x, position_value.y], "height": actor.height_layer, "platform": actor.platform_index, "transit_until": actor.transit_until})
 	# Duplicate delivery must not increment scores or effects.
 	var before := game.scores.duplicate()
 	var event_count := _confirmed_for_probe.size()
@@ -151,7 +172,7 @@ func _result(result: Dictionary) -> void:
 	if before != game.scores or event_count != _confirmed_for_probe.size():
 		_fail("duplicate event changed score")
 		return
-	reports.append({"result": result, "deaths": deaths, "states": states, "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed})
+	reports.append({"result": result, "deaths": deaths, "states": states, "pads": game.world.frame.pads.duplicate(true), "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed})
 	print("APP ROUND ", probe_index, ": ", result)
 	if reports.size() < rounds:
 		if multiplayer.is_server():
@@ -182,6 +203,10 @@ func _quit() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	if _platform_fixture and is_instance_valid(game) and not game.ended:
+		for index in [2, 3]:
+			if game.actors[index].height_layer == 1 and game.actors[index].transit_until < 0:
+				_platform_seen[index] = true
 	if _age > 55.0:
 		_fail("timeout phase=" + Session.phase)
 

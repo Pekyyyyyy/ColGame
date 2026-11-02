@@ -3,46 +3,91 @@ class_name GameRules
 ## Prototype defaults, deliberately editable without changing network code.
 
 const UNITS_PER_METER := 32.0
+@export_category("玩法规则")
+@export_group("移动与物理")
+## 移动速度。单位：世界单位/秒。默认 96，即 3 米/秒；这是力驱动的目标速度，实际速度还受碰撞影响。
 @export var move_speed: float = 96.0
+## 移动响应强度。将目标速度与当前速度的差值换算为驱动力的系数。越大越快跟上输入，仍受最大驱动力限制。默认 9。
 @export var drive_gain: float = 9.0
+## 最大移动驱动力。普通移动时的驱动力上限。默认 1800；与角色质量、移动响应强度共同影响加速和推挤。
 @export var max_drive_force: float = 1800.0
+## 角色质量。刚体质量，必须大于 0。默认 1；影响推挤和碰撞响应。
 @export var body_mass: float = 1.0
+## 角色碰撞半径。单位：世界单位。默认 11.2，即 0.35 米；影响碰撞、回声命中与导航净空，不会自动缩放替换后的美术素材。
 @export var body_radius: float = 11.2
+## 接触摩擦系数。角色物理材质的摩擦系数。默认 0.25；通常使用 0～1，越大越不易沿接触面滑动。
 @export var friction: float = 0.25
+## 碰撞弹性系数。角色物理材质的反弹系数。默认 0.15；通常使用 0～1，越大反弹越明显。
 @export var bounce: float = 0.15
+@export_group("冲撞与背击")
+## 冲撞蓄力时间步。60 时间步 = 1 秒。默认 42，即 0.7 秒；蓄力期间不能主动移动，但可以瞄准。必须大于 0。
 @export var charge_ticks: int = 42
+## 冲撞速度。单位：世界单位/秒。默认 384，即 12 米/秒；起冲锁定方向，接触有效目标或墙体会提前停止。
 @export var dash_speed: float = 384.0
+## 冲撞持续时间步。60 时间步 = 1 秒。默认 24，即最多 0.4 秒；与冲撞速度共同决定无阻挡时的最大行程。必须大于 0。
 @export var dash_ticks: int = 24
+## 冲撞冷却时间步。60 时间步 = 1 秒。默认 240，即 4 秒；从冲撞结束时开始计算。必须大于 0。
 @export var dash_cooldown_ticks: int = 240
+## 仅背部命中可淘汰。开启后，玩家冲撞必须命中目标背部才可淘汰。正常开局时由房间中的同名开关覆盖。
 @export var rear_hit_required := false
+## 背部判定角度。单位：度。默认 100，表示以目标背向为中心的完整扇区角度；仅在启用背击规则时生效。
 @export_range(1.0, 180.0) var rear_cone_degrees: float = 100.0
+@export_group("直接视野")
+## 地面视野角度。单位：度。默认 120，表示前方完整扇区角度；影响玩家直接视野和陪练感知。高点视野固定为全向。
 @export_range(1.0, 360.0) var view_cone_degrees: float = 120.0
+## 地面视野距离。单位：世界单位。默认 256，即 8 米；影响玩家与陪练的直接视野，仍受墙体遮挡，不改变镜头缩放。
 @export var view_distance: float = 256.0
+## 高点视野距离。单位：世界单位。默认 320，即 10 米；有效高点期间使用全向视野，可越过薄板，仍受高墙遮挡。
 @export var elevated_view_distance: float = 320.0
+@export_group("听声与发波")
+## 音频最大播放距离。单位：世界单位。默认 650，约 20.31 米；用于声音播放的距离衰减。回声探测路程由「声波传播路程」控制。
 @export var hearing_distance: float = 650.0
+## 玩家脚步发波间隔。60 时间步 = 1 秒。默认 48，即 0.8 秒；30 表示 0.5 秒。移动时按每名玩家独立限频，停走不刷新门限；蓄力独立发波。怪物脚步不使用此项。
 @export var sound_interval_ticks: int = 48
+@export_group("对局与功能开关")
+## 对局最长时间步。60 时间步 = 1 秒。默认 14580，即 243 秒；到时结算，仍有多人存活则平局。此项不改变缩圈阶段，默认安全区在 240 秒消失。
 @export var round_ticks: int = 14580
+## 圈外淘汰时间步。60 时间步 = 1 秒。默认 180，即连续圈外停留 3 秒淘汰；返回圈内立即清零，高点和攀爬也计时。
 @export var outside_ticks: int = 180
+## 启用怪物与陷阱。同时启用环境怪物和陷阱。正常开局时由房间中的「怪物与陷阱」开关覆盖。
 @export var environment_enabled := true
+## 启用高点争夺。启用平台、梯口与高点视野。正常开局时由房间中的「高点争夺」开关覆盖。
 @export var high_points_enabled := true
+## 启用安全区收缩。开启缩圈与圈外淘汰。正常开局时由房间中的「安全区收缩」开关覆盖；关闭后仍保留对局最长时间限制。
 @export var zone_enabled := true
+@export_group("高点争夺")
+## 攀爬时间步。60 时间步 = 1 秒。默认 60，即 1 秒；上下高点共用，前后半程分别按出发层和目标层受击。必须大于 0。
 @export var climb_ticks: int = 60
+## 高点共享持续时间步。60 时间步 = 1 秒。默认 360，即 6 秒；首次登顶启动共享窗口，后续登顶不续时，到期强制下地。
 @export var platform_window_ticks: int = 360
+## 高点冷却时间步。60 时间步 = 1 秒。默认 1200，即 20 秒；共享窗口到期后进入冷却。
 @export var platform_cooldown_ticks: int = 1200
-@export_group("AI")
+@export_group("陪练行为")
+## 陪练行为配置。真人以外的陪练玩家使用此资源。展开可调整难度、行为风格、决策间隔和记忆；不控制环境怪物。
 @export var bot_profile: BotProfile = preload("res://resources/ai/default_bot_profile.tres")
-@export_group("Presentation")
+@export_group("角色表现")
+## 玩家表现场景。真人与陪练共用。场景根必须继承 ActorView；可接序列帧或二维骨骼。动作名：idle、move、charge、dash、climb、dead。动画只表现状态，不驱动玩法。
 @export var actor_view_scene: PackedScene = preload("res://scenes/actor_view.tscn")
-@export_group("Sound visualization")
+@export_group("回声探测与表现")
+## 可见线束密度基数。默认 24：脚步约 16 条，蓄力约 32 条；路径抽样会取整。仅影响绘制密度，实际探测固定使用 128 条路径。
 @export_range(8, 160) var echo_ray_count: int = 24
+## 声波传播速度。单位：世界单位/秒。默认 576，即 18 米/秒；越快越早到达目标，同时影响探测与听声。必须大于 0。
 @export var echo_speed: float = 576.0
+## 声波传播路程。单位：世界单位。默认 384，即 12 米；反射前后的路程累计计算，反射不会重置距离。
 @export var echo_distance: float = 384.0
+## 线束拖尾长度。单位：世界单位。默认 18，约 0.56 米；实际长度会按声源强度缩短。只调整线束表现，不扩大探测路程。
 @export var echo_trail_length: float = 18.0
+## 声波最大反射次数。默认 3，允许 0～6；0 表示不反射。影响探测路径与怪物听声，增加次数也会增加查询开销。
 @export_range(0, 6) var echo_bounces: int = 3
+## 反射亮度保留比例。默认 0.45；每反射一次，线束透明度乘以此值。0 表示不显示反射线束，1 表示不因反射变暗；不会关闭反射探测。
 @export_range(0.0, 1.0) var echo_reflection_gain: float = 0.45
+## 同时显示声波上限。默认 8；优先显示蓄力等强事件。只限制绘制，未显示的有效声波仍参与探测。
 @export_range(1, 64) var echo_max_pulses: int = 8
+## 同时显示脚步波上限。默认 4，包含玩家与怪物脚步波；同时受声波总显示上限限制，不改变发声间隔。
 @export_range(1, 16) var echo_max_step_pulses: int = 4
+## 探测轮廓保留秒数。单位：秒。默认 0.25；轮廓固定在接触位置，不追踪目标之后的移动。前 0.12 秒更亮。必须大于 0。
 @export var echo_enemy_hold: float = 0.25
+## 重复轮廓显示冷却秒数。单位：秒。默认 0，新波可再次显示同一对象；同一波始终只显示一次。调大后，同一对象的轮廓提示会更稀疏。
 @export var echo_enemy_cooldown: float = 0.0
 
 func safe_radius(elapsed_ticks: int) -> float:

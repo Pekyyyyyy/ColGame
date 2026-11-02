@@ -1,7 +1,6 @@
 extends RefCounted
 class_name BotPerception
 ## The only adapter that samples actors. All tactical evidence passes a reaction queue.
-const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 var visible: Array[Dictionary] = []
 var target: Dictionary = {}
 var selected: Dictionary = {}
@@ -14,9 +13,6 @@ var _visible_traps: Dictionary = {}
 var _monster_marks: Dictionary = {}
 var _sounds: Array[Dictionary] = []
 var _seen_events: Dictionary = {}
-var _listener_history: Dictionary = {}
-var _target_history: Dictionary = {}
-var _previous_positions: Dictionary = {}
 var _pending: Array[Dictionary] = []
 var _confirmed_dead: Dictionary = {}
 var _last_target := 0
@@ -37,14 +33,10 @@ func hear(event: Dictionary, _self_id: int) -> void:
 func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena, tick: int, profile: BotProfile) -> void:
 	var delay := reaction_override if reaction_override >= 0 else profile.reaction_ticks(actor.slot)
 	var frame := {"ready": tick + delay, "tick": tick, "visible": [], "dead": [], "traps": {}, "pads": {}, "monsters": [], "threats": []}
-	var contacts: Array = []
 	var game = actor.get_parent()
-	_listener_history[tick] = actor.direct_state.transform.origin
+	game.bot_acoustics.capture(game, tick)
 	for other in actors:
 		var location: Vector2 = other.direct_state.transform.origin
-		if not other.confirmed_dead:
-			contacts.append({"id": other.actor_id, "position": location, "previous": _previous_positions.get(other.actor_id, location), "radius": other.rules.body_radius, "height": other.height_layer})
-			_previous_positions[other.actor_id] = location
 		if other == actor:
 			continue
 		var seen_now := can_see(actor, arena, location, tick)
@@ -59,14 +51,10 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 	if actor.rules.environment_enabled:
 		for index in arena.traps.size():
 			var location: Vector2 = arena.traps[index]
-			contacts.append({"id": -200 - index, "kind": "trap", "position": location, "previous": location, "radius": 19.2})
 			if can_see(actor, arena, location, tick):
 				frame.traps[index] = {"position": location, "phase": game.world.frame.traps[index].phase, "tick": tick}
 		for monster in game.monsters:
 			var location: Vector2 = monster.direct_state.transform.origin
-			var id: int = -100 - monster.index
-			contacts.append({"id": id, "kind": "monster", "position": location, "previous": _previous_positions.get(id, location), "radius": 14.0})
-			_previous_positions[id] = location
 			if not can_see(actor, arena, location, tick):
 				continue
 			frame.monsters.append(location)
@@ -77,15 +65,10 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 		for index in arena.platforms.size():
 			if (actor.platform_index == index and actor.height_layer == 1) or actor.direct_state.transform.origin.distance_to(arena.ladder_position(index, 0)) < 35 or actor.direct_state.transform.origin.distance_to(arena.ladder_position(index, 1)) < 35:
 				frame.pads[index] = game.world.frame.pads[index].duplicate()
-	_target_history[tick] = contacts
 	_pending.append(frame)
 	_listen(actor, tick, delay)
 	while not _pending.is_empty() and int(_pending.front().ready) <= tick:
 		_apply(_pending.pop_front(), actor)
-	for old_tick in _listener_history.keys():
-		if old_tick < tick - 120:
-			_listener_history.erase(old_tick)
-			_target_history.erase(old_tick)
 	for id in memories.keys():
 		if tick - int(memories[id].tick) >= profile.memory_ticks:
 			memories.erase(id)
@@ -166,12 +149,13 @@ func _score(actor: PlayerActor, arena: ColGameArena, observation: Dictionary, ti
 	var length := 0.0
 	var previous := point
 	var danger := 0.0
+	var known_hazards := hazards(tick)
 	for waypoint in path:
 		length += previous.distance_to(waypoint)
 		for threat in threats:
 			if BotNavigation.threatens(threat, waypoint):
 				danger = 1.0
-		for hazard in hazards(tick):
+		for hazard in known_hazards:
 			if Geometry2D.get_closest_point_to_segment(hazard, previous, waypoint).distance_to(hazard) < 48:
 				danger = 1.0
 		previous = waypoint
@@ -199,31 +183,24 @@ static func can_see(actor: PlayerActor, arena: ColGameArena, location: Vector2, 
 	var offset: Vector2 = location - actor.direct_state.transform.origin
 	var distance := actor.rules.elevated_view_distance if enhanced else actor.rules.view_distance
 	var view_cos := -1.0 if enhanced else cos(deg_to_rad(actor.rules.view_cone_degrees * 0.5))
-	return offset.length() <= distance and (offset.is_zero_approx() or actor.facing.dot(offset.normalized()) >= view_cos) and arena.has_clear_path(location - offset, location, 0, 1 if enhanced else 0)
+	return offset.length() <= distance and (offset.is_zero_approx() or actor.facing.dot(offset.normalized()) >= view_cos) and arena.has_clear_sight(location - offset, location, 0, enhanced)
 
 func _listen(actor: PlayerActor, tick: int, delay: int) -> void:
 	var pending: Array[Dictionary] = []
-	var world: WorldSimulation = actor.get_parent().world
+	var game = actor.get_parent()
 	for event in _sounds:
-		if not event.has("pulse"):
-			var pulse = EchoPulse.new()
-			pulse.paths = world._wave_paths(event)
-			pulse.emitter_id = event.actor
-			pulse.speed = actor.rules.echo_speed
-			pulse.distance = actor.rules.echo_distance
-			pulse.audible = event.actor == actor.actor_id
-			event.pulse = pulse
+		if not event.has("audible"):
+			event.audible = event.actor == actor.actor_id
 			event.delivered = false
-		var pulse = event.pulse
 		var end_tick := int(event.tick) + ceili(actor.rules.echo_distance / actor.rules.echo_speed * 60.0)
-		for sample_tick in range(maxi(int(event.cursor) + 1, tick - 120), mini(tick, end_tick) + 1):
-			if not _target_history.has(sample_tick):
+		for frame in game.bot_acoustics.sample(game, event, tick):
+			var sample_tick: int = frame.tick
+			if sample_tick <= int(event.cursor):
 				continue
-			pulse.age = (sample_tick - 1 - int(event.tick)) / 60.0
-			var hits: Array = pulse.advance(1.0 / 60.0, _target_history[sample_tick])
+			var hits: Array = frame.hits
 			if hits.any(func(hit): return hit.id == actor.actor_id):
-				pulse.audible = true
-			if not pulse.audible:
+				event.audible = true
+			if not event.audible:
 				continue
 			if not event.delivered and event.actor != actor.actor_id and event.type in ["step", "charge"]:
 				event.delivered = true
@@ -231,10 +208,7 @@ func _listen(actor: PlayerActor, tick: int, delay: int) -> void:
 			for hit in hits:
 				if hit.id == actor.actor_id:
 					continue
-				var observation := {"id": hit.id, "kind": hit.kind, "position": hit.position, "tick": sample_tick, "source": "echo", "height": -1}
-				for contact in _target_history[sample_tick]:
-					if contact.id == hit.id:
-						observation.height = contact.get("height", -1)
+				var observation := {"id": hit.id, "kind": hit.kind, "position": hit.position, "tick": sample_tick, "source": "echo", "height": hit.get("height", -1)}
 				_pending.append({"ready": tick + delay, "evidence": observation})
 		event.cursor = tick
 		if tick < end_tick:

@@ -4,6 +4,8 @@ class_name CaveArenaGenerator
 ## boundary snapping, growth from existing blobs, adaptive density and routes.
 ## Solid geometry and gameplay reservations intentionally change old seed output.
 
+@export_category("岩块生成器")
+## 岩块生成参数。展开可配置岩块形状、通道净空和验收条件。房主生成一次后同步整张地图，各客户端不单独随机生成。
 @export var parameters: CaveGeneratorSettings = CaveGeneratorSettings.new()
 var last_report: Dictionary = {}
 
@@ -23,8 +25,7 @@ func generate(context: ArenaGenerationContext) -> ArenaLayout:
 	if not base.validation_error(context.player_count).is_empty():
 		return null
 	var radius := context.navigation_radius
-	if parameters.minimum_passage <= radius * 2.0:
-		return null
+	last_report["passage"] = maxf(parameters.minimum_passage, ArenaGrid.minimum_passage(radius))
 	var required := _required_points(base)
 	var probes := [base.bounds.position + base.bounds.size * 0.25, base.bounds.position + base.bounds.size * 0.75]
 	var reservations: Array[Vector3] = []
@@ -38,13 +39,13 @@ func generate(context: ArenaGenerationContext) -> ArenaLayout:
 	for attempt in parameters.max_attempts:
 		var rng := Mulberry32.new(context.seed + attempt * 0x9e3779b1)
 		var layout := base.duplicate(true) as ArenaLayout
-		var built := _build(rng, target, layout, reservations, context.body_radius)
+		var built := _build(rng, target, layout, reservations, radius)
 		last_report.attempts = attempt + 1
 		if not built:
 			continue
 		var grid := ArenaGrid.new(layout, radius)
 		grid.flood(layout.player_spawns[0])
-		var connected := true
+		var connected := grid.reached_count == grid.open_count
 		for point in required:
 			if not grid.is_reached(point):
 				connected = false
@@ -77,13 +78,13 @@ func _required_points(layout: ArenaLayout) -> Array[Vector2]:
 	points.append_array(layout.monster_patrol_points)
 	points.append_array(layout.traps)
 	points.append(layout.bounds.get_center())
-	for platform in layout.platforms:
-		for y in [platform.position.y - 28.0, platform.end.y + 28.0]:
-			for x in [-45.0, -15.0, 0.0, 15.0, 45.0]:
-				points.append(Vector2(platform.get_center().x + x, y))
+	for index in layout.platforms.size():
+		points.append_array(layout.landing_positions(index, 0))
+		for side in 2:
+			points.append(layout.ladder_position(index, side))
 	return points
 
-func _build(rng: Mulberry32, target: int, layout: ArenaLayout, reservations: Array[Vector3], body_radius: float) -> bool:
+func _build(rng: Mulberry32, target: int, layout: ArenaLayout, reservations: Array[Vector3], navigation_radius: float) -> bool:
 	var placed: Array[Dictionary] = []
 	var edge_hits: Array[int] = [0, 0, 0, 0]
 	var scale := minf(layout.bounds.size.x, layout.bounds.size.y) / 1000.0
@@ -128,7 +129,7 @@ func _build(rng: Mulberry32, target: int, layout: ArenaLayout, reservations: Arr
 					polygon[index] += shift
 				center += shift
 				box = ArenaGeometry.polygon_bounds(polygon)
-		if not _can_place(polygon, box, layout, placed, reservations, body_radius):
+		if not _can_place(polygon, box, layout, placed, reservations, navigation_radius):
 			continue
 		placed.append({"polygon": polygon, "box": box, "center": center})
 		layout.obstacle_polygons.append(polygon)
@@ -148,7 +149,7 @@ func _make_blob(rng: Mulberry32, center: Vector2, radius: float, rotation: float
 		points.append(center + Vector2(cos(angle) * length * stretch, sin(angle) * length).rotated(rotation))
 	return points
 
-func _can_place(polygon: PackedVector2Array, box: Rect2, layout: ArenaLayout, placed: Array[Dictionary], reservations: Array[Vector3], body_radius: float) -> bool:
+func _can_place(polygon: PackedVector2Array, box: Rect2, layout: ArenaLayout, placed: Array[Dictionary], reservations: Array[Vector3], navigation_radius: float) -> bool:
 	if not layout.bounds.grow(0.01).encloses(box):
 		return false
 	for reservation in reservations:
@@ -160,15 +161,17 @@ func _can_place(polygon: PackedVector2Array, box: Rect2, layout: ArenaLayout, pl
 		var reserved := platform.grow(56.0)
 		if box.intersects(reserved) and ArenaGeometry.polygon_distance(polygon, ArenaGeometry.rectangle_polygon(reserved)) <= 0.001:
 			return false
-	var passage := parameters.minimum_passage
+	var passage := maxf(parameters.minimum_passage, ArenaGrid.minimum_passage(navigation_radius))
 	for other in placed:
 		# Broad-phase expansion is essential: disjoint AABBs can still be too close.
 		if not box.grow(passage).intersects(other.box):
 			continue
 		var distance := ArenaGeometry.polygon_distance(polygon, other.polygon)
-		if distance > body_radius * 2.0 and distance < passage:
+		# Joined rock masses are solid. Every positive opening must fit a body
+		# and the shared navigation grid; tiny decorative gaps are not passages.
+		if distance > 0.001 and distance < passage:
 			return false
 	for gap in [box.position.x - layout.bounds.position.x, layout.bounds.end.x - box.end.x, box.position.y - layout.bounds.position.y, layout.bounds.end.y - box.end.y]:
-		if gap > body_radius * 2.0 and gap < passage:
+		if gap > 0.01 and gap < passage:
 			return false
 	return true

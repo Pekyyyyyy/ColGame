@@ -22,7 +22,7 @@ func initialize(owner_game: Node2D) -> void:
 	game = owner_game
 	name = "WorldRules"
 	for index in game.arena.platforms.size():
-		frame.pads.append({"end": -1, "cooldown": -1})
+		frame.pads.append({"end": -1, "cooldown": -1, "closing": false})
 	for index in game.arena.traps.size():
 		frame.traps.append({"phase": "idle", "until": -1})
 	if game.rules.environment_enabled:
@@ -46,7 +46,7 @@ func _physics_rollback_tick(_delta: float, tick: int) -> void:
 	pending_events = []
 	_reserved_landings.clear()
 	for actor in game.actors:
-		if actor.transit_until >= tick and actor.transit_height == 0:
+		if actor.death_tick < 0 and actor.transit_until >= tick and actor.transit_height == 0:
 			_reserved_landings.append(actor.transit_to)
 	if game.rules.high_points_enabled:
 		for index in frame.pads.size():
@@ -54,31 +54,74 @@ func _physics_rollback_tick(_delta: float, tick: int) -> void:
 			if pad.end >= 0 and tick >= pad.end:
 				pad.end = -1
 				pad.cooldown = tick + game.rules.platform_cooldown_ticks
-				for actor in game.actors:
-					if actor.death_tick < 0 and actor.platform_index == index:
-						_send_down(actor, tick)
+				pad.closing = true
+			var occupied := false
 			for actor in game.actors:
-				if actor.platform_index == index and actor.height_layer == 1 and actor.transit_until < 0 and actor.death_tick < 0 and pad.end < 0 and tick >= pad.cooldown:
-					pad.end = tick + game.rules.platform_window_ticks
+				if actor.platform_index != index or actor.death_tick >= 0:
+					continue
+				occupied = true
+				if pad.closing:
+					# Retry blocked exits; never accidentally reopen an expired pad.
+					_send_down(actor, tick)
+				elif actor.height_layer == 1 and actor.transit_until < 0:
+					arrived_on_platform(actor, tick)
+			if not occupied:
+				pad.closing = false
 	_update_hearing(tick)
 	for monster in game.monsters:
 		_update_monster(monster, tick)
 
 func interact(actor: PlayerActor, tick: int) -> void:
-	if not game.rules.high_points_enabled:
+	if not game.rules.high_points_enabled or actor.death_tick >= 0 or actor.transit_until >= 0:
 		return
 	if actor.height_layer == 1 and actor.platform_index >= 0:
 		_send_down(actor, tick)
 		return
+	var ladder := ladder_in_reach(actor)
+	if ladder.x < 0 or frame.pads[ladder.x].closing or tick < frame.pads[ladder.x].cooldown:
+		return
+	actor.platform_index = ladder.x
+	actor.ladder_side = ladder.y
+	actor.begin_transit(game.arena.ladder_position(ladder.x, ladder.y, true), 1, tick)
+
+func arrived_on_platform(actor: PlayerActor, tick: int) -> void:
+	var pad: Dictionary = frame.pads[actor.platform_index]
+	if pad.end < 0 and not pad.closing and tick >= pad.cooldown:
+		pad.end = tick + game.rules.platform_window_ticks
+
+func ladder_in_reach(actor: PlayerActor) -> Vector2i:
+	var point: Vector2 = actor.direct_state.transform.origin
+	var closest := 35.0
+	var result := Vector2i(-1, -1)
 	for index in frame.pads.size():
-		if tick < frame.pads[index].cooldown:
-			continue
 		for side in 2:
-			if actor.direct_state.transform.origin.distance_to(game.arena.ladder_position(index, side)) < 35:
-				actor.platform_index = index
-				actor.ladder_side = side
-				actor.begin_transit(game.arena.ladder_position(index, side, true), 1, tick)
-				return
+			var foot: Vector2 = game.arena.ladder_position(index, side)
+			var distance := point.distance_to(foot)
+			if distance < closest and game.arena.has_clear_path(point, foot, game.rules.body_radius):
+				closest = distance
+				result = Vector2i(index, side)
+	return result
+
+func platform_status(actor: PlayerActor, tick: int) -> Dictionary:
+	var result := {"platform": 0.0, "interaction": ""}
+	if not game.rules.high_points_enabled or actor == null or actor.death_tick >= 0:
+		return result
+	if actor.platform_index >= 0:
+		var pad: Dictionary = frame.pads[actor.platform_index]
+		result.platform = maxf(0, (pad.end - tick) / 60.0)
+		if actor.transit_until >= 0:
+			result.interaction = "攀登中…" if actor.transit_height == 1 else "下台中…"
+		elif pad.closing:
+			result.interaction = "等待落点腾空"
+		else:
+			result.interaction = "即将下台 · E 提前离开" if result.platform > 0 and result.platform <= 2 else "E 离开高台"
+	else:
+		var ladder := ladder_in_reach(actor)
+		if ladder.x >= 0:
+			var pad: Dictionary = frame.pads[ladder.x]
+			var remaining: float = (pad.cooldown - tick) / 60.0
+			result.interaction = "高台冷却 %.1f 秒" % remaining if remaining > 0 else "等待落点腾空" if pad.closing else "E 攀登高台"
+	return result
 
 func _send_down(actor: PlayerActor, tick: int) -> void:
 	if actor.transit_until >= tick and actor.transit_height == 0:
@@ -89,6 +132,8 @@ func _send_down(actor: PlayerActor, tick: int) -> void:
 		for point in game.arena.landing_positions(actor.platform_index, actor.ladder_side):
 			options.append(point + Vector2(0, row * 28 * (-1 if point.y < game.arena.platforms[actor.platform_index].get_center().y else 1)))
 	for point in options:
+		if not game.arena.can_land(point, game.rules.body_radius):
+			continue
 		var free := true
 		for reserved in _reserved_landings:
 			free = free and point.distance_to(reserved) >= game.rules.body_radius * 2.1
@@ -134,6 +179,8 @@ func _update_hearing(tick: int) -> void:
 		for monster in game.monsters:
 			if wave.heard.has(monster.index):
 				continue
+			if monster.direct_state.transform.origin.distance_squared_to(event.position) > pow(head + 14.0, 2):
+				continue
 			var distance := arrival_distance(_wave_paths(event), monster.direct_state.transform.origin, 14.0, maxf(0, head - game.rules.echo_speed / 60.0), head)
 			if distance < 0:
 				continue
@@ -156,6 +203,8 @@ static func arrival_distance(paths: Array, point: Vector2, radius: float, tail: 
 			var length: float = segment.end - segment.start
 			var from: Vector2 = segment.from.lerp(segment.to, (start - segment.start) / length)
 			var to: Vector2 = segment.from.lerp(segment.to, (end - segment.start) / length)
+			if not Rect2(from, Vector2.ZERO).expand(to).grow(radius + 0.001).has_point(point):
+				continue
 			var hit := Geometry2D.segment_intersects_circle(from, to, point, radius)
 			if hit >= 0:
 				nearest = minf(nearest, lerpf(start, end, hit))

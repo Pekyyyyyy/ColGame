@@ -109,10 +109,12 @@ static func prepare(world, monster, now: int) -> void:
 		if actor.confirmed_dead:
 			mind.evidence.erase(actor.actor_id)
 		var location: Vector2 = actor.direct_state.transform.origin
-		if actor.death_tick >= 0 or actor.height_layer != 0 or not world.game.arena.has_clear_path(point, location):
+		if actor.death_tick >= 0 or actor.height_layer != 0:
 			continue
 		var candidate := point.distance_to(location)
 		if candidate > 48:
+			continue
+		if not world.game.arena.has_clear_path(point, location):
 			continue
 		if candidate < distance - 0.01:
 			nearest_group.clear()

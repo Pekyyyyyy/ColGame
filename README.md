@@ -26,6 +26,14 @@ GDScript Windows 单人／局域网派对游戏原型，采用俯视 2D 刚体�
 
 Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、Rapier DLL 和许可文件的相对位置，再运行 `ColGame.exe`。联机时允许 Windows 防火墙的专用网络访问，各端使用同一份发行包。
 
+## 策划参数配置
+
+项目内的玩法规则、陪练配置、地图生成器、岩块参数、地图布局和 Main 导出参数均使用中文检查器名称。将鼠标悬停在字段名称上，可在原生提示弹窗中查看用途、单位与限制；检查器不显示常驻说明文字。打开 `resources/default_rules.tres` 可调整玩法；选中主场景的 Main 节点，也可通过中文按钮打开常用配置资源。AI 难度和行为风格的下拉选项同样使用中文。
+
+首次更新后，重新打开项目以加载「策划参数中文说明」插件；也可在「项目 → 项目设置 → 插件」中启用它。若分组已变成中文但字段仍显示 Move Speed 等英文名称，说明插件尚未启用。中文名称只影响显示，原有资源字段、默认数值、原生撤销／恢复默认值及资源拖放保持兼容。插件与中文名称映射位于 `addons/designer_inspector/`，悬停说明来自各导出字段上方的 `##` 文档注释；新增导出字段时应同时补齐名称映射和文档注释。
+
+距离通常使用世界单位（32 = 1 米），时间步为 60 步/秒；直接使用秒或参考地图尺寸的字段有单独说明。保存配置后停止游戏并重新运行。正常开局时，四个玩法开关以房间设置为准；联机测试应使用同一份更新后的配置或发行包。
+
 ## 当前玩法
 
 世界尺度为 **32 世界单位 = 1 米**，默认地图边界为 36 米 × 36 米，内部岩块每局随机生成。以下数值作为试玩基线，可在 `GameRules` 调整。
@@ -76,7 +84,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 | `resources/maps/` | 默认布局与生成器资源 |
 | `resources/ui_theme.tres` | 共享原生 Theme |
 
-物理参与者在整个回合内保持稳定；死亡关闭碰撞但不删除节点。高点过期按同批预留的分离落点安排下地，优先原入口，无空位时沿梯口外侧扩展备用落点。
+物理参与者在整个回合内保持稳定；死亡关闭碰撞但不删除节点。地面玩家与怪物不能穿过高台，上层角色受平台边沿约束。梯口按 E 后完成 1 秒攀爬；过程中只忽略平台实体和边沿碰撞，仍按当前高度受击。高点过期按同批预留的分离落点安排下地，优先原入口，无空位时沿梯口外侧扩展备用落点；落点避开墙体和地图边界，全部被占时等待空位后继续下台。
 
 地图扩展入口为 `ArenaGenerator.generate(context) -> ArenaLayout`。默认使用从 `ColGameMapGenerate` 迁移的 GDScript 岩块生成器，保留固定边界及玩法点位，随机生成内部实体多边形。房主生成一次并同步完整布局，离线同样适用；各端加载一致后开局。在 `resources/maps/cave_parameters.tres` 调整生成参数，或在 `Main` 设置 `map_seed` 复现布局。接口与接入步骤见 [map-generation.md](docs/map-generation.md)。
 
@@ -113,16 +121,20 @@ PowerShell 7.4+，仓库根目录：
 $env:GODOT_BIN = 'Godot 4.7.2 控制台程序完整路径'
 ./tools/bootstrap.ps1
 ./tools/test-gameplay.ps1
+./tools/test-gameplay.ps1 -Probes performance_probe
 ./tools/test-m0.ps1
 ./tools/test-solo.ps1
 ./tools/test-presentation.ps1
 ./tools/test-app.ps1 -Players 4 -AI 4 -Latency 60 -Jitter 20 -Loss 3
 ./tools/test-app.ps1 -Players 8
+./tools/test-app.ps1 -Players 4 -PlatformFixture -Latency 60 -Jitter 20 -Loss 3
 ./tools/test-app.ps1 -Players 4 -AI 4 -MapFixture -Latency 60 -Jitter 20 -Loss 3
 ./tools/test-session.ps1 -AI 2
 ./tools/export-windows.ps1
 ```
 
 首次导出缺少模板时运行 `./tools/export-windows.ps1 -DownloadTemplates`，脚本校验官方模板并提取 Windows x64 版本。日志、截图及测试报告写入忽略目录 `build/`。实际结果和复现范围见 [validation.md](docs/validation.md)。
+
+持续对局卡顿的定位、8 AI CPU 基准和声波／寻路缓存边界见 [性能检查](docs/performance.md)。地图默认通路间距为 72 世界单位（2.25 米），并检查全部可导航区域连通，参数及适用边界见 [地图生成说明](docs/map-generation.md)。
 
 本机多进程验证不能代替真实多机 LAN 验收。当前不含主机迁移、战中加入、互联网匹配、可破坏场景、关节或复杂技能系统。音频为可区分的占位音色，未实现真实混响、绕射或干涉。真人可读性、AI 难度、3–5 分钟体验目标、正式素材和 Wi-Fi 手感仍需试玩调整。

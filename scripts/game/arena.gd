@@ -2,6 +2,8 @@ extends Node2D
 class_name ColGameArena
 
 const NAV_CELL_SIZE := ArenaGrid.CELL_SIZE
+const PLATFORM_BODY_LAYER := 32
+const PLATFORM_RIM_LAYER := 16
 var layout: ArenaLayout
 var bounds: Rect2:
 	get: return layout.bounds
@@ -17,10 +19,16 @@ var _navigation: AStarGrid2D
 var _polygons: Array[PackedVector2Array] = []
 var _polygon_bounds: Array[Rect2] = []
 var high_points_enabled := true
+const PATH_CACHE_LIMIT := 512
+var _path_cache: Dictionary = {}
+var path_queries := 0
+var path_cache_hits := 0
 
 func configure(map_layout: ArenaLayout, enable_high_points: bool) -> void:
 	# Each match owns its arrays; a generator/template cannot alter a running round.
 	layout = map_layout.duplicate(true) as ArenaLayout
+	_navigation = null
+	_path_cache.clear()
 	_polygons = ArenaGeometry.obstacles(layout)
 	_polygon_bounds.clear()
 	for polygon in _polygons:
@@ -38,8 +46,11 @@ func _ready() -> void:
 		_add_polygon_wall(polygon)
 	if high_points_enabled:
 		for platform in platforms:
+			# A solid base blocks ground movement. Upper occupants collide only
+			# with the rim; climbers temporarily ignore these two static layers.
+			_add_wall(platform, PLATFORM_BODY_LAYER, 0)
 			for edge in [Rect2(platform.position - Vector2(4, 4), Vector2(platform.size.x + 8, 4)), Rect2(platform.position + Vector2(-4, platform.size.y), Vector2(platform.size.x + 8, 4)), Rect2(platform.position - Vector2(4, 0), Vector2(4, platform.size.y)), Rect2(platform.position + Vector2(platform.size.x, 0), Vector2(4, platform.size.y))]:
-				_add_wall(edge, 16, 0)
+				_add_wall(edge, PLATFORM_RIM_LAYER, 0)
 
 func _add_wall(rectangle: Rect2, layer: int, light_mask: int) -> void:
 	var wall := StaticBody2D.new()
@@ -82,23 +93,42 @@ func spawn_position(slot: int) -> Vector2:
 	return layout.player_spawns[slot]
 
 func ladder_position(index: int, side: int, upper: bool = false) -> Vector2:
-	var rectangle := platforms[index]
-	return Vector2(rectangle.get_center().x, rectangle.position.y + 20 if upper and side == 0 else rectangle.end.y - 20 if upper else rectangle.position.y - 28 if side == 0 else rectangle.end.y + 28)
+	return layout.ladder_position(index, side, upper)
 
 func landing_positions(index: int, side: int) -> Array[Vector2]:
-	var result: Array[Vector2] = []
-	for current in [side, 1 - side]:
-		var center := ladder_position(index, current)
-		for offset in [-45.0, -15.0, 15.0, 45.0]:
-			result.append(center + Vector2(offset, 0))
-	return result
+	return layout.landing_positions(index, side)
 
 func prepare_navigation(radius: float) -> void:
 	if _navigation:
 		return
-	_navigation = ArenaGrid.new(layout, radius).make_astar()
+	_navigation = ArenaGrid.new(layout, radius, high_points_enabled).make_astar()
 
 func find_path(from: Vector2, to: Vector2, hazards: PackedVector2Array = PackedVector2Array()) -> PackedVector2Array:
+	var source := _nearest_open_cell(from)
+	var destination := _nearest_open_cell(to)
+	var key := Vector4i(source.x, source.y, destination.x, destination.y)
+	var path: PackedVector2Array
+	if _path_cache.has(key):
+		path_cache_hits += 1
+		path = _path_cache[key]
+	else:
+		path_queries += 1
+		path = _navigation.get_point_path(source, destination, true)
+		if _path_cache.size() >= PATH_CACHE_LIMIT:
+			_path_cache.erase(_path_cache.keys()[0])
+		_path_cache[key] = path
+	# A clear ordinary path is still optimal when only off-route cells get costly.
+	# Dynamic, private hazard weights are never stored in the shared static cache.
+	var affected := false
+	for waypoint in path:
+		for hazard in hazards:
+			if waypoint.distance_squared_to(hazard) < 58.0 * 58.0:
+				affected = true
+				break
+		if affected:
+			break
+	if not affected:
+		return path
 	# Per-request costs: never leave one bot's observed hazards on the shared grid.
 	var weighted: Dictionary = {}
 	for hazard in hazards:
@@ -110,7 +140,8 @@ func find_path(from: Vector2, to: Vector2, hazards: PackedVector2Array = PackedV
 				if _navigation.get_point_position(candidate).distance_to(hazard) < 58:
 					weighted[candidate] = true
 					_navigation.set_point_weight_scale(candidate, 12.0)
-	var path := _navigation.get_point_path(_nearest_open_cell(from), _nearest_open_cell(to), true)
+	path_queries += 1
+	path = _navigation.get_point_path(source, destination, true)
 	for cell in weighted:
 		_navigation.set_point_weight_scale(cell, 1.0)
 	return path
@@ -121,24 +152,54 @@ func _nearest_open_cell(point: Vector2) -> Vector2i:
 		return cell
 	var best := cell
 	var distance := INF
-	for x in _navigation.region.size.x:
-		for y in _navigation.region.size.y:
-			var candidate := Vector2i(x, y)
-			if not _navigation.is_point_solid(candidate):
+	# Search only successive rings around an obstructed destination. Stop once
+	# every unvisited cell is farther away; preserve exact Euclidean selection.
+	var extent := _navigation.region.end
+	for ring in range(1, maxi(extent.x, extent.y)):
+		var start := (cell - Vector2i.ONE * ring).max(Vector2i.ZERO)
+		var end := (cell + Vector2i.ONE * ring).min(extent - Vector2i.ONE)
+		for x in range(start.x, end.x + 1):
+			for y in range(start.y, end.y + 1):
+				if maxi(absi(x - cell.x), absi(y - cell.y)) != ring:
+					continue
+				var candidate := Vector2i(x, y)
+				if _navigation.is_point_solid(candidate):
+					continue
 				var current := point.distance_squared_to(_navigation.get_point_position(candidate))
-				if current < distance:
+				if current < distance or current == distance and (x < best.x or x == best.x and y < best.y):
 					distance = current
 					best = candidate
+		var outside := INF
+		if start.x > 0: outside = minf(outside, point.x - _navigation.get_point_position(Vector2i(start.x - 1, cell.y)).x)
+		if end.x < extent.x - 1: outside = minf(outside, _navigation.get_point_position(Vector2i(end.x + 1, cell.y)).x - point.x)
+		if start.y > 0: outside = minf(outside, point.y - _navigation.get_point_position(Vector2i(cell.x, start.y - 1)).y)
+		if end.y < extent.y - 1: outside = minf(outside, _navigation.get_point_position(Vector2i(cell.x, end.y + 1)).y - point.y)
+		if distance < outside * outside:
+			break
 	return best
 
 func has_clear_path(from: Vector2, to: Vector2, margin: float = 0.0, height: int = 0) -> bool:
 	if height > 0:
+		return true
+	if high_points_enabled:
+		for platform in platforms:
+			if segment_rect_fraction(from, to, platform.grow(margin)) >= 0:
+				return false
+	return has_clear_sight(from, to, margin)
+
+func has_clear_sight(from: Vector2, to: Vector2, margin: float = 0.0, elevated: bool = false) -> bool:
+	# Platforms are raised floors, not acoustic/visual walls. Their ground-only
+	# body must not hide occupants from someone looking toward the deck.
+	if elevated:
 		return true
 	var segment_box := Rect2(from, Vector2.ZERO).expand(to).grow(margin + 0.01)
 	for index in _polygons.size():
 		if segment_box.intersects(_polygon_bounds[index]) and ArenaGeometry.segment_blocked(from, to, _polygons[index], margin):
 			return false
 	return true
+
+func can_land(point: Vector2, radius: float) -> bool:
+	return bounds.grow(-radius - 1).has_point(point) and has_clear_path(point, point, radius + 1)
 
 static func segment_rect_fraction(from: Vector2, to: Vector2, rectangle: Rect2) -> float:
 	if rectangle.has_point(from):
@@ -163,9 +224,16 @@ func _draw() -> void:
 		draw_colored_polygon(polygon, Color("67828b"))
 	if high_points_enabled:
 		for index in platforms.size():
-			draw_rect(platforms[index], Color("324958"))
-			draw_rect(platforms[index], Color("91b2bc"), false, 2)
+			var platform := platforms[index]
+			draw_rect(platform, Color("20303e"))
+			draw_rect(Rect2(platform.position, platform.size - Vector2(0, 10)), Color("405d70"))
+			draw_rect(platform, Color("91b2bc"), false, 2)
+			draw_line(platform.position + Vector2(0, platform.size.y - 10), platform.end - Vector2(0, 10), Color("91b2bc"), 2)
 			for side in 2:
-				var point := ladder_position(index, side)
-				for y in range(-12, 13, 6):
-					draw_line(point + Vector2(-10, y), point + Vector2(10, y), Color("d7c192"), 2)
+				var foot := ladder_position(index, side)
+				var top := ladder_position(index, side, true)
+				for x in [-10, 10]:
+					draw_line(foot + Vector2(x, 0), top + Vector2(x, 0), Color("d7c192"), 2)
+				for rung in 9:
+					var point := foot.lerp(top, float(rung) / 8.0)
+					draw_line(point - Vector2(10, 0), point + Vector2(10, 0), Color("d7c192"), 2)

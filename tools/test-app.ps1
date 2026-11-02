@@ -6,10 +6,12 @@ param(
     [double]$Loss = 0,
     [int]$Jitter = 0,
     [switch]$Screenshot,
-    [switch]$MapFixture
+    [switch]$MapFixture,
+    [switch]$PlatformFixture
 )
 $ErrorActionPreference = 'Stop'
 if ($Players + $AI -gt 8) { throw 'Humans and AI together must not exceed 8 actors' }
+if ($PlatformFixture -and ($Players -ne 4 -or $AI -ne 0)) { throw 'Platform fixture requires 4 peers without AI' }
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -22,6 +24,7 @@ try {
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
         $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/app-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
         if ($MapFixture) { $arguments += '--map-fixture' }
+        if ($PlatformFixture) { $arguments += '--platform-fixture' }
         if ($Screenshot -and $index -eq 0) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
         $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
         if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
@@ -43,6 +46,7 @@ try {
         if ($null -eq $baseline) { $baseline = $summary; $baselineReports = $result.reports } elseif ($summary -ne $baseline) { throw 'Peers disagree on results' }
         for ($roundIndex = 0; $roundIndex -lt 2; $roundIndex++) {
             if ($result.reports[$roundIndex].layout_hash -ne $baselineReports[$roundIndex].layout_hash -or $result.reports[$roundIndex].map_seed -ne $baselineReports[$roundIndex].map_seed) { throw 'Peers loaded different maps' }
+            if ($PlatformFixture -and (($result.reports[$roundIndex].pads | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].pads | ConvertTo-Json -Compress))) { throw 'Peers disagree on platform timers' }
         }
         if ($result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }
         if ($Players + $AI -gt 2) {
@@ -60,7 +64,7 @@ try {
         }
     }
     if ($maximumError -gt 1.0) { throw "Final physics did not converge: $maximumError pixels" }
-    Write-Output "APP PASS: $Players peers + $AI AI, 2 rounds, matching maps, map fixture $MapFixture, error $maximumError px, latency $Latency ms / jitter $Jitter ms / loss $Loss percent"
+    Write-Output "APP PASS: $Players peers + $AI AI, 2 rounds, matching maps, map fixture $MapFixture, platform fixture $PlatformFixture, error $maximumError px, latency $Latency ms / jitter $Jitter ms / loss $Loss percent"
 } finally {
     foreach ($process in $processes) { if (-not $process.HasExited) { Stop-Process -Id $process.Id } }
 }

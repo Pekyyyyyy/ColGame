@@ -16,6 +16,7 @@ func _ready() -> void:
 	_check_monster_replay()
 	_check_duel()
 	_check_v13_contracts()
+	_check_shared_acoustics()
 	var debugger := get_tree().root.get_node("BeehaveGlobalDebugger")
 	game.free()
 	verify(debugger._registered_trees.is_empty(), "Round exit leaked Beehave debugger registrations")
@@ -161,6 +162,11 @@ func _check_navigation_and_platform() -> void:
 	var to := Vector2(700, 520)
 	var hazard := Vector2(575, 520)
 	var ordinary := arena.find_path(from, to)
+	var queries := arena.path_queries
+	verify(ordinary == arena.find_path(from, to) and arena.path_queries == queries, "Repeated static route did not use the path cache")
+	var modified := ordinary
+	modified[0] += Vector2(100, 100)
+	verify(ordinary == arena.find_path(from, to), "A caller mutated a cached path")
 	var avoiding := arena.find_path(from, to, PackedVector2Array([hazard]))
 	verify(ordinary == arena.find_path(from, to), "Per-bot hazard weights leaked onto the shared navigation grid")
 	var clearance := INF
@@ -246,6 +252,34 @@ func _check_duel() -> void:
 	print("AI DUEL: attacks=", a.dash_count + b.dash_count, ", evades=", evades, ", decisions=", decisions)
 	verify(a.dash_count + b.dash_count > 0, "Duel did not exercise real charged attacks")
 	verify(a.death_tick < 0 or b.death_tick < 0, "Opening duel still ended in a mirrored mutual kill")
+
+func _check_shared_acoustics() -> void:
+	fresh()
+	var listener := game.actors[0]
+	var emitter := game.actors[1]
+	var remote := game.actors[2]
+	remote.death_tick = -1
+	place(remote, Vector2(980, 980))
+	listener.facing = Vector2.LEFT
+	remote.facing = Vector2.DOWN
+	var first := brain_for(listener)
+	var second := brain_for(remote)
+	var event := game.world.emit_sound("step", 0, emitter.actor_id, emitter.direct_state.transform.origin, 0.45, 123)
+	first.hear(event)
+	second.hear(event)
+	var shared := true
+	for now in 31:
+		first.gather(now)
+		var computed: int = game.bot_acoustics.wave_steps
+		second.gather(now)
+		shared = shared and computed == game.bot_acoustics.wave_steps
+	verify(shared, "Each listener recomputed the same wave/body contacts")
+	verify(first.perception.memories.has(emitter.actor_id), "A listener missed its arrived wave")
+	verify(not second.perception.memories.has(emitter.actor_id), "Shared acoustics exposed a wave that never reached the listener")
+	var late := brain_for(listener)
+	late.hear(event)
+	late.gather(31)
+	verify(late.perception.memories.has(emitter.actor_id) and late.perception.memories[emitter.actor_id].tick == 0, "Delayed delivery lost historical arrival or refreshed the evidence timestamp")
 
 func _check_v13_contracts() -> void:
 	_check_reaction_and_evidence()

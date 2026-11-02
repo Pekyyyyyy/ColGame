@@ -55,7 +55,7 @@ func _check_runtime() -> void:
 	assert(game.actors[0].facing.is_equal_approx(layout.player_spawns[0].direction_to(game.arena.center)))
 	assert(game.monsters.size() == 3 and game.world.frame.monsters.size() == 3)
 	assert(game.world.frame.pads.size() == 1 and game.world.frame.traps.size() == 1)
-	assert(game.arena.ladder_position(0, 0) == Vector2(484, 372))
+	assert(game.arena.ladder_position(0, 0) == Vector2(484, 360))
 	assert(game.actors[1].command.brain != null)
 	await get_tree().physics_frame
 	await get_tree().physics_frame

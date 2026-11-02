@@ -17,7 +17,7 @@ func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	lock_rotation = true
 	can_sleep = false
 	collision_layer = 2
-	collision_mask = 3
+	collision_mask = 3 | ColGameArena.PLATFORM_BODY_LAYER
 	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
 	var shape := CircleShape2D.new()
 	shape.radius = 14

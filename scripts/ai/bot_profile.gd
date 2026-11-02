@@ -3,20 +3,40 @@ class_name BotProfile
 ## Distances use world units (32 = 1 metre); durations ending in ticks use 60 Hz.
 enum Difficulty { EASY, STANDARD, HARD }
 enum Style { AUTO, PURSUIT, INTERCEPT, FLANK, KITE }
+@export_category("陪练配置")
+@export_group("难度与决策")
+## 陪练难度。默认标准；影响反应延迟、瞄准转速、出手概率和预测。简单档不进行位置预测。
 @export var difficulty: Difficulty = Difficulty.STANDARD
+## 行为风格。自动：按陪练槽位分配风格；也可统一指定直追、截路、绕侧或拉扯。
 @export var style: Style = Style.AUTO
+## 决策间隔时间步。60 时间步 = 1 秒。默认 6，即每 0.1 秒决策一次；增大会降低决策频率，也会影响反应延迟的取整。
 @export_range(1, 30) var think_interval := 6
+@export_group("记忆与调查")
+## 线索记忆时间步。60 时间步 = 1 秒。默认 480，即 8 秒；线索过期后从记忆移除，不持续获取隐藏目标的新位置。
 @export var memory_ticks := 480
+## 抵达后搜索预算时间步。60 时间步 = 1 秒。默认 180，即 3 秒；限制到达线索附近后的搜索时间。
 @export var search_ticks := 180
+## 单次调查上限时间步。60 时间步 = 1 秒。默认 600，即 10 秒；限制整次线索调查，避免长期追查旧声音。
 @export var investigation_ticks := 600
+## 整理时间步。60 时间步 = 1 秒。默认 120，即 2 秒；冲空或结束调查后，用于脱离、重新观察和调整位置。
 @export var regroup_ticks := 120
+@export_group("目标选择")
+## 普通目标保持时间步。60 时间步 = 1 秒。默认 72，即 1.2 秒；减少普通状态下频繁更换目标。
 @export var target_hold_ticks := 72
+## 高压目标保持时间步。60 时间步 = 1 秒。默认 90，即 1.5 秒；高压状态下使用的目标保持时间。
 @export var pressure_target_hold_ticks := 90
+## 切换目标评分优势。默认 0.2；新目标评分需要超过当前目标的优势门限，越大越不容易切换。
 @export var target_switch_margin := 0.2
+@export_group("战斗与回圈")
+## 尝试冲撞距离。单位：世界单位。默认 112，即 3.5 米；超过此距离不尝试冲撞，还需满足路径、冷却和预测等条件。
 @export var attack_distance := 112.0
+## 恢复期间拉开距离。单位：世界单位。默认 160，即 5 米；冷却等恢复阶段用于保持距离，高压状态会适当缩短。
 @export var retreat_distance := 160.0
+## 回圈安全余量。单位：世界单位。默认 32，即 1 米；选择回圈位置时预留边界余量，小圈阶段会限制到半径的一半。
 @export var zone_margin := 32.0
+## 目标预测秒数。单位：秒。默认 0.6；简单档不预测，标准档最多 0.6 秒，困难档最多 0.8 秒。
 @export var prediction_seconds := 0.6
+## 出手重试间隔时间步。60 时间步 = 1 秒。默认 24，即 0.4 秒；限制陪练再次尝试出手的频率，不替代角色冲撞冷却。
 @export var attack_retry_ticks := 24
 
 func reaction_ticks(slot: int) -> int:

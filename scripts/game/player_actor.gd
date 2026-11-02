@@ -28,6 +28,7 @@ var transit_until := -1
 var transit_from := Vector2.ZERO
 var transit_to := Vector2.ZERO
 var transit_height := 0
+var transit_source_height := 0
 var applied_interact_sequence := 0
 var death_cause := ""
 var confirmed_death_tick := -1
@@ -53,6 +54,7 @@ func configure(id: int, index: int, config: GameRules, spawn_position: Vector2, 
 	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
 	max_contacts_reported = 16
 	contact_monitor = true
+	_set_collision(true)
 	var material := PhysicsMaterial.new()
 	material.friction = rules.friction
 	material.bounce = rules.bounce
@@ -82,7 +84,7 @@ func enable_synchronization() -> void:
 	# Trusted LAN. Remote input helps predict contact partners coherently.
 	synchronizer.enable_input_broadcast = true
 	synchronizer.visibility_filter.default_visibility = false
-	synchronizer.state_properties = [":physics_state", ":facing", ":dash_direction", ":dash_until", ":cooldown_until", ":applied_dash_sequence", ":death_tick", ":dash_count", ":action", ":action_start_tick", ":charge_until", ":charge_count", ":next_sound_tick", ":outside_since", ":height_layer", ":platform_index", ":ladder_side", ":transit_until", ":transit_from", ":transit_to", ":transit_height", ":applied_interact_sequence", ":death_cause"]
+	synchronizer.state_properties = [":physics_state", ":facing", ":dash_direction", ":dash_until", ":cooldown_until", ":applied_dash_sequence", ":death_tick", ":dash_count", ":action", ":action_start_tick", ":charge_until", ":charge_count", ":next_sound_tick", ":outside_since", ":height_layer", ":platform_index", ":ladder_side", ":transit_until", ":transit_from", ":transit_to", ":transit_height", ":transit_source_height", ":applied_interact_sequence", ":death_cause"]
 	synchronizer.input_properties = ["Input:movement", "Input:aim", "Input:dash_sequence", "Input:interact_sequence"]
 	add_child(synchronizer)
 
@@ -116,12 +118,15 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 	var alive := death_tick < 0
 	_set_collision(alive)
 	if not alive:
+		transit_until = -1
+		platform_index = -1
 		_transition(ActorState.Action.DEAD, tick)
 		direct_state.linear_velocity = Vector2.ZERO
 		return
 	if transit_until >= 0:
+		_discard_action_requests()
 		var progress := clampf(1.0 - float(transit_until - tick) / rules.climb_ticks, 0.0, 1.0)
-		height_layer = transit_height if progress >= 0.5 else 1 - transit_height
+		height_layer = transit_height if progress >= 0.5 else transit_source_height
 		_set_collision(true)
 		direct_state.transform = Transform2D(0, transit_from.lerp(transit_to, progress))
 		direct_state.linear_velocity = Vector2.ZERO
@@ -130,6 +135,10 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 			transit_until = -1
 			if height_layer == 0:
 				platform_index = -1
+			else:
+				get_parent().world.arrived_on_platform(self, tick)
+			_set_collision(true)
+			_transition(ActorState.Action.IDLE, tick)
 		return
 	var direction := command.movement.limit_length(1.0)
 	if not direction.is_finite():
@@ -171,7 +180,10 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 
 func _set_collision(alive: bool) -> void:
 	collision_layer = (2 if height_layer == 0 else 4) if alive else 0
-	collision_mask = (3 if height_layer == 0 else 28) if alive else 0
+	var mask := 3 | ColGameArena.PLATFORM_BODY_LAYER if height_layer == 0 else 28
+	if transit_until >= 0:
+		mask &= ~(ColGameArena.PLATFORM_BODY_LAYER | ColGameArena.PLATFORM_RIM_LAYER)
+	collision_mask = mask if alive else 0
 
 func has_elevated_vision(tick: int) -> bool:
 	return height_layer == 1 and transit_until < 0 and platform_index >= 0 and get_parent().world.frame.pads[platform_index].end > tick
@@ -185,12 +197,21 @@ func finish_dash(tick: int) -> void:
 func begin_transit(target: Vector2, target_height: int, tick: int) -> void:
 	transit_from = direct_state.transform.origin
 	transit_to = target
+	transit_source_height = height_layer
 	transit_height = target_height
 	transit_until = tick + rules.climb_ticks
 	charge_until = -1
 	if tick < dash_until:
 		finish_dash(tick)
+	direct_state.linear_velocity = Vector2.ZERO
+	_discard_action_requests()
+	_set_collision(true)
 	_transition(ActorState.Action.CLIMB, tick)
+	action_start_tick = tick
+
+func _discard_action_requests() -> void:
+	applied_dash_sequence = maxi(applied_dash_sequence, command.dash_sequence)
+	applied_interact_sequence = maxi(applied_interact_sequence, command.interact_sequence)
 
 
 func _transition(next_action: ActorState.Action, tick: int) -> void:
@@ -213,6 +234,8 @@ func snapshot() -> ActorState:
 	result.action_progress = clampf(1.0 - float(dash_until - NetworkTime.tick) / rules.dash_ticks, 0.0, 1.0)
 	if action == ActorState.Action.CHARGE:
 		result.action_progress = clampf(1.0 - float(charge_until - NetworkTime.tick) / rules.charge_ticks, 0.0, 1.0)
+	elif action == ActorState.Action.CLIMB:
+		result.action_progress = clampf(1.0 - float(transit_until - NetworkTime.tick) / rules.climb_ticks, 0.0, 1.0)
 	result.action_start_tick = action_start_tick
 	result.action_age_ticks = maxi(0, NetworkTime.tick - action_start_tick)
 	result.cooldown_progress = clampf(1.0 - float(cooldown_until - NetworkTime.tick) / rules.dash_cooldown_ticks, 0.0, 1.0)

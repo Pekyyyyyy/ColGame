@@ -33,6 +33,7 @@ func place(actor: PlayerActor, point: Vector2) -> void:
 	actor.before_step_position = point
 
 func reset() -> void:
+	game.bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 	game.start_tick = 0
 	game.rules.environment_enabled = false
 	game.rules.zone_enabled = false
@@ -42,6 +43,7 @@ func reset() -> void:
 	for pad in game.world.frame.pads:
 		pad.end = -1
 		pad.cooldown = -1
+		pad.closing = false
 	for trap in game.world.frame.traps:
 		trap.phase = "idle"
 		trap.until = -1
@@ -182,7 +184,7 @@ func _check_platforms() -> void:
 	verify(a.height_layer == 1, "Climb second half must use destination height")
 	for tick in range(31, 62): step(tick)
 	var expires: int = game.world.frame.pads[0].end
-	verify(expires == 421 and a.transit_until < 0, "First arrival must start 6 second shared window")
+	verify(expires == 420 and a.transit_until < 0, "First arrival must start 6 second shared window")
 	place(b, game.arena.ladder_position(0, 1))
 	b.command.interact_sequence = 1
 	for tick in range(62, 125): step(tick)

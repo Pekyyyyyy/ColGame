@@ -51,6 +51,6 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius + 8, -PI / 2, -PI / 2 + TAU * state.action_progress, 32, Color("ffd17a"), 2, true)
 		draw_line(Vector2.ZERO, forward * 45, Color("ffd17a"), 2)
 	if state.action == ActorState.Action.CLIMB:
-		draw_arc(Vector2.ZERO, radius + 6, 0, TAU, 24, Color("a8d8e7"), 1.5, true)
+		draw_arc(Vector2.ZERO, radius + 6, -PI / 2, -PI / 2 + TAU * state.action_progress, 24, Color("a8d8e7"), 2, true)
 	if state.action == ActorState.Action.DASH:
 		draw_arc(Vector2(0, -8), 24, forward.angle() - 0.7, forward.angle() + 0.7, 14, Color.WHITE, 2.0, true)

@@ -54,9 +54,10 @@ func _ready() -> void:
 	generator.parameters.open_min = 0.0
 	generator.parameters.open_max = 0.0
 	generator.parameters.max_attempts = 1
-	assert(generator.generate(ArenaGenerationContext.new(1, 1, 8, Session.DEFAULT_SETTINGS)) == null, "Unqualified fallback escaped acceptance checks")
+	var repaired := generator.generate(ArenaGenerationContext.new(1, 1, 8, Session.DEFAULT_SETTINGS))
+	assert(repaired != null and generator.last_report.repaired, "Deterministic corridor repair was not exercised")
 	await _check_polygon_runtime()
-	print("PCG PASS: deterministic seeds, eight reachable spawns, gameplay reservations, invalid map rejection, wire data, solid collision, occlusion, navigation, echoes, CCD and space replay")
+	print("PCG PASS: deterministic seeds, eight reachable spawns, gameplay reservations, corridor repair, wire data, solid collision, occlusion, navigation, echoes, CCD and space replay")
 	get_tree().quit()
 
 func _check_geometry() -> void:

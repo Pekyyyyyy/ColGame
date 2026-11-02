@@ -101,10 +101,13 @@ func route_count(from: Vector2, to: Vector2, limit: int) -> int:
 		if path.is_empty():
 			break
 		found += 1
+		var mask_radius := 4
 		for cell in path:
-			if Vector2(cell - source).length() < 3 or Vector2(cell - target).length() < 3:
+			if Vector2(cell - source).length() < mask_radius * 1.6 or Vector2(cell - target).length() < mask_radius * 1.6:
 				continue
-			for offset in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if grid.region.has_point(cell + offset):
-					grid.set_point_solid(cell + offset)
+			for y in range(-mask_radius, mask_radius + 1):
+				for x in range(-mask_radius, mask_radius + 1):
+					var candidate := cell + Vector2i(x, y)
+					if x * x + y * y <= mask_radius * mask_radius and grid.region.has_point(candidate):
+						grid.set_point_solid(candidate)
 	return found

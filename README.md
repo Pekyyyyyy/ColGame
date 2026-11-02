@@ -36,7 +36,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 
 ## 当前玩法
 
-世界尺度为 **32 世界单位 = 1 米**，默认地图边界为 36 米 × 36 米，内部岩块每局随机生成。以下数值作为试玩基线，可在 `GameRules` 调整。
+世界尺度为 **32 世界单位 = 1 米**，默认地图边界为 36 米 × 36 米，当前使用预生成的 `05-corner-gravel` 候选图。以下数值作为试玩基线，可在 `GameRules` 调整。
 
 | 系统 | 默认行为 |
 | --- | --- |
@@ -74,7 +74,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 | `scripts/game/world_simulation.gd` | 平台、怪物行为、陷阱、圈外计时和声路听觉；统一 tick 状态 |
 | `scripts/game/monster_actor.gd` | 怪物刚体与占位攻击表现 |
 | `scripts/game/match.gd` | 首次接触、批量死亡、主机确认事件、观战和结算 |
-| `scripts/map/` | GDScript 岩块生成器、配置、布局数据与共用几何／导航校验 |
+| `scripts/map/` | GDScript 岩块生成器、候选图库、布局数据与共用几何／导航校验 |
 | `scripts/game/arena.gd` | 根据布局创建地图、碰撞、遮挡、梯口／落点与原生导航 |
 | `scripts/game/simple_ai.gd` | 主机陪练输入决策 |
 | `scripts/ai/`、`scenes/ai/` | Beehave 行为树、感知、导航、战术叶节点与怪物叶节点 |
@@ -86,7 +86,7 @@ Windows 导出位于 `dist/windows/`。复制整个目录，保留 EXE、PCK、R
 
 物理参与者在整个回合内保持稳定；死亡关闭碰撞但不删除节点。地面玩家与怪物不能穿过高台，上层角色受平台边沿约束。梯口按 E 后完成 1 秒攀爬；过程中只忽略平台实体和边沿碰撞，仍按当前高度受击。高点过期按同批预留的分离落点安排下地，优先原入口，无空位时沿梯口外侧扩展备用落点；落点避开墙体和地图边界，全部被占时等待空位后继续下台。
 
-地图扩展入口为 `ArenaGenerator.generate(context) -> ArenaLayout`。默认使用从 `ColGameMapGenerate` 迁移的 GDScript 岩块生成器，保留固定边界及玩法点位，随机生成内部实体多边形。房主生成一次并同步完整布局，离线同样适用；各端加载一致后开局。在 `resources/maps/cave_parameters.tres` 调整生成参数，或在 `Main` 设置 `map_seed` 复现布局。接口与接入步骤见 [map-generation.md](docs/map-generation.md)。
+地图扩展入口为 `ArenaGenerator.generate(context) -> ArenaLayout`。默认从 `resources/maps/candidates/` 的候选图库中选图；当前仅保留 `05-corner-gravel`。房主选图后同步完整布局，各端加载一致后开局。`resources/maps/default_generator.tres` 保留为从 `MapGenerate` 迁移的动态岩块生成器，可在需要每局现场生成时手动指定。接口、图库重新生成和接入步骤见 [map-generation.md](docs/map-generation.md)。
 
 ## 依赖与回滚约定
 

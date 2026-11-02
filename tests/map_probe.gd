@@ -65,7 +65,8 @@ func _check_runtime() -> void:
 	game.start_tick = 0
 	game.actors[1].command.brain.start_tick = 0
 	game.actors[1].command.brain.gather(0)
-	assert(game.actors[1].command.brain.decision == "alert" and game.actors[1].command.brain._goal.is_equal_approx(game.actors[1].direct_state.transform.origin), "Bot without evidence must wait on a custom map")
+	var wander_goal := game.actors[1].command.brain._goal
+	assert(game.actors[1].command.brain.decision == "wander" and wander_goal.distance_to(game.arena.center) < layout.player_spawns[1].distance_to(game.arena.center), "Bot without evidence must wander toward the custom map center")
 	var ray := PhysicsRayQueryParameters2D.create(Vector2(320, 400), Vector2(420, 400), 1)
 	var hit := game.get_world_2d().direct_space_state.intersect_ray(ray)
 	assert(not hit.is_empty() and hit.position.is_equal_approx(Vector2(360, 400)), "Collider ignored generated obstacle")
@@ -77,7 +78,9 @@ func _check_runtime() -> void:
 	var echo: Array = EchoPulse.trace_path(game.get_world_2d().direct_space_state, ray.from, Vector2.RIGHT, 240, 2, [])
 	assert(echo.size() >= 2 and echo[0].to.is_equal_approx(Vector2(360, 400)), "Sound ignored generated obstacle")
 	game.world._update_monster(game.monsters[0], 1)
-	assert(game.world.frame.monsters[0].velocity == Vector2.ZERO, "Monster without evidence must not follow a fixed patrol")
+	assert(game.world.frame.monsters[0].velocity == Vector2.ZERO, "Opening strong release must suppress wandering")
+	game.world._update_monster(game.monsters[0], 480)
+	assert(game.world.frame.monsters[0].decision == "wander" and game.world.frame.monsters[0].velocity.length() > 0, "Quiet monster must wander on a custom map during pressure")
 	game.actors[0].direct_state.transform = Transform2D(0, game.arena.center)
 	game.start_tick = 0
 	game.world.collect_deaths(225 * 60)

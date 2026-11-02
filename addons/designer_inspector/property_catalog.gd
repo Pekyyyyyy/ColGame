@@ -37,6 +37,8 @@ const FIELDS := {
 		"platform_window_ticks": ["高点共享持续时间步"],
 		"platform_cooldown_ticks": ["高点冷却时间步"],
 		"bot_profile": ["陪练行为配置"],
+		"ai_wander_distance": ["游走参考步长"],
+		"ai_wander_center_bias": ["向中心偏向"],
 		"actor_view_scene": ["玩家表现场景"],
 		"echo_ray_count": ["可见线束密度基数"],
 		"echo_speed": ["声波传播速度"],

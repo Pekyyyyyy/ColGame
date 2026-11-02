@@ -30,7 +30,7 @@ const ARRAY_FIELDS := {
 @export var player_spawns: Array[Vector2] = []
 ## 怪物出生点列表。每项为世界坐标；开启环境危险时，数组长度决定怪物数量，顺序决定编号。
 @export var monster_spawns: Array[Vector2] = []
-## 怪物巡逻点列表。每项为世界坐标；用于怪物无有效线索时的巡逻，需要满足地图连通与导航净空要求。
+## 历史巡逻参考点列表。每项为世界坐标；保留地图连通与导航净空校验，当前怪物随机游走不逐点访问这些位置。
 @export var monster_patrol_points: Array[Vector2] = []
 
 func ladder_position(index: int, side: int, upper: bool = false) -> Vector2:

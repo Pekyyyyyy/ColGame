@@ -224,6 +224,8 @@ func _update_monster(monster: MonsterActor, tick: int) -> void:
 	# Every leaf completes within this tick. Only frame is authoritative; no
 	# Beehave running cursor, timer or blackboard memory is needed for rollback.
 	monster.behavior.tick()
+	if mind.decision not in ["wander", "wander_wait"]:
+		mind.wander.until = -1
 	board.set_value("decision", mind.decision)
 	board.set_value("phase", mind.rhythm.phase)
 	board.set_value("target_id", mind.target_id)
@@ -239,7 +241,10 @@ func move_monster(monster: MonsterActor, mind: Dictionary, speed: float) -> void
 		return
 	var now: int = mind.last_tick
 	var old_goal: Vector2 = mind.get("progress_goal", mind.goal)
-	if mind.progress_tick < 0 or point.distance_to(old_goal) < Vector2(mind.progress_point).distance_to(old_goal) - 9.6:
+	var progressed := point.distance_to(old_goal) < Vector2(mind.progress_point).distance_to(old_goal) - 9.6
+	if mind.decision == "wander":
+		progressed = point.distance_to(mind.progress_point) >= 9.6
+	if mind.progress_tick < 0 or progressed:
 		mind.progress_tick = now
 		mind.progress_point = point
 		mind.progress_goal = mind.goal

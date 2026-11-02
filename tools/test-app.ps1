@@ -48,7 +48,8 @@ try {
             if ($result.reports[$roundIndex].layout_hash -ne $baselineReports[$roundIndex].layout_hash -or $result.reports[$roundIndex].map_seed -ne $baselineReports[$roundIndex].map_seed) { throw 'Peers loaded different maps' }
             if ($PlatformFixture -and (($result.reports[$roundIndex].pads | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].pads | ConvertTo-Json -Compress))) { throw 'Peers disagree on platform timers' }
         }
-        if ($result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }
+        # A one-map library must repeat; dynamic generators and larger libraries must change.
+        if ($baselineReports[0].map_count -ne 1 -and $result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }
         if ($Players + $AI -gt 2) {
             for ($roundIndex = 0; $roundIndex -lt 2; $roundIndex++) {
                 for ($actorIndex = 0; $actorIndex -lt ($Players + $AI); $actorIndex++) {

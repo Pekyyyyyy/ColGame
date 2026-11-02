@@ -64,7 +64,7 @@ func generate(context: ArenaGenerationContext) -> ArenaLayout:
 | `traps` | `Array[Vector2]` | 陷阱中心 |
 | `player_spawns` | `Array[Vector2]` | 按参赛槽位分配的出生点；数量不得少于本局参与者数量 |
 | `monster_spawns` | `Array[Vector2]` | 怪物起始位置，数量决定怪物实例数 |
-| `monster_patrol_points` | `Array[Vector2]` | 怪物共用的循环巡逻点；有怪物时不能为空 |
+| `monster_patrol_points` | `Array[Vector2]` | 历史巡逻参考点，保留生成净空与连通校验；有怪物时不能为空。当前游走不逐点访问 |
 
 高点、陷阱和怪物的数组索引就是本局对象编号。布局构建后保持不变；怪物移动、陷阱计时和高台状态仍由原来的回滚系统处理。房间关闭环境或高点规则时，原有规则开关继续控制对应功能。
 
@@ -80,7 +80,7 @@ func generate(context: ArenaGenerationContext) -> ArenaLayout:
 4. 各端回报局号及布局摘要；全部匹配后启动原有 5 秒倒计时。旧局确认被忽略，摘要不一致时取消开局并返回房间。
 5. 返回房间时沿用停止屏障与历史清理，再销毁旧场景。下一局重新调用生成器。
 
-地图完整数据只在开局时发送。布局格式已升级为 `2`，包含 `PackedVector2Array` 多边形数据；会话版本为 `colgame-7/maps-2`。种子用于复现，不要求客户端再次执行相同生成算法。`ArenaLayout` 的摘要用于检查加载数据一致性，不承担反作弊。
+地图完整数据只在开局时发送。布局格式为 `2`，包含 `PackedVector2Array` 多边形数据；当前会话版本以 `scripts/network/session.gd` 的 `BUILD` 为准。种子用于复现，不要求客户端再次执行相同生成算法。`ArenaLayout` 的摘要用于检查加载数据一致性，不承担反作弊。
 
 `ColGameMatch.build(..., map_layout)` 也接受直接传入的布局，供预览或测试使用；省略布局时使用默认固定地图。运行时复制布局数组，避免资源缓存或生成器持有的引用修改正在进行的对局。
 
@@ -95,4 +95,4 @@ func generate(context: ArenaGenerationContext) -> ArenaLayout:
 
 `pcg_probe` 覆盖随机数参考向量、距离回归、固定种子复现、8 个出生点与玩法区域可达、开关组合、确定性清障修复、多边形传输、实体碰撞、斜面反射、导航边不穿墙、高速碰撞和物理空间恢复重算。默认额外抽测 32 个种子；启动 `tests/pcg_probe.tscn` 时传入 `-- --samples=200` 可扩大种子覆盖，传入 `--screenshot` 可输出完整地图预览至 `build/pcg-overview.png`。
 
-离线与普通联机探针直接使用正式 PCG 生成器；联机连续两局使用不同种子，并检查仅房主生成、各端地图摘要一致及最终位置收敛。`map_probe` 和 `-MapFixture` 继续验证自定义矩形布局、动态怪物数量、资源隔离、生成失败、加载确认与旧地图兼容性。
+离线与普通联机探针使用正式候选图库；联机连续两局使用不同种子，并检查仅房主选图、各端地图摘要一致及最终位置收敛。单张图库允许两局使用同一布局；多张图库和动态生成器仍检查换图。`map_probe` 和 `-MapFixture` 继续验证自定义矩形布局、动态怪物数量、资源隔离、生成失败、加载确认与旧地图兼容性。

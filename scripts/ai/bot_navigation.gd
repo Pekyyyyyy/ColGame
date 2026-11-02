@@ -12,6 +12,12 @@ var repaths := 0
 var _failed_routes := 0
 var _progress_goal := Vector2.ZERO
 
+func reset_progress() -> void:
+	_progress_tick = -1
+	_escape_until = -1
+	_failed_routes = 0
+	_next_path = -1
+
 func direction(ai) -> Vector2:
 	var point: Vector2 = ai.point
 	var goal: Vector2 = ai._goal
@@ -22,7 +28,11 @@ func direction(ai) -> Vector2:
 		_progress_tick = ai.tick
 		_progress_point = point
 		return Vector2.ZERO
-	if _progress_tick < 0 or point.distance_to(_progress_goal) < _progress_point.distance_to(_progress_goal) - 9.6:
+	var progressed := point.distance_to(_progress_goal) < _progress_point.distance_to(_progress_goal) - 9.6
+	if ai.decision == "wander":
+		# A legal path around a rock can initially lead away from its endpoint.
+		progressed = point.distance_to(_progress_point) >= 9.6
+	if _progress_tick < 0 or progressed:
 		_progress_tick = ai.tick
 		_progress_point = point
 		_progress_goal = goal

@@ -65,6 +65,11 @@ const UNITS_PER_METER := 32.0
 @export_group("陪练行为")
 ## 陪练行为配置。真人以外的陪练玩家使用此资源。展开可调整难度、行为风格、决策间隔和记忆；不控制环境怪物。
 @export var bot_profile: BotProfile = preload("res://resources/ai/default_bot_profile.tres")
+@export_group("AI 无目标游走")
+## 游走参考步长。单位：世界单位。默认 128，即 4 米；陪练和怪物共用，每段随机取参考步长的 65%～100%，遇障碍可沿导航绕行。
+@export_range(64, 256, 1) var ai_wander_distance := 128.0
+## 向中心偏向。范围 0～1，默认 0.7；越大越倾向选择靠近地图中心的可达落点，进入一个参考步长的中心区域后随机探索。敌情、避险和怪物停追优先。
+@export_range(0, 1, 0.05) var ai_wander_center_bias := 0.7
 @export_group("角色表现")
 ## 玩家表现场景。真人与陪练共用。场景根必须继承 ActorView；可接序列帧或二维骨骼。动作名：idle、move、charge、dash、climb、dead。动画只表现状态，不驱动玩法。
 @export var actor_view_scene: PackedScene = preload("res://scenes/actor_view.tscn")

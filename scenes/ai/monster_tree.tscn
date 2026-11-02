@@ -28,5 +28,5 @@ script = ExtResource("4")
 [node name="InvestigateAndSearch" type="Node" parent="Priorities"]
 script = ExtResource("5")
 
-[node name="AlertWait" type="Node" parent="Priorities"]
+[node name="WanderTowardCenter" type="Node" parent="Priorities"]
 script = ExtResource("6")

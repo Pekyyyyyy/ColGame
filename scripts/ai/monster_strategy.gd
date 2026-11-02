@@ -10,7 +10,8 @@ static func initial(point: Vector2) -> Dictionary:
 		"pause_until": -1, "calm_cycle": -999, "last_tick": -1,
 		"gap_until": -1, "gap_origin": point, "request_tick": -1, "last_target": 0,
 		"contact": {}, "rhythm": {}, "last_stage": "", "decision": "alert",
-		"progress_point": point, "progress_tick": -1, "blocked_attempts": 0}
+		"progress_point": point, "progress_tick": -1, "blocked_attempts": 0,
+		"wander": AIWander.initial(point)}
 
 static func committed(mind: Dictionary) -> bool:
 	return mind.phase in ["warning", "attack", "recover"]
@@ -69,6 +70,10 @@ static func pause(mind: Dictionary, now: int) -> void:
 static func start_round(mind: Dictionary, evidence: Dictionary, now: int) -> void:
 	if mind.round_start >= 0:
 		return
+	if mind.decision in ["wander", "wander_wait"]:
+		mind.progress_tick = -1
+		mind.blocked_attempts = 0
+		mind.detour_until = -1
 	mind.round_start = now
 	mind.round_kind = mind.rhythm.phase
 	mind.search_used = 0

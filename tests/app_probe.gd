@@ -172,7 +172,7 @@ func _result(result: Dictionary) -> void:
 	if before != game.scores or event_count != _confirmed_for_probe.size():
 		_fail("duplicate event changed score")
 		return
-	reports.append({"result": result, "deaths": deaths, "states": states, "pads": game.world.frame.pads.duplicate(true), "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed})
+	reports.append({"result": result, "deaths": deaths, "states": states, "pads": game.world.frame.pads.duplicate(true), "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed, "map_count": Session.map_generator.last_report.get("map_count", 0)})
 	print("APP ROUND ", probe_index, ": ", result)
 	if reports.size() < rounds:
 		if multiplayer.is_server():

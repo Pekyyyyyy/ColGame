@@ -1,6 +1,25 @@
-[gd_resource type="Resource" script_class="GameRules" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="GameRules" format=3 uid="uid://cosxru7kxgqov"]
 
-[ext_resource type="Script" path="res://scripts/game/game_rules.gd" id="1"]
+[ext_resource type="Script" uid="uid://bs1ekb516yeic" path="res://scripts/game/game_rules.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/actor_view.tscn" id="1_2g3o2"]
+[ext_resource type="Resource" path="res://resources/ai/default_bot_profile.tres" id="2_v7kq7"]
 
 [resource]
 script = ExtResource("1")
+move_speed = 80.0
+bounce = 0.3
+dash_ticks = 30
+dash_cooldown_ticks = 180
+rear_cone_degrees = 120.0
+view_cone_degrees = 100.0
+view_distance = 128.0
+elevated_view_distance = 350.0
+hearing_distance = 350.0
+sound_interval_ticks = 60
+outside_ticks = 300
+platform_window_ticks = 300
+platform_cooldown_ticks = 1500
+echo_trail_length = 9.0
+echo_bounces = 2
+echo_max_step_pulses = 3
+echo_enemy_cooldown = 2.0

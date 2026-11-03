@@ -26,6 +26,7 @@ func _ready() -> void:
 	ui.leave_requested.connect(Session.leave)
 	ui.lobby_requested.connect(Session.return_to_lobby)
 	ui.settings_requested.connect(Session.update_settings)
+	ui.character_requested.connect(Session.select_character)
 	ui.setup_requested.connect(_setup_room)
 	Session.changed.connect(ui.show_room)
 	Session.notice.connect(ui.show_notice)
@@ -49,8 +50,6 @@ func _setup_room(mode: int, address: String, display_name: String, ai_count: int
 	Session.update_settings(options)
 	while Session.roster.size() - Session.human_count() != ai_count:
 		Session.change_ai_count(1 if Session.roster.size() - Session.human_count() < ai_count else -1)
-	if mode == 0:
-		Session.start_round()
 
 func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	_close_round()
@@ -63,7 +62,7 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.rules.environment_enabled = Session.settings.environment
 	game.rules.high_points_enabled = Session.settings.high_points
 	game.rules.zone_enabled = Session.settings.zone
-	game.build(ids, round_id, bot_mode, layout)
+	game.build(ids, round_id, bot_mode, layout, Session.roster)
 	game.status_changed.connect(ui.show_status)
 	game.finished.connect(ui.show_result)
 	if DisplayServer.get_name() != "headless":
@@ -99,12 +98,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		window.mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("ui_cancel") and Session.phase != "menu":
+		if ui.board and ui.board.dismiss_overlay():
+			get_viewport().set_input_as_handled()
+			return
 		Session.leave()
 	elif event.is_action_pressed("ui_cancel") and ui.page == "setup":
 		ui.show_menu()
 
 func _install_inputs() -> void:
-	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE], "interact": [KEY_E], "spectate": [KEY_TAB]}
+	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE], "interact": [KEY_E], "drop_item": [KEY_G], "spectate": [KEY_TAB]}
 	for action in actions:
 		if InputMap.has_action(action):
 			continue

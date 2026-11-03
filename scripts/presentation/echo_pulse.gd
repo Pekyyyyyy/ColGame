@@ -25,12 +25,12 @@ func initialize(space: PhysicsDirectSpaceState2D, source: Dictionary, rules: Gam
 	kind = source.type
 	emitter_id = source.get("actor", 0)
 	intensity = source.intensity
-	speed = rules.echo_speed
-	distance = rules.echo_distance
+	speed = source.get("speed", rules.echo_speed)
+	distance = source.get("range", rules.echo_distance)
 	trail_length = rules.echo_trail_length * lerpf(0.6, 1.0, intensity)
 	reflection_gain = rules.echo_reflection_gain
-	bounce_count = rules.echo_bounces
-	visual_count = int(rules.echo_ray_count * (4.0 / 3.0 if kind in ["dash", "charge"] else 2.0 / 3.0 if kind in ["step", "monster_step"] else 1.0))
+	bounce_count = source.get("bounces", rules.echo_bounces)
+	visual_count = int(rules.echo_ray_count * (4.0 / 3.0 if kind in ["dash", "charge"] else 2.0 / 3.0 if kind in ["step", "can_step", "item_use", "monster_step"] else 1.0))
 	if not traced_paths.is_empty():
 		paths = traced_paths
 		return
@@ -84,6 +84,8 @@ func advance(delta: float, targets: Array) -> Array:
 		return hits
 	var candidates: Array = []
 	for target in targets:
+		if target.get("kind") == "trap" or (kind == "bell" and target.get("height", 0) != 0):
+			continue
 		if target.id == emitter_id or _hit_actors.has(target.id):
 			continue
 		var nearest := Geometry2D.get_closest_point_to_segment(origin, target.previous, target.position)
@@ -110,7 +112,8 @@ func advance(delta: float, targets: Array) -> Array:
 				# between frames. Native geometry solves the circle intersection.
 				var center_from: Vector2 = target.previous.lerp(target.position, (start - old_head) / (new_head - old_head))
 				var center_to: Vector2 = target.previous.lerp(target.position, (end - old_head) / (new_head - old_head))
-				var fraction := Geometry2D.segment_intersects_circle(from - center_from, to - center_to, Vector2.ZERO, target.radius)
+				var relative := from - center_from
+				var fraction := 0.0 if relative.length_squared() <= float(target.radius) ** 2 else Geometry2D.segment_intersects_circle(relative, to - center_to, Vector2.ZERO, target.radius)
 				if fraction < 0.0:
 					continue
 				var center := center_from.lerp(center_to, fraction)
@@ -119,7 +122,8 @@ func advance(delta: float, targets: Array) -> Array:
 				if normal.is_zero_approx():
 					normal = -from.direction_to(to)
 				_hit_actors[target.id] = true
-				hits.append({"id": target.id, "kind": target.get("kind", "player"), "height": target.get("height", -1), "position": center, "point": point, "normal": normal, "radius": target.radius, "age": (new_head - lerpf(start, end, fraction)) / speed})
+				var disguise: bool = kind != "bell" and target.get("kind", "") == "can"
+				hits.append({"id": target.id, "kind": "player" if disguise else target.get("kind", "player"), "height": target.get("height", -1), "position": center, "point": point, "normal": normal, "radius": target.get("disguise_radius", target.radius) if disguise else target.radius, "age": (new_head - lerpf(start, end, fraction)) / speed})
 	return hits
 
 
@@ -149,6 +153,8 @@ func visible_lines() -> Array[PackedVector2Array]:
 
 func impact_lines() -> PackedVector2Array:
 	var lines := PackedVector2Array()
+	if kind == "bell":
+		return lines
 	for index in paths.size():
 		if index % maxi(1, ceili(float(paths.size()) / visual_count)) != 0:
 			continue

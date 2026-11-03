@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AnimalLineup" format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/animal_lineup.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://assets/Arts/Animations/pig_sprite_frames.tres" id="2"]
+[ext_resource type="SpriteFrames" path="res://assets/Arts/Animations/dog_sprite_frames.tres" id="3"]
+[ext_resource type="SpriteFrames" path="res://assets/Arts/Animations/rabbit_sprite_frames.tres" id="4"]
+[ext_resource type="SpriteFrames" path="res://assets/Arts/Animations/monkey_sprite_frames.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+frames = Array[SpriteFrames]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")])

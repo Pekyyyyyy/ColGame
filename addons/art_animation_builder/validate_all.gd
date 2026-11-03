@@ -64,6 +64,8 @@ func _validate_resource(slug: String, errors: Array[String]) -> void:
 				errors.append(
 					"%s/%s 第 %d 帧无效" % [path, animation_name, index]
 				)
+			elif texture is AtlasTexture and not Rect2(Vector2.ZERO, texture.atlas.get_size()).encloses(texture.region):
+				errors.append("%s/%s 第 %d 帧超出导入纹理边界" % [path, animation_name, index])
 
 
 func _validate_scene(slug: String, errors: Array[String]) -> void:

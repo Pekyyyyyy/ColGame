@@ -24,7 +24,7 @@ var _last_status := -1
 var bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 
 
-func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null) -> void:
+func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null, roster: Dictionary = {}) -> void:
 	round_id = number
 	PhysicsServer2D.space_set_active(get_world_2d().space, false)
 	arena = ColGameArena.new()
@@ -36,6 +36,8 @@ func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout 
 		var actor := PlayerActor.new()
 		var spawn := arena.spawn_position(index)
 		actor.configure(ids[index], index, rules, spawn, ids[index] < 0, spawn.direction_to(arena.center))
+		if actor.view is SpriteActorView:
+			actor.view.character_index = roster.get(actor.actor_id, {}).get("character", -1)
 		if bots and ids[index] == multiplayer.get_unique_id():
 			actor.command.bot_slot = index
 		add_child(actor)
@@ -72,6 +74,11 @@ func prepare_network() -> void:
 	for monster in monsters:
 		monster.enable_synchronization()
 	NetworkRollback.after_loop.connect(_after_simulation)
+	NetworkTime.before_tick.connect(_capture_acoustics)
+
+func _capture_acoustics(_delta: float, tick: int) -> void:
+	if not ended and tick >= start_tick and start_tick >= 0:
+		bot_acoustics.capture(self, tick)
 
 
 func begin(tick: int) -> void:
@@ -97,7 +104,7 @@ func observed_actor() -> PlayerActor:
 	return living[spectator_index % living.size()] if not living.is_empty() else local
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("spectate"):
+	if InputMap.has_action("spectate") and event.is_action_pressed("spectate"):
 		spectator_index += 1
 
 
@@ -110,6 +117,7 @@ func local_actor() -> PlayerActor:
 
 func _resolve_contacts(tick: int) -> void:
 	var impacts: Array = []
+	var item_dashes: Array = []
 	for attacker in actors:
 		if attacker.death_tick >= 0:
 			continue
@@ -120,42 +128,35 @@ func _resolve_contacts(tick: int) -> void:
 			world.emit_sound("step", tick, attacker.actor_id, attacker.direct_state.transform.origin, 0.45, tick)
 		if tick >= attacker.dash_until:
 			continue
-		var first := 2.0
-		var target: PlayerActor = null
-		var stopped := false
-		for other in actors:
-			if other == attacker or other.death_tick >= 0 or other.height_layer != attacker.height_layer:
-				continue
-			var from: Vector2 = attacker.before_step_position - other.before_step_position
-			var to: Vector2 = attacker.direct_state.transform.origin - other.direct_state.transform.origin
-			var fraction := Geometry2D.segment_intersects_circle(from, to, Vector2.ZERO, rules.body_radius * 2.0 + 0.5)
-			if fraction >= 0 and fraction < first:
-				first = fraction
-				target = other
-		for contact in attacker.direct_state.get_contact_count():
-			var victim = attacker.direct_state.get_contact_collider_object(contact)
-			if victim is PlayerActor and victim != attacker and victim.death_tick < 0 and victim.height_layer == attacker.height_layer:
-				if first > 1.0:
-					first = 1.0
-					target = victim
-			elif victim is StaticBody2D or victim is MonsterActor:
-				stopped = true
-		if target:
-			# Sweep candidates must still have an unobstructed physical route.
-			if arena.has_clear_path(attacker.before_step_position, target.before_step_position, 0, attacker.height_layer):
-				impacts.append({"attacker": attacker, "target": target, "time": first})
-			stopped = true
-		if stopped:
-			attacker.finish_dash(tick)
-	impacts.sort_custom(func(a, b): return a.time < b.time)
+		var hit := _first_dash_contact(attacker)
+		if attacker.height_layer == 0:
+			item_dashes.append({"actor": attacker, "limit": hit.get("time", 1.0)})
+		if not hit.is_empty():
+			hit.attacker = attacker
+			impacts.append(hit)
+	impacts.sort_custom(func(a, b): return a.time < b.time if a.time != b.time else a.attacker.slot < b.attacker.slot)
 	var victims: Dictionary = {}
 	var death_times: Dictionary = {}
+	var knockbacks: Array = []
 	for impact in impacts:
 		var attacker: PlayerActor = impact.attacker
-		var victim: PlayerActor = impact.target
 		if death_times.get(attacker.actor_id, INF) < impact.time - 0.001:
 			continue
-		if death_times.get(victim.actor_id, INF) < impact.time - 0.001:
+		var target: PhysicsBody2D = impact.target
+		var normal: Vector2 = impact.normal
+		var strength := clampf(-attacker.dash_direction.dot(normal), 0, 1)
+		var outward := normal * strength
+		var exit_velocity := (attacker.dash_direction.slide(normal) * rules.dash_slide + outward * rules.dash_rebound) * rules.dash_speed
+		attacker.finish_dash(tick, exit_velocity)
+		attacker.mark_impact(tick, outward)
+		var victim := target as PlayerActor
+		if victim and death_times.get(victim.actor_id, INF) < impact.time - 0.001:
+			continue
+		if victim:
+			victim.mark_impact(tick, -outward)
+		if target is NetworkRigidBody2D and (not victim or victim.transit_until < 0):
+			knockbacks.append(impact)
+		if not victim:
 			continue
 		if rules.rear_hit_required and not rules.is_rear_hit(victim.facing, attacker.before_step_position - victim.before_step_position):
 			continue
@@ -163,6 +164,16 @@ func _resolve_contacts(tick: int) -> void:
 		if not victims.has(victim.actor_id):
 			victims[victim.actor_id] = {"victim": victim.actor_id, "cause": "玩家冲撞", "killers": []}
 		victims[victim.actor_id].killers.append(attacker.actor_id)
+	# Finish every dash first, so a simultaneous recoil cannot overwrite a received push.
+	for impact in knockbacks:
+		var body: NetworkRigidBody2D = impact.target
+		var attacker: PlayerActor = impact.attacker
+		var direction: Vector2 = -impact.normal
+		var speed := rules.dash_speed * rules.dash_knockback * attacker.dash_direction.dot(direction) * minf(1.0, attacker.mass / body.mass)
+		# Rapier has already transferred momentum. Supply only the missing outward speed.
+		if speed > 0.0:
+			var missing := maxf(0.0, speed - body.direct_state.linear_velocity.dot(direction))
+			body.direct_state.apply_central_impulse(direction * missing * body.mass)
 	for death in world.collect_deaths(tick):
 		if not victims.has(death.victim):
 			victims[death.victim] = death
@@ -176,7 +187,61 @@ func _resolve_contacts(tick: int) -> void:
 		event["killers"] = victims[victim.actor_id].killers
 		event["cause"] = victim.death_cause
 		world.pending_events.append(event)
+	world.items.resolve(tick, item_dashes, death_times)
 	events[tick] = world.pending_events.duplicate(true)
+
+func _first_dash_contact(attacker: PlayerActor) -> Dictionary:
+	var hit := {}
+	var first := INF
+	var origin := attacker.before_step_position
+	var state: PhysicsDirectBodyState2D = attacker.direct_state
+	var motion := state.transform.origin - origin
+	for index in state.get_contact_count():
+		var body := state.get_contact_collider_object(index)
+		if body is PlayerActor and (body.death_tick >= 0 or body.height_layer != attacker.height_layer or not arena.has_clear_path(origin, body.before_step_position, 0, attacker.height_layer)):
+			continue
+		if not (body is StaticBody2D or body is MonsterActor or body is PlayerActor):
+			continue
+		var normal := state.get_contact_local_normal(index).normalized()
+		if attacker.dash_direction.dot(normal) >= -0.001:
+			continue
+		# Compare contact times on the same swept segment. A wall wins a tie.
+		var fraction := 1.0
+		if body is StaticBody2D:
+			var gap := (origin - state.get_contact_collider_position(index)).dot(normal) - rules.body_radius
+			fraction = clampf(gap / maxf(0.001, -motion.dot(normal)), 0, 1)
+			if hit.get("target") is StaticBody2D and absf(fraction - first) * motion.length() <= GameRules.DASH_CONTACT_MARGIN and normal.dot(hit.normal) < 0.98:
+				# Two blocking faces meet here. Sliding along either would drive into the other.
+				first = minf(first, fraction)
+				hit.time = first
+				hit.normal = -attacker.dash_direction
+				continue
+		if fraction < first or (fraction == first and body is StaticBody2D):
+			first = fraction
+			hit = {"target": body, "time": fraction, "normal": normal}
+	# Use relative motion for both kinds of moving target, including before a manifold exists.
+	for other in actors + monsters:
+		var other_radius := rules.body_radius
+		if other is MonsterActor:
+			if attacker.height_layer != 0:
+				continue
+			other_radius = MonsterActor.BODY_RADIUS
+		elif other == attacker or other.death_tick >= 0 or other.height_layer != attacker.height_layer:
+			continue
+		var from: Vector2 = origin - other.before_step_position
+		var to: Vector2 = state.transform.origin - other.direct_state.transform.origin
+		var radius := rules.body_radius + other_radius + GameRules.DASH_CONTACT_MARGIN
+		var fraction := 0.0 if from.length_squared() <= radius * radius else Geometry2D.segment_intersects_circle(from, to, Vector2.ZERO, radius)
+		if fraction < 0 or fraction >= first:
+			continue
+		var normal := from.lerp(to, fraction).normalized()
+		if normal.is_zero_approx():
+			normal = -attacker.dash_direction
+		if attacker.dash_direction.dot(normal) >= -0.001 or not arena.has_clear_path(origin, other.before_step_position, 0, attacker.height_layer):
+			continue
+		first = fraction
+		hit = {"target": other, "time": fraction, "normal": normal}
+	return hit
 
 
 func _event(kind: String, tick: int, actor: PlayerActor, sequence: int) -> Dictionary:
@@ -215,6 +280,14 @@ func _after_simulation() -> void:
 		var platform_info := world.platform_status(observed, NetworkTime.tick)
 		var pad_time: float = platform_info.platform
 		var interaction: String = platform_info.interaction
+		if observed and not observed.confirmed_dead:
+			var slot := "准备使用" + FieldItemRules.label(observed.preparing_item) if observed.item_until >= 0 else "携带：" + FieldItemRules.label(observed.held_item)
+			if observed.height_layer == 0 and observed.transit_until < 0 and observed.item_until < 0:
+				if observed.held_item == FieldItemRules.Kind.EMPTY:
+					slot += "    靠近道具自动拾取"
+				elif observed.charge_until < 0 and NetworkTime.tick >= observed.dash_until:
+					slot += "    G 丢弃" if platform_info.can_climb else "    E 使用 · G 丢弃"
+			interaction = (interaction + "\n" if not interaction.is_empty() else "") + slot
 		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": interaction, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
 
 
@@ -260,10 +333,15 @@ func _complete_round(result: Dictionary, final_states: Dictionary) -> void:
 		participant.synchronizer.restore_snapshot(final_states[participant.name])
 	for actor in actors:
 		actor._capture_display()
+	world.frame.devices.clear()
+	world.frame.pickups.clear()
+	world.frame.waves.clear()
 	finished.emit(result)
 
 
 func _stop_simulation() -> void:
+	if NetworkTime.before_tick.is_connected(_capture_acoustics):
+		NetworkTime.before_tick.disconnect(_capture_acoustics)
 	if driver:
 		driver.shutdown()
 	# Keep RPC receivers alive on the result screen for packets already in flight.

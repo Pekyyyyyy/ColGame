@@ -30,9 +30,17 @@ var transit_to := Vector2.ZERO
 var transit_height := 0
 var transit_source_height := 0
 var applied_interact_sequence := 0
+var held_item := FieldItemRules.Kind.EMPTY
+var preparing_item := FieldItemRules.Kind.EMPTY
+var item_until := -1
+var applied_drop_sequence := 0
 var death_cause := ""
 var confirmed_death_tick := -1
 var dash_direction := Vector2.RIGHT
+var impact_tick := -1
+## Outward contact normal weighted by the fraction of dash speed into the surface.
+var impact_vector := Vector2.ZERO
+const IMPACT_POSE_TICKS := 10
 var before_step_position: Vector2
 var _view_position: Vector2
 var _interpolator: TickInterpolator
@@ -71,6 +79,7 @@ func configure(id: int, index: int, config: GameRules, spawn_position: Vector2, 
 	command.set_multiplayer_authority(1 if is_ai else id)
 	add_child(command)
 	view = rules.actor_view_scene.instantiate() as ActorView
+	view.slot = slot
 	view.name = "View"
 	view.top_level = true
 	add_child(view)
@@ -85,7 +94,9 @@ func enable_synchronization() -> void:
 	synchronizer.enable_input_broadcast = true
 	synchronizer.visibility_filter.default_visibility = false
 	synchronizer.state_properties = [":physics_state", ":facing", ":dash_direction", ":dash_until", ":cooldown_until", ":applied_dash_sequence", ":death_tick", ":dash_count", ":action", ":action_start_tick", ":charge_until", ":charge_count", ":next_sound_tick", ":outside_since", ":height_layer", ":platform_index", ":ladder_side", ":transit_until", ":transit_from", ":transit_to", ":transit_height", ":transit_source_height", ":applied_interact_sequence", ":death_cause"]
-	synchronizer.input_properties = ["Input:movement", "Input:aim", "Input:dash_sequence", "Input:interact_sequence"]
+	synchronizer.state_properties.append_array([":held_item", ":preparing_item", ":item_until", ":applied_drop_sequence"])
+	synchronizer.input_properties = ["Input:movement", "Input:aim", "Input:dash_sequence", "Input:interact_sequence", "Input:drop_sequence"]
+	synchronizer.state_properties.append_array([":impact_tick", ":impact_vector"])
 	add_child(synchronizer)
 
 
@@ -116,12 +127,16 @@ func _rollback_tick(_delta: float, _tick: int, _fresh: bool) -> void:
 func _physics_rollback_tick(delta: float, tick: int) -> void:
 	before_step_position = direct_state.transform.origin
 	var alive := death_tick < 0
-	_set_collision(alive)
+	# A knocked-out body can slide against scenery, but immediately stops interacting with actors.
+	var coasting: bool = (not alive and transit_until < 0 and impact_tick == death_tick
+			and death_cause == "玩家冲撞" and tick - death_tick <= IMPACT_POSE_TICKS
+			and not direct_state.linear_velocity.is_zero_approx())
+	_set_collision(alive, coasting)
 	if not alive:
 		transit_until = -1
 		platform_index = -1
 		_transition(ActorState.Action.DEAD, tick)
-		direct_state.linear_velocity = Vector2.ZERO
+		direct_state.linear_velocity = direct_state.linear_velocity * 0.84 if coasting else Vector2.ZERO
 		return
 	if transit_until >= 0:
 		_discard_action_requests()
@@ -145,12 +160,23 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 		direction = Vector2.ZERO
 	if command.aim.is_finite() and command.aim.length_squared() > 0.01 and tick >= dash_until:
 		facing = command.aim.normalized()
+	var control := 1.0 - impact_feedback(tick, rules.impact_recovery_ticks).length()
+	if command.drop_sequence > applied_drop_sequence:
+		applied_drop_sequence = command.drop_sequence
+		if item_until < 0 and height_layer == 0 and charge_until < 0 and tick >= dash_until:
+			get_parent().world.items.drop(self)
 	if command.interact_sequence > applied_interact_sequence:
 		applied_interact_sequence = command.interact_sequence
-		if charge_until < 0 and tick >= dash_until:
+		if item_until < 0 and charge_until < 0 and tick >= dash_until:
 			get_parent().world.interact(self, tick)
 			if transit_until >= 0:
 				return
+	if item_until >= 0:
+		_discard_action_requests()
+		if control >= 1.0:
+			direct_state.linear_velocity = Vector2.ZERO
+		_transition(ActorState.Action.IDLE, tick)
+		return
 	if command.dash_sequence > applied_dash_sequence:
 		applied_dash_sequence = command.dash_sequence
 		if tick >= cooldown_until and charge_until < 0 and tick >= dash_until:
@@ -158,9 +184,11 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 			charge_count += 1
 			_transition(ActorState.Action.CHARGE, tick)
 	if charge_until >= 0:
-		direct_state.linear_velocity = Vector2.ZERO
 		if tick < charge_until:
+			if control >= 1.0:
+				direct_state.linear_velocity = Vector2.ZERO
 			return
+		direct_state.linear_velocity = Vector2.ZERO
 		charge_until = -1
 		dash_direction = facing
 		dash_until = tick + rules.dash_ticks
@@ -175,24 +203,37 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 		_transition(ActorState.Action.DASH, tick)
 	else:
 		var force: Vector2 = (direction * rules.move_speed - direct_state.linear_velocity) * rules.drive_gain * mass
-		apply_central_force(force.limit_length(rules.max_drive_force))
+		apply_central_force(force.limit_length(rules.max_drive_force) * control)
 		_transition(ActorState.Action.MOVE if direct_state.linear_velocity.length() > 8.0 else ActorState.Action.IDLE, tick)
 
-func _set_collision(alive: bool) -> void:
+func _set_collision(alive: bool, coasting := false) -> void:
 	collision_layer = (2 if height_layer == 0 else 4) if alive else 0
 	var mask := 3 | ColGameArena.PLATFORM_BODY_LAYER if height_layer == 0 else 28
 	if transit_until >= 0:
 		mask &= ~(ColGameArena.PLATFORM_BODY_LAYER | ColGameArena.PLATFORM_RIM_LAYER)
-	collision_mask = mask if alive else 0
+	if coasting:
+		mask &= ~(2 | 4)
+	collision_mask = mask if alive or coasting else 0
 
 func has_elevated_vision(tick: int) -> bool:
 	return height_layer == 1 and transit_until < 0 and platform_index >= 0 and get_parent().world.frame.pads[platform_index].end > tick
 
-func finish_dash(tick: int) -> void:
+func finish_dash(tick: int, exit_velocity := Vector2.ZERO) -> void:
 	dash_until = tick
 	cooldown_until = tick + rules.dash_cooldown_ticks
-	direct_state.linear_velocity = Vector2.ZERO
+	direct_state.linear_velocity = exit_velocity
 	_transition(ActorState.Action.IDLE, tick)
+
+func mark_impact(tick: int, outward: Vector2) -> void:
+	if tick != impact_tick or outward.length_squared() > impact_vector.length_squared():
+		impact_tick = tick
+		impact_vector = outward
+
+func impact_feedback(tick: int, duration: int = IMPACT_POSE_TICKS) -> Vector2:
+	var age := tick - impact_tick
+	if impact_tick < 0 or age < 0 or age >= duration:
+		return Vector2.ZERO
+	return impact_vector * (1.0 - float(age) / duration)
 
 func begin_transit(target: Vector2, target_height: int, tick: int) -> void:
 	transit_from = direct_state.transform.origin
@@ -210,6 +251,7 @@ func begin_transit(target: Vector2, target_height: int, tick: int) -> void:
 	action_start_tick = tick
 
 func _discard_action_requests() -> void:
+	applied_drop_sequence = maxi(applied_drop_sequence, command.drop_sequence)
 	applied_dash_sequence = maxi(applied_dash_sequence, command.dash_sequence)
 	applied_interact_sequence = maxi(applied_interact_sequence, command.interact_sequence)
 
@@ -225,6 +267,7 @@ func snapshot() -> ActorState:
 	result.actor_id = actor_id
 	result.position = direct_state.transform.origin
 	result.velocity = direct_state.linear_velocity
+	result.impact = impact_feedback(NetworkTime.tick)
 	result.facing = facing
 	result.alive = not confirmed_dead
 	result.color = PALETTE[slot % PALETTE.size()]

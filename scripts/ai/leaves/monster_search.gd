@@ -7,6 +7,9 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var mind: Dictionary = blackboard.get_value("mind")
 	var now: int = blackboard.get_value("tick")
 	var evidence := MonsterStrategy.selected(mind, now)
+	if evidence.get("kind", "") == "can_step" and now - int(evidence.tick) > 180:
+		evidence = evidence.duplicate()
+		evidence.position = Vector2(evidence.position).snapped(Vector2(64, 64))
 	var point: Vector2 = monster.direct_state.transform.origin
 	if mind.round_start < 0:
 		if evidence.is_empty() or evidence.source != "sound" or not MonsterStrategy.can_start(mind, evidence, now):
@@ -19,7 +22,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 		if mind.search_started and evidence.tick > mind.get("search_evidence_tick", -1):
 			mind.search_origin = evidence.position
 		mind.goal = evidence.position
-		if monster.index % 2 == 1 and mind.round_kind == "pressure" and settings.radius > 48:
+		if evidence.get("kind", "") != "can_step" and monster.index % 2 == 1 and mind.round_kind == "pressure" and settings.radius > 48:
 			mind.goal = AIEvidence.predict(evidence, now, 0.8, 80, world.game.arena, 16)
 			# Prefer the first reachable bend on the route into the predicted lane.
 			var forward_path: PackedVector2Array = world.game.arena.find_path(evidence.position, mind.goal)

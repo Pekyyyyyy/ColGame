@@ -178,12 +178,16 @@ func _nearest_open_cell(point: Vector2) -> Vector2i:
 			break
 	return best
 
-func has_clear_path(from: Vector2, to: Vector2, margin: float = 0.0, height: int = 0) -> bool:
+func has_clear_path(from: Vector2, to: Vector2, margin: float = 0.0, height: int = 0, contact_platform: int = -1) -> bool:
 	if height > 0:
 		return true
 	if high_points_enabled:
-		for platform in platforms:
-			if segment_rect_fraction(from, to, platform.grow(margin)) >= 0:
+		for index in platforms.size():
+			# A ladder user may be touching its own base. Still reject a path
+			# through that base and keep full body clearance from other solids.
+			var platform := platforms[index]
+			var bounds_to_check := platform if index == contact_platform else platform.grow(margin)
+			if segment_rect_fraction(from, to, bounds_to_check) >= 0:
 				return false
 	return has_clear_sight(from, to, margin)
 

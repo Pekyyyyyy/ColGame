@@ -20,11 +20,22 @@ static func sound_score(evidence: Dictionary, now: int) -> float:
 	return (2.0 if evidence.get("kind", "step") == "charge" else 1.0) * AIEvidence.confidence(now - int(evidence.tick)) / (1.0 + float(evidence.get("distance", 0)) / 192.0)
 
 static func hear(mind: Dictionary, event: Dictionary, distance: float, now: int) -> void:
-	if event.type not in ["step", "charge"] or now - int(event.tick) >= 480:
+	if event.type not in ["step", "charge", "item_use", "can_step"] or now - int(event.tick) >= 480:
 		return
 	var observation := {"id": event.actor, "position": event.position, "tick": event.tick,
 		"height": event.get("height", -1), "kind": event.type, "source": "sound", "distance": distance}
 	if not AIEvidence.remember(mind.evidence, observation):
+		return
+	if event.type == "can_step":
+		var previous: Dictionary = mind.get("lure", {})
+		if previous.get("arrival", -1) != now or distance < previous.distance:
+			mind.lure = {"id": event.actor, "arrival": now, "distance": distance}
+	if committed(mind):
+		return
+	var lure: Dictionary = mind.get("lure", {})
+	if now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id):
+		mind.target_id = lure.id
+		mind.heard_tick = mind.evidence[lure.id].tick
 		return
 	var current: Dictionary = mind.evidence.get(mind.target_id, {})
 	var candidate: Dictionary = mind.evidence[event.actor]
@@ -126,6 +137,17 @@ static func prepare(world, monster, now: int) -> void:
 			distance = candidate
 		if absf(candidate - distance) <= 0.01:
 			nearest_group.append({"id": actor.actor_id, "position": location, "tick": now, "height": 0, "source": "contact"})
+	if mind.rhythm.phase == "pressure":
+		for item in world.frame.devices:
+			if item.kind != FieldItemRules.Kind.CAN:
+				continue
+			var reach := point.distance_to(item.position)
+			if reach > minf(48.0, distance) or not world.game.arena.has_clear_path(point, item.position):
+				continue
+			if reach < distance - 0.01:
+				nearest_group.clear()
+				distance = reach
+			nearest_group.append({"id": item.id, "position": item.position, "tick": now, "height": 0, "source": "contact"})
 	nearest_group.sort_custom(func(a, b): return a.id < b.id)
 	if not nearest_group.is_empty():
 		nearest = nearest_group[0]
@@ -142,6 +164,9 @@ static func prepare(world, monster, now: int) -> void:
 		AIEvidence.remember(mind.evidence, nearest)
 
 static func selected(mind: Dictionary, now: int) -> Dictionary:
+	var lure: Dictionary = mind.get("lure", {})
+	if not committed(mind) and now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id):
+		mind.target_id = lure.id
 	var current: Dictionary = mind.evidence.get(mind.target_id, {})
 	if not current.is_empty() and now - int(current.tick) < 480:
 		return current

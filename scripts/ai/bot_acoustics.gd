@@ -22,11 +22,12 @@ func capture(game, tick: int) -> void:
 	for actor in game.actors:
 		if not actor.confirmed_dead:
 			_add_contact(contacts, actor.actor_id, actor.direct_state.transform.origin, actor.rules.body_radius, "player", actor.height_layer)
+	for item in game.world.frame.devices:
+		_add_contact(contacts, item.id, item.position, game.world.items.radius_of(item), "can" if item.kind == FieldItemRules.Kind.CAN else "bell", 0)
+		contacts.back().disguise_radius = game.rules.body_radius
 	if game.rules.environment_enabled:
 		for monster in game.monsters:
 			_add_contact(contacts, -100 - monster.index, monster.direct_state.transform.origin, 14.0, "monster", 0)
-		for index in game.arena.traps.size():
-			_add_contact(contacts, -200 - index, game.arena.traps[index], 19.2, "trap", 0)
 	_history[tick] = contacts
 	for old in _history.keys():
 		if old < tick - HISTORY_TICKS:
@@ -45,12 +46,14 @@ func sample(game, event: Dictionary, tick: int) -> Array:
 		var pulse = EchoPulse.new()
 		pulse.paths = game.world._wave_paths(event)
 		pulse.emitter_id = event.actor
-		pulse.speed = game.rules.echo_speed
-		pulse.distance = game.rules.echo_distance
+		pulse.kind = event.type
+		pulse.speed = event.get("speed", game.rules.echo_speed)
+		pulse.distance = event.get("range", game.rules.echo_distance)
 		_streams[key] = {"pulse": pulse, "cursor": event.tick, "emitted": event.tick, "frames": []}
 	var stream: Dictionary = _streams[key]
-	var end_tick := int(event.tick) + ceili(game.rules.echo_distance / game.rules.echo_speed * 60.0)
-	for sample_tick in range(maxi(int(stream.cursor) + 1, tick - HISTORY_TICKS), mini(tick, end_tick) + 1):
+	var end_tick := int(event.tick) + ceili(stream.pulse.distance / stream.pulse.speed * 60.0)
+	var available := mini(_tick, tick)
+	for sample_tick in range(maxi(int(stream.cursor) + 1, available - HISTORY_TICKS), mini(available, end_tick) + 1):
 		if not _history.has(sample_tick):
 			continue
 		stream.pulse.age = (sample_tick - 1 - int(event.tick)) / 60.0
@@ -58,5 +61,24 @@ func sample(game, event: Dictionary, tick: int) -> Array:
 		wave_steps += 1
 		if not hits.is_empty():
 			stream.frames.append({"tick": sample_tick, "hits": hits})
-	stream.cursor = tick
+	stream.cursor = maxi(stream.cursor, available)
 	return stream.frames
+
+## Return original contacts, including earlier hits still visible when the listener is reached.
+## Both HUD and bot evidence use this gate. A late packet cannot restart a mark's lifetime.
+static func bell_reception(frames: Array, listener_id: int, now: int, hold: int) -> Dictionary:
+	var result := {"received": false, "hits": []}
+	for frame in frames:
+		if frame.hits.any(func(hit): return hit.id == listener_id):
+			result.received = true
+			break
+	if not result.received:
+		return result
+	for frame in frames:
+		for hit in frame.hits:
+			if hit.id != listener_id and now - (frame.tick - hit.age * 60.0) < hold:
+				var snapshot: Dictionary = hit.duplicate()
+				snapshot.tick = frame.tick
+				snapshot.contact = frame.tick - hit.age * 60.0
+				result.hits.append(snapshot)
+	return result

@@ -65,6 +65,10 @@ func _init(owner_actor: PlayerActor, actors: Array[PlayerActor], owner_arena: Co
 	actor.add_child(tree)
 	tree.blackboard.set_value("controller", self)
 
+var _throw_aim := Vector2.ZERO
+var _leave_lure_until := -1
+var _leave_lure_goal := Vector2.ZERO
+
 func gather(current_tick: int) -> Vector2:
 	request_dash = false
 	request_interact = false
@@ -89,6 +93,7 @@ func gather(current_tick: int) -> Vector2:
 		_hold_aim = false
 		tree.blackboard.set_value("tick", tick)
 		tree.tick()
+		_consider_item()
 		tree.blackboard.set_value("decision", decision)
 		tree.blackboard.set_value("goal", _goal)
 		tree.blackboard.set_value("target_id", perception.target.get("id", 0))
@@ -100,15 +105,47 @@ func gather(current_tick: int) -> Vector2:
 		_aim_goal = point.direction_to(predicted_target(profile.prediction_time()))
 	elif not _hold_aim and point.distance_to(_goal) > 10:
 		_aim_goal = point.direction_to(_goal)
+	if actor.preparing_item == FieldItemRules.Kind.CAN and not _throw_aim.is_zero_approx():
+		_aim_goal = _throw_aim
 	if tick < actor.dash_until:
 		aim = actor.dash_direction
 	elif not _aim_goal.is_zero_approx():
 		aim = Vector2.from_angle(rotate_toward(aim.angle(), _aim_goal.angle(), profile.turn_speed() * elapsed / 60.0))
-	if actor.transit_until >= 0 or actor.charge_until >= 0:
+	if actor.transit_until >= 0 or actor.charge_until >= 0 or actor.item_until >= 0:
 		return Vector2.ZERO
 	if tick < actor.dash_until:
 		return actor.dash_direction
 	return navigation.direction(self)
+
+func _consider_item() -> void:
+	if actor.item_until >= 0 or actor.height_layer != 0 or actor.transit_until >= 0 or actor.charge_until >= 0 or tick < actor.dash_until:
+		return
+	if request_interact:
+		return
+	if not request_dash and not perception.selected.is_empty() and actor.held_item != FieldItemRules.Kind.EMPTY:
+		var world: WorldSimulation = actor.get_parent().world
+		var use_here := world.usable_ladder(actor, tick).x < 0
+		if use_here and actor.held_item == FieldItemRules.Kind.BELL:
+			request_interact = true
+		elif use_here and not perception.visible_monsters.is_empty():
+			var flank := point.direction_to(perception.visible_monsters[0]).orthogonal() * side
+			var escape := clamp_goal(point - flank * 80)
+			if arena.has_clear_path(point, point + flank * 64, actor.rules.item_rules.can_radius) and arena.has_clear_path(point, escape, actor.rules.body_radius):
+				_throw_aim = flank
+				_leave_lure_goal = escape
+				_leave_lure_until = tick + actor.rules.item_rules.prepare_ticks + 48
+				set_aim(flank)
+				request_interact = true
+	if not request_interact and not perception.target.is_empty() and tick >= actor.cooldown_until and not request_dash:
+		for can in perception.visible_cans:
+			var lane := point.direction_to(perception.target.position)
+			var offset: Vector2 = can.position - point
+			if offset.length() <= 60 and offset.dot(lane) > 0 and absf(offset.cross(lane)) <= actor.rules.body_radius:
+				set_aim(offset.normalized())
+				request_dash = true
+				break
+	if tick < _leave_lure_until and not request_interact and not request_dash and not self_defence() and point.distance_to(arena.center) < safe_radius:
+		choose_goal(_leave_lure_goal, "leave_lure")
 
 func choose_goal(location: Vector2, reason: String) -> void:
 	_goal = clamp_goal(location)

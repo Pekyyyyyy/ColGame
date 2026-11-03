@@ -63,6 +63,13 @@ func _target(id: int, from: Vector2, to: Vector2, radius: float = 18.0) -> Dicti
 func _check_enemy_hits(space: PhysicsDirectSpaceState2D, excluded: Array[RID]) -> void:
 	var straight := [{"from": Vector2.ZERO, "to": Vector2(300, 0), "start": 0.0, "end": 300.0, "bounce": 0, "hit": false, "normal": Vector2.ZERO}]
 	var enemy := _target(2, Vector2(100, 0), Vector2(100, 0))
+	var trap := _target(-200, Vector2(40, 0), Vector2(40, 0), 19.2)
+	trap.kind = "trap"
+	for kind in ["step", "bell"]:
+		var wave = _pulse(straight)
+		wave.kind = kind
+		var contacts: Array = wave.advance(1.0, [trap, enemy])
+		assert(contacts.size() == 1 and contacts[0].id == enemy.id, "Wave must pass through the trap and reveal only the player behind it")
 	var pulse = _pulse(straight)
 	assert(pulse.advance(0.5, [enemy]).is_empty(), "Enemy revealed before wave arrival")
 	var hits: Array = pulse.advance(0.4, [enemy])

@@ -1,4 +1,15 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://scripts/presentation/actor_view.gd" id="1"]
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scripts/presentation/sprite_actor_view.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/animal_lineup.tres" id="2"]
+
 [node name="View" type="Node2D"]
 script = ExtResource("1")
+lineup = ExtResource("2")
+art_faces_left = true
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+use_parent_material = true
+show_behind_parent = true
+texture_filter = 4
+scale = Vector2(0.164, 0.164)
+offset = Vector2(0, -82)

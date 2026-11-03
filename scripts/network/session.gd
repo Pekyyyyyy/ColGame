@@ -8,7 +8,8 @@ signal round_closed
 signal notice(message: String)
 
 const PORT := 24870
-const BUILD := "colgame-11/maps-2/platforms-2/ai-1.3-wander/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-15/maps-2/platforms-3/ai-1.3-wander/items-2/room-animals-1/netfox-1.35.3/rapier-0.36.0"
+const ANIMALS := preload("res://resources/animal_lineup.tres")
 const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var roster: Dictionary = {}
@@ -88,7 +89,7 @@ func change_ai_count(amount: int) -> void:
 		return
 	if amount > 0 and roster.size() < 8:
 		_insert_ai()
-	elif amount < 0:
+	elif amount < 0 and (not offline_mode or roster.size() > 2):
 		for id in range(-7, 0):
 			if roster.has(id):
 				roster.erase(id)
@@ -150,6 +151,34 @@ func set_ready(value: bool) -> void:
 	_ready_request.rpc_id(1, value)
 
 
+func select_character(member: int, character: int) -> void:
+	_character_request.rpc_id(1, member, character)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _character_request(member: int, character: int) -> void:
+	if not multiplayer.is_server() or phase != "lobby" or not roster.has(member):
+		return
+	if character < 0 or character >= ANIMALS.frames.size():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	sender = 1 if sender == 0 else sender
+	if sender != member and not (sender == 1 and roster[member].get("is_ai", false)):
+		return
+	if roster[member].get("character", -1) == character:
+		return
+	roster[member]["character"] = character
+	if member > 1:
+		roster[member].ready = false
+	_publish()
+
+
+static func ordered_ids(players: Dictionary) -> Array:
+	var ids := players.keys()
+	ids.sort_custom(func(a: int, b: int): return a < b if a > 0 and b > 0 else a > b)
+	return ids
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _ready_request(value: bool) -> void:
 	if not multiplayer.is_server() or phase != "lobby":
@@ -195,8 +224,7 @@ func start_round() -> void:
 	if _peer:
 		_peer.refuse_new_connections = true
 	_publish()
-	var ids := roster.keys()
-	ids.sort_custom(func(a: int, b: int): return a < b if a > 0 and b > 0 else a > b)
+	var ids := ordered_ids(roster)
 	_prepare_round.rpc(ids, round_id, seed_value, layout.to_data(), layout.fingerprint())
 
 

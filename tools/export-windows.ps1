@@ -38,4 +38,5 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'build/GODOT_COPYRIGHT.txt') -Des
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/netfox/LICENSE') -Destination (Join-Path $licenses 'netfox.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot-rapier2d/LICENSE') -Destination (Join-Path $licenses 'godot-rapier2d.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/beehave/LICENSE') -Destination (Join-Path $licenses 'beehave.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot_state_charts/LICENSE') -Destination (Join-Path $licenses 'godot-state-charts.txt')
 Write-Output "Export ready: $destination"

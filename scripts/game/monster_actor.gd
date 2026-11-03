@@ -1,6 +1,8 @@
 extends NetworkRigidBody2D
 class_name MonsterActor
 
+const BODY_RADIUS := 14.0
+
 var index: int
 var world: Node
 var synchronizer: RollbackSynchronizer
@@ -20,7 +22,7 @@ func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	collision_mask = 3 | ColGameArena.PLATFORM_BODY_LAYER
 	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
 	var shape := CircleShape2D.new()
-	shape.radius = 14
+	shape.radius = BODY_RADIUS
 	var collider := CollisionShape2D.new()
 	collider.shape = shape
 	add_child(collider)

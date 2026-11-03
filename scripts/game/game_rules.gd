@@ -3,6 +3,7 @@ class_name GameRules
 ## Prototype defaults, deliberately editable without changing network code.
 
 const UNITS_PER_METER := 32.0
+const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item contacts.
 @export_category("玩法规则")
 @export_group("移动与物理")
 ## 移动速度。单位：世界单位/秒。默认 96，即 3 米/秒；这是力驱动的目标速度，实际速度还受碰撞影响。
@@ -28,6 +29,14 @@ const UNITS_PER_METER := 32.0
 @export var dash_ticks: int = 24
 ## 冲撞冷却时间步。60 时间步 = 1 秒。默认 240，即 4 秒；从冲撞结束时开始计算。必须大于 0。
 @export var dash_cooldown_ticks: int = 240
+## 正面冲撞后沿接触面法线弹回的速度比例。斜撞时按入射角减弱。
+@export_range(0, 1, 0.05) var dash_rebound := 0.70
+## 冲撞结束时沿接触面保留的速度比例。越大，擦墙后滑得越远。
+@export_range(0, 1, 0.05) var dash_slide := 0.65
+## 等质量目标正面受击时的最低推出速度，占冲撞速度的比例。斜撞和较重的目标获得较小的速度。
+@export_range(0, 1, 0.05) var dash_knockback := 1.0
+## 正面碰撞后恢复完整移动驱动力所需的时间步。60 步为 1 秒，0 表示立即恢复。期间可瞄准和转向。
+@export_range(0, 30) var impact_recovery_ticks := 12
 ## 仅背部命中可淘汰。开启后，玩家冲撞必须命中目标背部才可淘汰。正常开局时由房间中的同名开关覆盖。
 @export var rear_hit_required := false
 ## 背部判定角度。单位：度。默认 100，表示以目标背向为中心的完整扇区角度；仅在启用背击规则时生效。
@@ -62,6 +71,9 @@ const UNITS_PER_METER := 32.0
 @export var platform_window_ticks: int = 360
 ## 高点冷却时间步。60 时间步 = 1 秒。默认 1200，即 20 秒；共享窗口到期后进入冷却。
 @export var platform_cooldown_ticks: int = 1200
+@export_group("道具")
+## 两种地面道具的准备时间、运动、寿命和探测参数。
+@export var item_rules: FieldItemRules = preload("res://resources/items/default_item_rules.tres")
 @export_group("陪练行为")
 ## 陪练行为配置。真人以外的陪练玩家使用此资源。展开可调整难度、行为风格、决策间隔和记忆；不控制环境怪物。
 @export var bot_profile: BotProfile = preload("res://resources/ai/default_bot_profile.tres")
@@ -71,6 +83,8 @@ const UNITS_PER_METER := 32.0
 ## 向中心偏向。范围 0～1，默认 0.7；越大越倾向选择靠近地图中心的可达落点，进入一个参考步长的中心区域后随机探索。敌情、避险和怪物停追优先。
 @export_range(0, 1, 0.05) var ai_wander_center_bias := 0.7
 @export_group("角色表现")
+## 正面冲撞时镜头震动的峰值，单位为世界单位。擦碰时振幅减小，设为 0 可关闭震动。
+@export_range(0, 24, 0.5) var impact_camera_offset := 11.0
 ## 玩家表现场景。真人与陪练共用。场景根必须继承 ActorView；可接序列帧或二维骨骼。动作名：idle、move、charge、dash、climb、dead。动画只表现状态，不驱动玩法。
 @export var actor_view_scene: PackedScene = preload("res://scenes/actor_view.tscn")
 @export_group("回声探测与表现")

@@ -5,7 +5,8 @@ class_name WorldSimulation
 
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 var game: Node2D
-var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": []}
+var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": [], "pickups": [], "devices": [], "next_item_id": -1000}
+var items := FieldItems.new()
 var synchronizer: RollbackSynchronizer
 var pending_events: Array = []
 var _paths: Dictionary = {}
@@ -16,11 +17,12 @@ var rollback_state: PackedByteArray:
 		# Dictionary references in netfox history.
 		return var_to_bytes(frame).compress(FileAccess.COMPRESSION_DEFLATE)
 	set(value):
-		frame = bytes_to_var(value.decompress_dynamic(65536, FileAccess.COMPRESSION_DEFLATE))
+		frame = bytes_to_var(value.decompress_dynamic(4 * 1024 * 1024, FileAccess.COMPRESSION_DEFLATE))
 
 func initialize(owner_game: Node2D) -> void:
 	game = owner_game
 	name = "WorldRules"
+	items.initialize(self)
 	for index in game.arena.platforms.size():
 		frame.pads.append({"end": -1, "cooldown": -1, "closing": false})
 	for index in game.arena.traps.size():
@@ -45,6 +47,7 @@ func _physics_rollback_tick(_delta: float, tick: int) -> void:
 	frame = frame.duplicate(true)
 	pending_events = []
 	_reserved_landings.clear()
+	items.advance(tick, _delta)
 	for actor in game.actors:
 		if actor.death_tick < 0 and actor.transit_until >= tick and actor.transit_height == 0:
 			_reserved_landings.append(actor.transit_to)
@@ -72,17 +75,26 @@ func _physics_rollback_tick(_delta: float, tick: int) -> void:
 		_update_monster(monster, tick)
 
 func interact(actor: PlayerActor, tick: int) -> void:
-	if not game.rules.high_points_enabled or actor.death_tick >= 0 or actor.transit_until >= 0:
+	if actor.death_tick >= 0 or actor.transit_until >= 0:
 		return
-	if actor.height_layer == 1 and actor.platform_index >= 0:
-		_send_down(actor, tick)
+	if actor.height_layer == 1:
+		if game.rules.high_points_enabled and actor.platform_index >= 0:
+			_send_down(actor, tick)
 		return
-	var ladder := ladder_in_reach(actor)
-	if ladder.x < 0 or frame.pads[ladder.x].closing or tick < frame.pads[ladder.x].cooldown:
+	var ladder := usable_ladder(actor, tick)
+	if ladder.x < 0:
+		items.start_use(actor, tick)
 		return
 	actor.platform_index = ladder.x
 	actor.ladder_side = ladder.y
 	actor.begin_transit(game.arena.ladder_position(ladder.x, ladder.y, true), 1, tick)
+
+func _ladder_open(ladder: Vector2i, tick: int) -> bool:
+	return ladder.x >= 0 and not frame.pads[ladder.x].closing and tick >= frame.pads[ladder.x].cooldown
+
+func usable_ladder(actor: PlayerActor, tick: int) -> Vector2i:
+	var ladder := ladder_in_reach(actor) if game.rules.high_points_enabled else Vector2i(-1, -1)
+	return ladder if _ladder_open(ladder, tick) else Vector2i(-1, -1)
 
 func arrived_on_platform(actor: PlayerActor, tick: int) -> void:
 	var pad: Dictionary = frame.pads[actor.platform_index]
@@ -97,13 +109,13 @@ func ladder_in_reach(actor: PlayerActor) -> Vector2i:
 		for side in 2:
 			var foot: Vector2 = game.arena.ladder_position(index, side)
 			var distance := point.distance_to(foot)
-			if distance < closest and game.arena.has_clear_path(point, foot, game.rules.body_radius):
+			if distance < closest and game.arena.has_clear_path(point, foot, game.rules.body_radius, 0, index):
 				closest = distance
 				result = Vector2i(index, side)
 	return result
 
 func platform_status(actor: PlayerActor, tick: int) -> Dictionary:
-	var result := {"platform": 0.0, "interaction": ""}
+	var result := {"platform": 0.0, "interaction": "", "can_climb": false}
 	if not game.rules.high_points_enabled or actor == null or actor.death_tick >= 0:
 		return result
 	if actor.platform_index >= 0:
@@ -119,6 +131,7 @@ func platform_status(actor: PlayerActor, tick: int) -> Dictionary:
 		var ladder := ladder_in_reach(actor)
 		if ladder.x >= 0:
 			var pad: Dictionary = frame.pads[ladder.x]
+			result.can_climb = _ladder_open(ladder, tick)
 			var remaining: float = (pad.cooldown - tick) / 60.0
 			result.interaction = "高台冷却 %.1f 秒" % remaining if remaining > 0 else "等待落点腾空" if pad.closing else "E 攀登高台"
 	return result
@@ -154,26 +167,35 @@ func emit_sound(kind: String, tick: int, id: int, point: Vector2, strength: floa
 			event.height = actor.height_layer
 			break
 	pending_events.append(event)
-	if kind in ["step", "charge"]:
+	if kind in ["item_use", "can_step", "bell"]:
+		event.height = 0
+		event.range = FieldItemRules.WAVE_RANGE
+		event.speed = FieldItemRules.WAVE_SPEED
+		event.bounces = FieldItemRules.WAVE_BOUNCES
+	if kind in ["step", "charge", "item_use", "can_step"]:
 		frame.waves.append({"event": event, "heard": []})
 	return event
 
 func _wave_paths(event: Dictionary) -> Array:
-	var key: String = event.id + str(event.position)
+	var distance: float = event.get("range", game.rules.echo_distance)
+	var bounces: int = event.get("bounces", game.rules.echo_bounces)
+	var key := [event.position, distance, bounces]
 	if not _paths.has(key):
 		var paths: Array = []
 		# Gameplay resolution is independent of the sparse drawing budget.
 		for index in EchoPulse.PATH_COUNT:
-			paths.append(EchoPulse.trace_path(get_world_2d().direct_space_state, event.position, Vector2.from_angle(TAU * index / float(EchoPulse.PATH_COUNT)), game.rules.echo_distance, game.rules.echo_bounces, []))
+			paths.append(EchoPulse.trace_path(get_world_2d().direct_space_state, event.position, Vector2.from_angle(TAU * index / float(EchoPulse.PATH_COUNT)), distance, bounces, []))
 		_paths[key] = {"tick": event.tick, "paths": paths}
+	_paths[key].tick = maxi(_paths[key].tick, event.tick)
 	return _paths[key].paths
 
 func _update_hearing(tick: int) -> void:
 	var remaining: Array = []
 	for wave in frame.waves:
 		var event: Dictionary = wave.event
-		var head: float = (tick - event.tick) / 60.0 * game.rules.echo_speed
-		if head > game.rules.echo_distance + game.rules.echo_speed / 60.0:
+		var step: float = event.get("speed", game.rules.echo_speed) / 60.0
+		var head: float = (tick - event.tick) * step
+		if head > event.get("range", game.rules.echo_distance) + step:
 			continue
 		remaining.append(wave)
 		for monster in game.monsters:
@@ -181,7 +203,7 @@ func _update_hearing(tick: int) -> void:
 				continue
 			if monster.direct_state.transform.origin.distance_squared_to(event.position) > pow(head + 14.0, 2):
 				continue
-			var distance := arrival_distance(_wave_paths(event), monster.direct_state.transform.origin, 14.0, maxf(0, head - game.rules.echo_speed / 60.0), head)
+			var distance := arrival_distance(_wave_paths(event), monster.direct_state.transform.origin, 14.0, maxf(0, head - step), head)
 			if distance < 0:
 				continue
 			wave.heard.append(monster.index)
@@ -205,7 +227,7 @@ static func arrival_distance(paths: Array, point: Vector2, radius: float, tail: 
 			var to: Vector2 = segment.from.lerp(segment.to, (end - segment.start) / length)
 			if not Rect2(from, Vector2.ZERO).expand(to).grow(radius + 0.001).has_point(point):
 				continue
-			var hit := Geometry2D.segment_intersects_circle(from, to, point, radius)
+			var hit := 0.0 if from.distance_squared_to(point) <= radius * radius else Geometry2D.segment_intersects_circle(from, to, point, radius)
 			if hit >= 0:
 				nearest = minf(nearest, lerpf(start, end, hit))
 	return nearest if nearest != INF else -1.0
@@ -295,7 +317,6 @@ func collect_deaths(tick: int) -> Array:
 				if trap.phase == "idle":
 					trap.phase = "warning"
 					trap.until = tick + 48
-					emit_sound("trap", tick, -200 - index, game.arena.traps[index], 1.0, tick)
 				elif trap.phase == "active":
 					deaths.append({"victim": actor.actor_id, "cause": "陷阱", "killers": []})
 		for monster in game.monsters:
@@ -321,11 +342,30 @@ func collect_deaths(tick: int) -> Array:
 			deaths.append({"victim": actor.actor_id, "cause": "圈外超时", "killers": []})
 	return deaths
 
+func monster_hits(monster: MonsterActor, mind: Dictionary, point: Vector2, radius: float) -> bool:
+	var origin: Vector2 = monster.direct_state.transform.origin
+	var local := (point - origin).rotated(-mind.direction.angle())
+	return local.distance_to(local.clamp(Vector2(0, -12.8), Vector2(38.4, 12.8))) <= radius and game.arena.has_clear_path(origin, point)
+
 func _process(_delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if game == null or not game.rules.environment_enabled:
+	if game == null:
+		return
+	for pickup in frame.pickups:
+		draw_arc(pickup.position, 12, 0, TAU, 18, Color("7dada1"), 1)
+		FieldItems.draw_device(self, pickup.kind, pickup.position, 6, Color("e9dcac"))
+	for item in frame.devices:
+		var velocity: Vector2 = item.velocity
+		var tint := Color("e2ce95")
+		if item.expires >= 0:
+			tint.a = clampf((item.expires - NetworkTime.tick) / 15.0, 0.15, 1.0)
+			if item.kind == FieldItemRules.Kind.CAN:
+				var remaining := clampf(float(item.expires - NetworkTime.tick) / items.rules.tail_ticks, 0.0, 1.0)
+				draw_arc(item.position, items.radius_of(item) + 3.0, -PI / 2, -PI / 2 + TAU * remaining, 24, tint, 1.0, true)
+		FieldItems.draw_device(self, item.kind, item.position, items.radius_of(item), tint, velocity if not velocity.is_zero_approx() else Vector2.RIGHT)
+	if not game.rules.environment_enabled:
 		return
 	for index in frame.traps.size():
 		var phase: String = frame.traps[index].phase

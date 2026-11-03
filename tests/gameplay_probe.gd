@@ -17,6 +17,14 @@ func _ready() -> void:
 	_check_environment()
 	_check_zone()
 	_check_full_round()
+	game.free()
+	game = ColGameMatch.new()
+	game.rules = game.rules.duplicate()
+	add_child(game)
+	game.build([1, 2, 3], 1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check_impact_response()
 	print("GAMEPLAY PASS: ", checks, " assertions; charge/first contact/mutual kills/heights/shared pads/traps/monster hearing/zone")
 	get_tree().quit()
 
@@ -53,6 +61,8 @@ func reset() -> void:
 		actor.confirmed_dead = false
 		actor.charge_until = -1
 		actor.dash_until = -1
+		actor.impact_tick = -1
+		actor.impact_vector = Vector2.ZERO
 		actor.cooldown_until = -1
 		actor.charge_count = 0
 		actor.dash_count = 0
@@ -157,6 +167,7 @@ func _check_contacts() -> void:
 	a.command.movement = Vector2.RIGHT
 	for tick in range(60): step(tick)
 	verify(a.death_tick < 0 and b.death_tick < 0, "Ordinary pushing must not kill")
+	verify(a.impact_tick < 0 and b.impact_tick < 0, "Ordinary pushing must not trigger dash feedback")
 	reset()
 	place(a, Vector2(800, 300))
 	a.command.dash_sequence = 1
@@ -170,6 +181,93 @@ func _check_contacts() -> void:
 	a.command.dash_sequence = 1
 	for tick in range(85): step(tick)
 	verify(b.death_tick < 0, "Cross-height dash must not kill")
+
+func _check_impact_response() -> void:
+	var a := game.actors[0]
+	var b := game.actors[1]
+	for aim in [Vector2.RIGHT, Vector2(0.6, 0.8)]:
+		reset()
+		place(a, Vector2(810, 250))
+		a.command.aim = aim
+		a.command.movement = Vector2.RIGHT
+		a.command.dash_sequence = 1
+		for tick in range(80):
+			step(tick)
+			if a.impact_tick == tick: break
+		var hit := a.impact_tick
+		verify(hit >= 42, "Dash did not register a wall impact")
+		var exit_speed: Vector2 = a.direct_state.linear_velocity
+		verify(absf(exit_speed.x + aim.x * game.rules.dash_speed * game.rules.dash_rebound) < 1.0, "Wall rebound lost its normal component")
+		verify(absf(exit_speed.y - aim.y * game.rules.dash_speed * game.rules.dash_slide) < 1.0, "Glance lost its tangent")
+		var wall_x: float = a.direct_state.transform.origin.x
+		var retreat := 0.0
+		var forward_tick := -1
+		a.command.aim = Vector2.UP
+		for tick in range(hit + 1, hit + 25):
+			step(tick)
+			retreat = maxf(retreat, wall_x - a.direct_state.transform.origin.x)
+			if forward_tick < 0 and a.direct_state.linear_velocity.x > 0:
+				forward_tick = tick
+		verify(retreat > 2 and forward_tick > hit and forward_tick <= hit + 20, "Held input cancelled recoil or left steering locked")
+		verify(a.facing == Vector2.UP and a.impact_tick == hit and a.cooldown_until == hit + game.rules.dash_cooldown_ticks, "Wall contact repeated or locked aim")
+		print("IMPACT wall aim=", aim, " exit=", exit_speed, " retreat=", retreat, " reverse_ticks=", forward_tick - hit)
+	reset()
+	place(a, Vector2(55, 55))
+	a.command.aim = Vector2(-1, -1).normalized()
+	a.command.dash_sequence = 1
+	for tick in range(75):
+		step(tick)
+		if a.impact_tick == tick: break
+	verify(a.impact_tick >= 42 and a.direct_state.linear_velocity.x > 0 and a.direct_state.linear_velocity.y > 0, "Inside corner did not rebound away from both walls")
+	reset()
+	game.rules.rear_hit_required = true
+	place(a, Vector2(500, 520))
+	place(b, Vector2(560, 520))
+	a.command.dash_sequence = 1
+	b.command.aim = Vector2.LEFT
+	for tick in range(75):
+		step(tick)
+		if b.impact_tick == tick: break
+	var contact := b.impact_tick
+	verify(contact >= 42 and b.death_tick < 0 and b.impact_vector.x > 0.99, "Frontal hit should push a surviving player away")
+	var hit_x: float = b.direct_state.transform.origin.x
+	var hit_speed: float = b.direct_state.linear_velocity.x
+	verify(hit_speed >= game.rules.dash_speed * game.rules.dash_knockback - 0.1, "Solver and authored knockback failed to reach the target speed")
+	b.command.movement = Vector2.LEFT
+	for tick in range(contact + 1, contact + 11): step(tick)
+	var pushed: float = b.direct_state.transform.origin.x - hit_x
+	verify(pushed > game.rules.body_radius and b.impact_tick == contact, "Countersteering erased knockback or contact fired twice")
+	verify(b.impact_feedback(contact + 10) == Vector2.ZERO, "Impact feedback outlived its window")
+	print("IMPACT player exit=", hit_speed, " pushed_after_10_ticks=", pushed)
+	reset()
+	# A defeated player skids to the wall without pushing or killing the bystander.
+	place(a, Vector2(770, 300))
+	place(b, Vector2(832, 300))
+	place(game.actors[2], Vector2(890, 300))
+	a.command.dash_sequence = 1
+	for tick in range(75):
+		step(tick)
+		if b.death_tick == tick: break
+	contact = b.death_tick
+	hit_x = b.direct_state.transform.origin.x
+	verify(contact >= 42, "Knockout fixture missed the victim")
+	var furthest_x := hit_x
+	for tick in range(contact + 1, contact + 15):
+		step(tick)
+		furthest_x = maxf(furthest_x, b.direct_state.transform.origin.x)
+		verify(b.collision_layer == 0 and (b.collision_mask & 6) == 0, "A defeated player still collides with actors")
+	print("IMPACT knockout start=", hit_x, " furthest=", furthest_x, " settled=", b.direct_state.transform.origin.x)
+	verify(furthest_x > hit_x + 2 and furthest_x < 842, "Knockout skid froze or crossed the wall")
+	verify(b.direct_state.linear_velocity.is_zero_approx() and b.collision_mask == 0 and game.actors[2].death_tick < 0, "Knockout skid did not settle safely")
+	reset()
+	place(a, Vector2(500, 520))
+	game.monsters[0].direct_state.transform = Transform2D(0, Vector2(528, 520))
+	a.dash_until = 25
+	a.dash_direction = Vector2.RIGHT
+	for tick in range(5):
+		step(tick)
+		if a.impact_tick == tick: break
+	verify(a.impact_tick >= 0 and a.direct_state.linear_velocity.x < 0 and game.monsters[0].direct_state.linear_velocity.x > 0, "Monster contact must recoil and push in opposite directions")
 
 func _check_platforms() -> void:
 	reset()
@@ -218,6 +316,7 @@ func _check_environment() -> void:
 	place(a, game.arena.traps[0])
 	step(0)
 	verify(a.death_tick < 0 and game.world.frame.traps[0].phase == "warning", "Trap must warn before damage")
+	verify(not game.events[0].any(func(event): return event.type == "trap"), "Trap warning disclosed its location as a sound event")
 	for tick in range(1, 48): step(tick)
 	place(a, Vector2(500, 520))
 	step(48)

@@ -7,6 +7,8 @@ var _distances: Dictionary = {}
 var _previous: Dictionary = {}
 var _reports: Array = []
 var _screenshot := false
+const SLOT_ANIMALS := ["pig", "dog", "rabbit", "monkey"]
+const LobbyMember := preload("res://scripts/ui/lobby_member.gd")
 
 
 func _ready() -> void:
@@ -23,6 +25,53 @@ func _ready() -> void:
 	ui.show_setup()
 	assert(ui.page == "setup" and Session.phase == "menu")
 	ui.setup_requested.emit(0, "127.0.0.1", "Solo probe", 3, Session.DEFAULT_SETTINGS.duplicate())
+	assert(Session.phase == "lobby" and ui.page == "room")
+	assert(ui.board.find_children("Member_*", "BaseButton", true, false).size() == 4)
+	for index in 4:
+		var id: int = [1, -1, -2, -3][index]
+		assert(_slot(id).animal.sprite_frames == Session.ANIMALS.frames[index])
+		assert(_slot(id).animal.flip_h == (index <= 1))
+	# A preview belongs to one slot and does not publish anything until applied.
+	_click(_slot(-1), Vector2(0.5, 0.7))
+	_press("Animal_2")
+	_press("Preview_move")
+	assert(_slot(-1).animal.sprite_frames == Session.ANIMALS.frames[2] and _slot(-1).animal.animation == &"move")
+	assert(_slot(-2).animal.animation == &"idle" and not Session.roster[-1].has("character"))
+	assert(ui.board.find_child("Deploy", true, false) == null)
+	var escape := InputEventAction.new()
+	escape.action = "ui_cancel"
+	escape.pressed = true
+	get_viewport().push_input(escape)
+	assert(ui.page == "room" and _slot(-1).animal.sprite_frames == Session.ANIMALS.frames[1])
+	_click(_slot(1), Vector2(0.5, 0.06))
+	_press("Animal_2")
+	_press("Apply")
+	_slot(-1).pressed.emit()
+	_press("Animal_0")
+	_press("Apply")
+	assert(Session.roster[1].character == 2 and Session.roster[-1].character == 0)
+	_press("Deploy")
+
+
+func _slot(id: int) -> LobbyMember:
+	return ui.board.find_child("Member_%d" % id, true, false)
+
+
+func _press(button_name: String) -> void:
+	_click(ui.board.find_child(button_name, true, false) as Button)
+
+
+func _click(control: Control, at := Vector2(0.5, 0.5)) -> void:
+	var point := control.get_global_transform_with_canvas() * (control.size * at)
+	var move := InputEventMouseMotion.new()
+	move.position = point
+	get_viewport().push_input(move, true)
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = point
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		get_viewport().push_input(click, true)
 
 
 func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
@@ -38,6 +87,10 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	_distances.clear()
 	_previous.clear()
 	for actor in game.actors:
+		var sprite := (actor.view as SpriteActorView).sprite
+		var index := 2 if actor.actor_id == 1 else 0 if actor.actor_id == -1 else actor.slot % SLOT_ANIMALS.size()
+		var animal: String = SLOT_ANIMALS[index]
+		assert(sprite.sprite_frames.resource_path == "res://assets/Arts/Animations/%s_sprite_frames.tres" % animal, "Wrong animal in slot %d" % actor.slot)
 		if actor.actor_id == 1:
 			actor.position = game.arena.center + Vector2(50, 0)
 			actor.facing = Vector2.RIGHT
@@ -108,6 +161,13 @@ func _result(result: Dictionary) -> void:
 		Session.change_ai_count(-1)
 		assert(Session.roster.size() == 7)
 		Session.change_ai_count(1)
+		_press("MemberPager")
+		assert(_slot(-7) != null and _slot(1) == null)
+		_click(_slot(-7))
+		_press("Animal_3")
+		_press("Apply")
+		_press("MemberPager")
+		assert(_slot(1).animal.sprite_frames == Session.ANIMALS.frames[2])
 		if _screenshot:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://build/solo-lobby.png")

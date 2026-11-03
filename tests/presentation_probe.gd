@@ -25,9 +25,13 @@ func _ready() -> void:
 			assert(bounds.get_center().distance_to(ui.root.size * 0.5) < 2.0, "Page not centered")
 			get_viewport().get_texture().get_image().save_png("res://build/%s-%dx%d.png" % [page_name, size.x, size.y])
 	game = ColGameMatch.new()
+	# Exercise the baseline zero outline cooldown and four visible steps.
+	# Designers tune both independently in the playtest preset.
+	game.rules = GameRules.new()
 	game.name = "Match"
 	add_child(game)
 	game.build([1, 2], 1)
+	_check_animal_poses(game.actors[0].view, game.actors[1].view)
 	game.actors[0].position = Vector2(800, 300)
 	game.actors[0]._view_position = Vector2(800, 300)
 	game.actors[0].facing = Vector2.RIGHT
@@ -77,6 +81,7 @@ func _ready() -> void:
 	perception.play_event({"id": "blocked", "type": "charge", "actor": 2, "position": Vector2(920, 300), "intensity": 1.0, "tick": 0})
 	perception._advance_echoes(0.67)
 	assert(perception.displayed_waves().is_empty() and perception.enemy_marks.is_empty(), "Inaudible remote wave leaked through wall")
+	_check_impact_view(perception)
 	print("PRESENTATION PASS: main/settings/room/eight-player result resize; hidden contact snapshot/expiry/new wave; sparse draw budget independent of detection")
 	_close_round()
 	get_tree().quit()
@@ -84,6 +89,86 @@ func _ready() -> void:
 func _settle_layout() -> void:
 	for index in 4: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+func _check_impact_view(perception: LocalPerception) -> void:
+	var actor := game.actors[0]
+	var tick := NetworkTime.tick
+	var sprite := (actor.view as SpriteActorView).sprite
+	var rest := sprite.position
+	game.actors[1].mark_impact(tick, Vector2.LEFT)
+	perception._process(0)
+	assert(perception.camera.offset == Vector2.ZERO, "Hidden impacts moved the observer camera")
+	perception.camera.zoom = Vector2.ONE * 1.5
+	perception.camera.force_update_scroll()
+	actor.command.game_start_tick = tick
+	actor.command._gather(0, tick)
+	var aim := actor.command.aim
+	actor.mark_impact(tick, Vector2.LEFT)
+	perception._update_impact_camera(tick)
+	var peak := game.rules.impact_camera_offset
+	assert(perception.camera.offset.is_equal_approx(Vector2.LEFT * peak), "Observer missed directional camera feedback")
+	var duration := LocalPerception.IMPACT_SHAKE_SECONDS * NetworkTime.tickrate
+	perception._update_impact_camera(tick + duration * 0.125)
+	assert(perception.camera.offset.y != 0.0, "Impact shake has no lateral motion")
+	perception.camera.force_update_scroll()
+	actor.command._gather(0, tick)
+	assert(actor.command.aim.distance_to(aim) < 0.001, "Camera shake changed mouse aim")
+	perception._update_impact_camera(tick + duration * 0.25)
+	var backswing := perception.camera.offset.x
+	perception._update_impact_camera(tick + duration * 0.75)
+	assert(backswing > 0 and backswing < peak and perception.camera.offset.x > 0 and perception.camera.offset.x < backswing, "Shake did not reverse and decay")
+	perception._update_impact_camera(tick + duration * 0.25)
+	assert(is_equal_approx(perception.camera.offset.x, backswing), "Resampling an impact changed camera shake")
+	actor.view.present(actor.snapshot())
+	assert(sprite.animation == &"launched" and sprite.position.y < rest.y, "Impact pose did not lift the artwork")
+	actor.mark_impact(tick + 1, Vector2.LEFT * 0.5)
+	perception._update_impact_camera(tick + 1)
+	assert(is_equal_approx(perception.camera.offset.length(), peak * 0.25), "Glancing contact did not soften the shake")
+	game.rules.impact_camera_offset = 0
+	perception._update_impact_camera(tick + 1)
+	assert(perception.camera.offset == Vector2.ZERO, "Zero amplitude did not disable camera shake")
+	game.rules.impact_camera_offset = peak
+	perception._update_impact_camera(tick + 1 + duration)
+	actor.impact_tick = tick - PlayerActor.IMPACT_POSE_TICKS
+	actor.view.present(actor.snapshot())
+	assert(perception.camera.offset == Vector2.ZERO and sprite.position == rest and sprite.animation != &"launched", "Impact pose or camera did not settle")
+
+func _check_animal_poses(pig: SpriteActorView, dog: SpriteActorView) -> void:
+	var state := ActorState.new()
+	state.alive = true
+	state.velocity = Vector2.LEFT
+	state.facing = Vector2.RIGHT
+	state.action = ActorState.Action.MOVE
+	state.action_age_ticks = 12
+	dog.present(state)
+	assert(dog.sprite.flip_h and dog.sprite.animation == &"move" and dog.sprite.frame == 2, "Walk must follow the tick and face the aim")
+	var rest_scale := dog.sprite.scale
+	state.action = ActorState.Action.CHARGE
+	state.action_progress = 0.75
+	pig.present(state)
+	dog.present(state)
+	assert(pig.sprite.animation == &"charge" and pig.sprite.frame == 3)
+	assert(dog.sprite.scale.y < rest_scale.y)
+	state.facing = Vector2.LEFT
+	state.action = ActorState.Action.DASH
+	pig.present(state)
+	dog.present(state)
+	assert(not pig.sprite.flip_h and pig.sprite.animation == &"dash")
+	assert(dog.sprite.rotation < 0.0)
+	state.action = ActorState.Action.CLIMB
+	dog.present(state)
+	assert(dog.sprite.animation == &"move" and is_zero_approx(dog.sprite.rotation))
+	state.alive = false
+	state.action = ActorState.Action.DEAD
+	state.action_age_ticks = 120
+	pig.present(state)
+	dog.present(state)
+	assert(pig.sprite.animation == &"dead" and pig.sprite.frame == 3)
+	assert(dog.sprite.animation == &"base" and absf(dog.sprite.rotation) > 1.0)
+	state.alive = true
+	state.action = ActorState.Action.IDLE
+	dog.present(state)
+	assert(dog.sprite.animation == &"idle" and dog.sprite.scale.is_equal_approx(rest_scale) and is_zero_approx(dog.sprite.rotation))
 
 func _check_density_budget(perception: LocalPerception) -> void:
 	perception.waves.clear()

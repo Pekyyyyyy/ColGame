@@ -17,6 +17,7 @@ func _ready() -> void:
 	_check_duel()
 	_check_v13_contracts()
 	_check_shared_acoustics()
+	_check_visual_trap_discovery()
 	var debugger := get_tree().root.get_node("BeehaveGlobalDebugger")
 	game.free()
 	verify(debugger._registered_trees.is_empty(), "Round exit leaked Beehave debugger registrations")
@@ -282,6 +283,24 @@ func _check_shared_acoustics() -> void:
 	late.hear(event)
 	late.gather(31)
 	verify(late.perception.memories.has(emitter.actor_id) and late.perception.memories[emitter.actor_id].tick == 0, "Delayed delivery lost historical arrival or refreshed the evidence timestamp")
+
+func _check_visual_trap_discovery() -> void:
+	fresh()
+	game.rules.environment_enabled = true
+	var listener := game.actors[0]
+	var trap := game.arena.traps[0]
+	place(listener, trap + Vector2(64, 0))
+	var brain := brain_for(listener)
+	brain.hear(game.world.emit_sound("step", 0, listener.actor_id, listener.direct_state.transform.origin, 0.45, 1))
+	for tick in 15: brain.gather(tick)
+	verify(not brain.perception.known_traps.has(0), "A footstep discovered an unseen trap behind the bot")
+	listener.facing = Vector2.LEFT
+	brain.gather(15)
+	verify(brain.perception.known_traps[0].position == trap, "Direct sight did not reveal the trap")
+	listener.facing = Vector2.RIGHT
+	game.world.frame.traps[0].phase = "warning"
+	brain.gather(16)
+	verify(brain.perception.known_traps[0].phase == "idle", "An unseen trap updated the bot's last visual observation")
 
 func _check_v13_contracts() -> void:
 	_check_reaction_and_evidence()

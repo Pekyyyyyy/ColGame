@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/actions/instant_action.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/items/deploy_item_effect.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/actions/gameplay_action_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="Deploy"]
+script = ExtResource("2")
+kind = 1
+
+[node name="RattleCan" instance=ExtResource("1")]
+effects = Array[ExtResource("3")]([SubResource("Deploy")])

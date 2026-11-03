@@ -9,6 +9,8 @@ var threats: Array[Dictionary] = []
 var known_traps: Dictionary = {}
 var known_pads: Dictionary = {}
 var visible_monsters: Array[Vector2] = []
+var visible_cans: Array = []
+var _identified_cans: Dictionary = {}
 var _visible_traps: Dictionary = {}
 var _monster_marks: Dictionary = {}
 var _sounds: Array[Dictionary] = []
@@ -21,20 +23,23 @@ var _next_selection := -1
 var reaction_override := -1 # Test seam; normal play always uses the difficulty profile.
 
 func hear(event: Dictionary, _self_id: int) -> void:
+	if event.type in ["item_break", "item_kick"]:
+		return
 	if _seen_events.has(event.id):
 		return
 	_seen_events[event.id] = event.tick
 	var sound := event.duplicate(true)
 	sound.cursor = event.tick
 	_sounds.append(sound)
-	if _sounds.size() > 64:
-		_sounds.pop_front()
 
 func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena, tick: int, profile: BotProfile) -> void:
 	var delay := reaction_override if reaction_override >= 0 else profile.reaction_ticks(actor.slot)
-	var frame := {"ready": tick + delay, "tick": tick, "visible": [], "dead": [], "traps": {}, "pads": {}, "monsters": [], "threats": []}
+	var frame := {"ready": tick + delay, "tick": tick, "visible": [], "dead": [], "traps": {}, "pads": {}, "monsters": [], "threats": [], "cans": []}
 	var game = actor.get_parent()
 	game.bot_acoustics.capture(game, tick)
+	for item in game.world.frame.devices:
+		if item.kind == FieldItemRules.Kind.CAN and can_see(actor, arena, item.position, tick):
+			frame.cans.append({"id": item.id, "kind": "can", "position": item.position, "tick": tick})
 	for other in actors:
 		var location: Vector2 = other.direct_state.transform.origin
 		if other == actor:
@@ -72,6 +77,9 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 	for id in memories.keys():
 		if tick - int(memories[id].tick) >= profile.memory_ticks:
 			memories.erase(id)
+	for id in _identified_cans.keys():
+		if tick - _identified_cans[id].tick >= actor.rules.item_rules.bell_hold:
+			_identified_cans.erase(id)
 	for id in _seen_events.keys():
 		if tick - int(_seen_events[id]) > profile.memory_ticks + 120:
 			_seen_events.erase(id)
@@ -89,11 +97,14 @@ func _apply(frame: Dictionary, actor: PlayerActor) -> void:
 	if frame.has("evidence"):
 		var observation: Dictionary = frame.evidence
 		var kind: String = observation.get("kind", "player")
-		if kind == "trap":
-			known_traps[-200 - int(observation.id)] = {"position": observation.position, "phase": "unknown", "tick": observation.tick}
+		if kind == "can":
+			_recognize_can(observation)
 		elif kind == "monster":
 			_monster_marks[observation.id] = observation
-		elif observation.id != actor.actor_id and not _confirmed_dead.has(observation.id):
+		elif kind == "player" and observation.id != actor.actor_id and not _confirmed_dead.has(observation.id):
+			var known: Dictionary = _identified_cans.get(observation.get("device", 0), {})
+			if not known.is_empty() and known.position.distance_to(observation.position) <= 16:
+				return
 			AIEvidence.remember(memories, observation)
 		return
 	visible.clear()
@@ -111,9 +122,21 @@ func _apply(frame: Dictionary, actor: PlayerActor) -> void:
 		visible.append(observation)
 	threats.assign(frame.threats)
 	visible_monsters.assign(frame.monsters)
+	visible_cans.assign(frame.get("cans", []))
+	for can in visible_cans:
+		_recognize_can(can)
 	_visible_traps = frame.traps
 	known_traps.merge(frame.traps, true)
 	known_pads.merge(frame.pads, true)
+
+func _recognize_can(observation: Dictionary) -> void:
+	if _identified_cans.get(observation.id, {}).get("tick", -1) > observation.tick:
+		return
+	_identified_cans[observation.id] = observation
+	for id in memories.keys():
+		var clue: Dictionary = memories[id]
+		if clue.get("device", 0) == observation.id and clue.position.distance_to(observation.position) <= 16:
+			memories.erase(id)
 
 func _select(actor: PlayerActor, arena: ColGameArena, tick: int, profile: BotProfile) -> void:
 	var scores: Dictionary = {}
@@ -192,8 +215,23 @@ func _listen(actor: PlayerActor, tick: int, delay: int) -> void:
 		if not event.has("audible"):
 			event.audible = event.actor == actor.actor_id
 			event.delivered = false
-		var end_tick := int(event.tick) + ceili(actor.rules.echo_distance / actor.rules.echo_speed * 60.0)
-		for frame in game.bot_acoustics.sample(game, event, tick):
+		var end_tick := int(event.tick) + ceili(float(event.get("range", actor.rules.echo_distance)) / event.get("speed", actor.rules.echo_speed) * 60.0)
+		var frames: Array = game.bot_acoustics.sample(game, event, tick)
+		if event.type == "bell":
+			var reception := BotAcoustics.bell_reception(frames, actor.actor_id, tick, actor.rules.item_rules.bell_hold)
+			if reception.received and actor.height_layer == 0:
+				for hit in reception.hits:
+					if event.get("sent", {}).has(hit.id):
+						continue
+					if not event.has("sent"):
+						event.sent = {}
+					event.sent[hit.id] = true
+					hit.source = "echo"
+					_pending.append({"ready": tick + delay, "evidence": hit})
+			if tick < end_tick:
+				pending.append(event)
+			continue
+		for frame in frames:
 			var sample_tick: int = frame.tick
 			if sample_tick <= int(event.cursor):
 				continue
@@ -202,15 +240,25 @@ func _listen(actor: PlayerActor, tick: int, delay: int) -> void:
 				event.audible = true
 			if not event.audible:
 				continue
-			if not event.delivered and event.actor != actor.actor_id and event.type in ["step", "charge"]:
+			if not event.delivered and event.actor != actor.actor_id and event.type in ["step", "charge", "can_step", "item_use"]:
 				event.delivered = true
-				_pending.append({"ready": tick + delay, "evidence": {"id": event.actor, "position": event.position, "tick": event.tick, "source": "sound", "height": event.get("height", -1), "sound_type": event.type}})
+				var clue := {"id": event.actor, "position": event.position, "tick": event.tick, "source": "sound", "height": event.get("height", -1), "sound_type": "charge" if event.type == "charge" else "step"}
+				if event.type == "can_step":
+					_anonymize(clue, event)
+				_pending.append({"ready": tick + delay, "evidence": clue})
 			for hit in hits:
 				if hit.id == actor.actor_id:
 					continue
 				var observation := {"id": hit.id, "kind": hit.kind, "position": hit.position, "tick": sample_tick, "source": "echo", "height": hit.get("height", -1)}
+				if hit.id <= -1000 and hit.kind == "player":
+					_anonymize(observation, event)
 				_pending.append({"ready": tick + delay, "evidence": observation})
 		event.cursor = tick
 		if tick < end_tick:
 			pending.append(event)
 	_sounds = pending
+
+func _anonymize(clue: Dictionary, event: Dictionary) -> void:
+	clue.device = clue.id
+	# Each unverified pulse is a separate clue, never a persistent player's identity.
+	clue.id = -1000000 - hash([event.id, clue.id])

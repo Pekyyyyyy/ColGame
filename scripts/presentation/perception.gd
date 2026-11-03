@@ -12,6 +12,7 @@ var _predicted_dash := 0
 var _tones: Dictionary = {}
 var _excluded_bodies: Array[RID] = []
 var enemy_marks: Dictionary = {}
+var bell_marks: Dictionary = {}
 var _previous_positions: Dictionary = {}
 var _next_enemy_mark: Dictionary = {}
 var _elapsed := 0.0
@@ -19,6 +20,7 @@ var _cone: ImageTexture
 var _circle: ImageTexture
 var _played: Dictionary = {}
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
+const IMPACT_SHAKE_SECONDS := 0.25
 
 func initialize(game: ColGameMatch) -> void:
 	match_node = game
@@ -53,10 +55,18 @@ func initialize(game: ColGameMatch) -> void:
 	observer.view.material = unshaded
 	z_index = 2000
 	game.sound_event.connect(play_event)
-	for kind in ["step", "dash", "charge", "death", "monster", "monster_step", "trap"]:
+	for kind in ["step", "dash", "charge", "death", "monster", "monster_step", "bell", "item_break", "item_kick"]:
 		_tones[kind] = _tone(kind)
 
 func _process(delta: float) -> void:
+	if match_node.ended:
+		camera.offset = Vector2.ZERO
+		waves.clear()
+		enemy_marks.clear()
+		bell_marks.clear()
+		queue_redraw()
+		set_process(false)
+		return
 	var next_observer := match_node.observed_actor()
 	if next_observer != observer and is_instance_valid(next_observer):
 		if is_instance_valid(observer):
@@ -65,6 +75,8 @@ func _process(delta: float) -> void:
 		observer.view.material = material
 		waves.clear()
 		enemy_marks.clear()
+		bell_marks.clear()
+		_next_enemy_mark.clear()
 	if not is_instance_valid(observer):
 		return
 	light.global_position = observer.view.global_position
@@ -74,11 +86,23 @@ func _process(delta: float) -> void:
 	light.texture_scale = (match_node.rules.elevated_view_distance if elevated else match_node.rules.view_distance) / 256.0
 	light.shadow_item_cull_mask = 2 if elevated else 1
 	camera.position = observer.view.global_position
+	# Rollback has simulated through tick - 1. Sample between ticks at render time.
+	_update_impact_camera(NetworkTime.tick - 1 + NetworkTime.tick_factor)
 	listener.global_position = light.global_position
 	if observer == match_node.local_actor() and observer.charge_count > _predicted_dash:
 		_predicted_dash = observer.charge_count
 		play_event({"id": "%d:charge:%d:%d" % [match_node.round_id, observer.actor_id, observer.applied_dash_sequence], "type": "charge", "actor": observer.actor_id, "position": observer.view.global_position, "intensity": 1.0, "tick": NetworkTime.tick})
 	_advance_echoes(delta)
+
+func _update_impact_camera(render_tick: float) -> void:
+	var progress := (render_tick - observer.impact_tick) * NetworkTime.ticktime / IMPACT_SHAKE_SECONDS
+	if observer.impact_tick < 0 or progress < 0.0 or progress >= 1.0:
+		camera.offset = Vector2.ZERO
+		return
+	var impact := observer.impact_vector
+	var phase := progress * TAU * 2.0
+	var oscillation := impact * cos(phase) + impact.orthogonal() * (0.25 * sin(phase))
+	camera.offset = oscillation * impact.length() * (1.0 - progress) ** 2 * match_node.rules.impact_camera_offset
 
 func _advance_echoes(delta: float) -> void:
 	_elapsed += delta
@@ -86,6 +110,11 @@ func _advance_echoes(delta: float) -> void:
 		enemy_marks[id].age += delta
 		if enemy_marks[id].age >= match_node.rules.echo_enemy_hold:
 			enemy_marks.erase(id)
+	for id in bell_marks.keys():
+		var mark: Dictionary = bell_marks[id]
+		mark.age = (NetworkTime.tick - mark.at) / 60.0
+		if mark.age >= mark.hold or observer.height_layer != 0:
+			bell_marks.erase(id)
 	var targets: Array = []
 	for actor in match_node.actors:
 		if actor.confirmed_dead:
@@ -98,11 +127,12 @@ func _advance_echoes(delta: float) -> void:
 		var id: int = -100 - monster.index
 		targets.append({"id": id, "kind": "monster", "position": point, "previous": _previous_positions.get(id, point), "radius": 14.0})
 		_previous_positions[id] = point
-	if match_node.rules.environment_enabled:
-		for index in match_node.arena.traps.size():
-			var point: Vector2 = match_node.arena.traps[index]
-			targets.append({"id": -200 - index, "kind": "trap", "position": point, "previous": point, "radius": 19.2})
+	for item in match_node.world.frame.devices:
+		targets.append({"id": item.id, "kind": "can" if item.kind == FieldItemRules.Kind.CAN else "bell", "position": item.position, "previous": item.previous, "radius": match_node.world.items.radius_of(item), "disguise_radius": match_node.rules.body_radius})
 	for wave in waves:
+		if wave.kind == "bell":
+			_show_bell(wave, NetworkTime.tick)
+			continue
 		var hits: Array = wave.advance(delta, targets)
 		if hits.any(func(hit): return hit.id == observer.actor_id):
 			wave.audible = true
@@ -116,6 +146,27 @@ func _advance_echoes(delta: float) -> void:
 	waves = waves.filter(func(wave): return not wave.finished())
 	queue_redraw()
 
+func _show_bell(wave, now: int) -> void:
+	if wave.event.get("sampled_tick", -1) == now:
+		return
+	wave.event.sampled_tick = now
+	wave.age = maxf(0, (now - int(wave.event.tick)) / 60.0)
+	var hold := match_node.rules.item_rules.bell_hold
+	var frames: Array = match_node.bot_acoustics.sample(match_node, wave.event, now)
+	var reception := BotAcoustics.bell_reception(frames, observer.actor_id, now, hold)
+	wave.audible = reception.received and observer.height_layer == 0
+	if not wave.audible:
+		return
+	_play_audio(wave.event)
+	for hit in reception.hits:
+		var previous: Dictionary = bell_marks.get(hit.id, {})
+		if previous.get("at", -1) >= hit.contact:
+			continue
+		hit.age = (now - float(hit.contact)) / 60.0
+		hit.at = hit.contact
+		hit.hold = hold / 60.0
+		bell_marks[hit.id] = hit
+
 func _fit_camera() -> void:
 	var viewport_size := get_viewport_rect().size
 	var fit := minf(viewport_size.x / 960.0, viewport_size.y / 720.0)
@@ -126,6 +177,11 @@ func play_event(event: Dictionary) -> void:
 	if seen.has(event.id) or not is_instance_valid(observer):
 		return
 	seen[event.id] = true
+	if event.type in ["item_break", "item_kick"]:
+		var location := observer.view.global_position
+		if location.distance_to(event.position) <= 64.0 and match_node.arena.has_clear_sight(location, event.position):
+			_play_audio(event)
+		return
 	_emit_wave(event)
 	if event.actor == observer.actor_id:
 		_play_audio(event)
@@ -138,7 +194,7 @@ func _play_audio(event: Dictionary) -> void:
 	player.stream = _tones.get(event.type, _tones.step)
 	player.position = event.position
 	player.max_distance = match_node.rules.hearing_distance
-	player.volume_db = -13.0 if event.type == "step" else -6.0
+	player.volume_db = -18.0 if event.type in ["bell", "item_break", "item_kick"] else -13.0 if event.type in ["step", "can_step", "item_use"] else -6.0
 	add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
@@ -163,25 +219,37 @@ func _draw() -> void:
 			var direction := point.direction_to(match_node.arena.center)
 			draw_line(point + direction * 25, point + direction * 60, Color("ffd17a"), 3)
 	for wave in displayed_waves():
-		var tint := Color("ff8197") if wave.kind in ["death", "monster"] else Color("ffc46f") if wave.kind == "trap" else Color("a5dce8") if wave.kind == "charge" else Color("f1f5fa")
+		var tint := Color("ff8197") if wave.kind in ["death", "monster"] else Color("a5dce8") if wave.kind == "charge" else Color("f1f5fa")
 		var fade := pow(clampf(1.0 - wave.age * wave.speed / (wave.distance + wave.trail_length), 0.0, 1.0), 0.6)
 		var batches: Array[PackedVector2Array] = wave.visible_lines()
 		for bounce in batches.size():
 			if batches[bounce].is_empty():
 				continue
-			tint.a = fade * (0.32 if wave.kind == "step" else 0.65) * pow(wave.reflection_gain, bounce)
+			tint.a = fade * (0.32 if wave.kind in ["step", "can_step", "item_use", "bell"] else 0.65) * pow(wave.reflection_gain, bounce)
 			draw_multiline(batches[bounce], tint, 1.0, true)
 		var impacts: PackedVector2Array = wave.impact_lines()
 		if not impacts.is_empty():
 			tint.a = fade * 0.25
 			draw_multiline(impacts, tint, 1.0, true)
-	for mark in enemy_marks.values():
-		var progress: float = mark.age / match_node.rules.echo_enemy_hold
+	var marks := enemy_marks if bell_marks.is_empty() else enemy_marks.merged(bell_marks, true)
+	for mark in marks.values():
+		var progress: float = mark.age / mark.get("hold", match_node.rules.echo_enemy_hold)
 		var tint := Color("efbb76") if mark.get("kind", "player") == "player" else Color("ef7b79")
 		tint.a = (1.0 - progress) * (1.0 if mark.age < 0.12 else 0.6)
+		if mark.get("kind") in ["can", "bell"]:
+			FieldItems.draw_device(self, FieldItemRules.Kind.CAN if mark.kind == "can" else FieldItemRules.Kind.BELL, mark.position, mark.radius, tint)
+			continue
+		if mark.id <= -1000 and _sees_marked_can(mark):
+			continue
 		# A fixed contact snapshot never tracks the actor's subsequent position.
 		draw_arc(mark.position, mark.radius + 2.0, 0, TAU, 24, tint, 1.5, true)
 		draw_circle(mark.point, 1.6, tint)
+
+func _sees_marked_can(mark: Dictionary) -> bool:
+	for device in match_node.world.frame.devices:
+		if device.id == mark.id and device.position.distance_to(mark.position) <= 16:
+			return BotPerception.can_see(observer, match_node.arena, device.position, NetworkTime.tick)
+	return false
 
 func displayed_waves() -> Array:
 	var selected: Array = []
@@ -189,11 +257,11 @@ func displayed_waves() -> Array:
 	candidates = candidates.filter(func(wave): return wave.audible)
 	candidates.reverse()
 	for wave in candidates:
-		if wave.kind not in ["step", "monster_step"] and selected.size() < match_node.rules.echo_max_pulses:
+		if wave.kind not in ["step", "can_step", "item_use", "monster_step"] and selected.size() < match_node.rules.echo_max_pulses:
 			selected.append(wave)
 	var steps := 0
 	for wave in candidates:
-		if wave.kind in ["step", "monster_step"] and steps < match_node.rules.echo_max_step_pulses and selected.size() < match_node.rules.echo_max_pulses:
+		if wave.kind in ["step", "can_step", "item_use", "monster_step"] and steps < match_node.rules.echo_max_step_pulses and selected.size() < match_node.rules.echo_max_pulses:
 			selected.append(wave)
 			steps += 1
 	return selected
@@ -215,7 +283,7 @@ func _tone(kind: String) -> AudioStreamWAV:
 	stream.mix_rate = 22050
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	var duration := 0.07 if kind == "step" else 0.18
-	var frequencies := {"step": 180.0, "charge": 520.0, "dash": 430.0, "monster_step": 110.0, "monster": 240.0, "trap": 820.0, "death": 90.0}
+	var frequencies := {"step": 180.0, "charge": 520.0, "dash": 430.0, "monster_step": 110.0, "monster": 240.0, "death": 90.0, "bell": 660.0, "item_break": 135.0, "item_kick": 270.0}
 	var frequency: float = frequencies[kind]
 	var samples := int(duration * stream.mix_rate)
 	var data := PackedByteArray()

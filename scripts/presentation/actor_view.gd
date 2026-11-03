@@ -3,6 +3,7 @@ class_name ActorView
 ## Replace this scene/script to use sprites, Skeleton2D, or AnimationTree.
 ## All animation code consumes snapshots; it never drives simulation.
 
+var slot: int
 var state: ActorState
 var _flash: float = 0.0
 var _seen_events: Dictionary[String, bool] = {}
@@ -46,7 +47,12 @@ func _draw() -> void:
 	var side := forward.orthogonal()
 	draw_circle(Vector2(0, -8) + forward * 9 + side * 5, 3.5, Color("101827"))
 	draw_circle(Vector2(0, -8) + forward * 9 - side * 5, 3.5, Color("101827"))
-	# Rear marker is part of the same lit canvas, so it cannot leak in darkness.
+	_draw_action_cues()
+
+
+func _draw_action_cues() -> void:
+	var radius := state.radius
+	var forward := state.facing.normalized()
 	if state.action == ActorState.Action.CHARGE:
 		draw_arc(Vector2.ZERO, radius + 8, -PI / 2, -PI / 2 + TAU * state.action_progress, 32, Color("ffd17a"), 2, true)
 		draw_line(Vector2.ZERO, forward * 45, Color("ffd17a"), 2)

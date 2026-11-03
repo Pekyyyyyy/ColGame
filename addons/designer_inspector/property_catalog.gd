@@ -5,11 +5,29 @@ extends RefCounted
 ## Hover descriptions live next to each exported field as native ## documentation.
 
 const FIELDS := {
+	"res://scripts/presentation/sprite_actor_view.gd": {
+		"slot_frames": ["各槽位角色动画"],
+		"lineup": ["房间角色列表"],
+		"art_faces_left": ["原画朝左"],
+	},
+	"res://scripts/items/field_item_rules.gd": {
+		"prepare_ticks": ["使用准备步数"], "drops_per_player": ["每名角色对应投放数"], "pickup_reach": ["拾取距离"],
+		"throw_speed": ["初投速度"], "kick_speed": ["击飞速度"], "deceleration": ["滚动减速度"],
+		"bounce_retention": ["反弹保速比例"], "can_radius": ["罐体半径"], "tail_ticks": ["停后发声步数"],
+		"can_interval": ["假脚步间隔步数"], "bell_lifetime": ["铃的寿命步数"], "bell_hold": ["轮廓显示步数"], "bell_radius": ["铃体半径"],
+	},
+	"res://scripts/items/deploy_item_effect.gd": {
+		"kind": ["投放道具"],
+	},
+	"res://scripts/actions/gameplay_action.gd": {
+		"effects": ["使用效果"],
+	},
 	"res://scripts/main.gd": {
 		"map_generator": ["地图生成器"],
 		"map_seed": ["地图随机种子"],
 	},
 	"res://scripts/game/game_rules.gd": {
+		"item_rules": ["道具参数"],
 		"move_speed": ["移动速度"],
 		"drive_gain": ["移动响应强度"],
 		"max_drive_force": ["最大移动驱动力"],
@@ -21,6 +39,11 @@ const FIELDS := {
 		"dash_speed": ["冲撞速度"],
 		"dash_ticks": ["冲撞持续时间步"],
 		"dash_cooldown_ticks": ["冲撞冷却时间步"],
+		"dash_rebound": ["冲撞回弹比例"],
+		"dash_slide": ["擦碰滑行比例"],
+		"dash_knockback": ["冲撞击退比例"],
+		"impact_recovery_ticks": ["碰撞操控恢复步数"],
+		"impact_camera_offset": ["碰撞镜头震幅"],
 		"rear_hit_required": ["仅背部命中可淘汰"],
 		"rear_cone_degrees": ["背部判定角度"],
 		"view_cone_degrees": ["地面视野角度"],

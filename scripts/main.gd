@@ -104,7 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		ui.show_menu()
 
 func _install_inputs() -> void:
-	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE], "interact": [KEY_E], "spectate": [KEY_TAB]}
+	var actions := {"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN], "dash": [KEY_SPACE], "interact": [KEY_E], "drop_item": [KEY_G], "spectate": [KEY_TAB]}
 	for action in actions:
 		if InputMap.has_action(action):
 			continue

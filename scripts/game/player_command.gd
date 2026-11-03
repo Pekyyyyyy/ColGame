@@ -6,6 +6,8 @@ var movement: Vector2 = Vector2.ZERO
 var aim: Vector2 = Vector2.RIGHT
 var interact_sequence: int = 0
 var dash_sequence: int = 0
+var drop_sequence := 0
+var _drop_requested := 0
 var enabled: bool = true
 var is_ai := false
 var brain: SimpleAI
@@ -21,12 +23,14 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if NetworkTime.tick < game_start_tick:
+	if NetworkTime.tick < game_start_tick or not enabled or is_ai or not is_multiplayer_authority() or event.is_echo():
 		return
-	if enabled and not is_ai and is_multiplayer_authority() and event.is_action_pressed("interact") and not event.is_echo():
+	if event.is_action_pressed("interact"):
 		_interact_requested += 1
-	if enabled and not is_ai and is_multiplayer_authority() and event.is_action_pressed("dash") and not event.is_echo():
+	elif event.is_action_pressed("dash"):
 		_requested_sequence += 1
+	elif InputMap.has_action("drop_item") and event.is_action_pressed("drop_item"):
+		_drop_requested += 1
 
 
 func _gather(_delta: float, tick: int) -> void:
@@ -52,10 +56,15 @@ func _gather(_delta: float, tick: int) -> void:
 		movement = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO
 		var body := get_parent() as Node2D
 		var offset := body.get_global_mouse_position() - body.global_position
+		var camera := body.get_viewport().get_camera_2d()
+		if camera:
+			# A stationary mouse must keep the same aim during the cosmetic camera kick.
+			offset -= camera.offset
 		if offset.length_squared() > 1.0:
 			aim = offset.normalized()
 	dash_sequence = _requested_sequence
 	interact_sequence = _interact_requested
+	drop_sequence = _drop_requested
 
 
 func _exit_tree() -> void:

@@ -10,6 +10,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check_solid_base()
+	_check_ladders_against_base()
 	_check_ladder_motion()
 	_check_interrupted_climb()
 	_check_climber_hits()
@@ -43,6 +44,27 @@ func _check_solid_base() -> void:
 		RapierPhysicsServer2D.space_step(get_world_2d().space, 1.0 / 60)
 		RapierPhysicsServer2D.space_flush_queries(get_world_2d().space)
 	verify(monster.direct_state.transform.origin.y < platform.position.y - 13, "Ground monster penetrated the platform")
+
+func _check_ladders_against_base() -> void:
+	var actor := game.actors[0]
+	for side in 2:
+		reset()
+		var foot := game.arena.ladder_position(0, side)
+		var inward := Vector2.DOWN if side == 0 else Vector2.UP
+		var held := FieldItemRules.Kind.EMPTY if side == 0 else FieldItemRules.Kind.CAN
+		actor.held_item = held
+		place(actor, foot - inward * 50)
+		actor.command.movement = inward
+		for tick in 150: step(tick)
+		var point: Vector2 = actor.direct_state.transform.origin
+		var edge := foot + inward * ArenaLayout.LADDER_FOOT_OFFSET
+		verify(absf(point.distance_to(edge) - game.rules.body_radius) < 1.0, "Walk did not reach the platform base at ladder %d: %s" % [side, point])
+		verify(game.world.platform_status(actor, 150).can_climb, "Ladder %d loses its E prompt against the base at %s" % [side, point])
+		actor.command.interact_sequence += 1
+		for tick in range(150, 151 + game.rules.climb_ticks): step(tick)
+		verify(actor.platform_index == 0 and actor.ladder_side == side and actor.has_elevated_vision(150 + game.rules.climb_ticks), "E did not finish climbing from the platform face")
+		verify(actor.held_item == held, "E at the platform face consumed the held item")
+	actor.held_item = FieldItemRules.Kind.EMPTY
 
 func _check_ladder_motion() -> void:
 	for side in 2:
@@ -124,6 +146,9 @@ func _check_replay() -> void:
 	var actor := game.actors[0]
 	place(actor, game.arena.ladder_position(0, 0))
 	actor.command.interact_sequence = 1
+	var charger := game.actors[1]
+	place(charger, Vector2(810, 250))
+	charger.command.dash_sequence = 1
 	for tick in 20: step(tick)
 	# Use the actual replication property list; missing transition fields then fail.
 	var saved: Array[Dictionary] = []
@@ -135,11 +160,12 @@ func _check_replay() -> void:
 		saved.append(properties)
 	var physics: Variant = game.driver.manager.export_state(get_world_2d().space, "RustBincode")
 	var original := _replay_transit(actor)
+	verify(charger.impact_tick >= 42, "Replay fixture missed its wall impact")
 	game.driver.manager.import_state(get_world_2d().space, physics)
 	for index in participants.size():
 		for path in saved[index]: participants[index].set_indexed(NodePath(path), saved[index][path])
 	var replayed := _replay_transit(actor)
-	verify(original == replayed, "Restoring mid-climb changed physical positions, layers, actions or platform timers")
+	verify(original == replayed, "Replay changed the climb, wall recoil or recovery trajectory")
 	game.driver.shutdown()
 
 func _replay_transit(actor: PlayerActor) -> Array:
@@ -147,7 +173,8 @@ func _replay_transit(actor: PlayerActor) -> Array:
 	for tick in range(20, 130):
 		if tick == 75: game.world.interact(actor, tick)
 		step(tick)
-		result.append([actor.direct_state.transform.origin, actor.height_layer, actor.transit_until, actor.action, game.world.rollback_state])
+		var charger := game.actors[1]
+		result.append([actor.direct_state.transform.origin, actor.height_layer, actor.transit_until, actor.action, game.world.rollback_state, charger.direct_state.transform.origin, charger.direct_state.linear_velocity, charger.impact_tick, charger.impact_vector])
 	return result
 
 func _check_landing_geometry() -> void:
@@ -155,6 +182,8 @@ func _check_landing_geometry() -> void:
 	layout.platforms[0] = Rect2(384, 20, 128, 128)
 	layout.obstacle_rects.append(Rect2(390, 172, 28, 32))
 	layout.obstacle_rects.append(Rect2(384, 210, 128, 160))
+	var blocked_foot := layout.ladder_position(1, 0)
+	layout.obstacle_rects.append(Rect2(blocked_foot + Vector2(-20, 8), Vector2(40, 2)))
 	game = ColGameMatch.new()
 	game.rules = GameRules.new()
 	add_child(game)
@@ -163,6 +192,8 @@ func _check_landing_geometry() -> void:
 	await get_tree().physics_frame
 	reset()
 	var actor := game.actors[0]
+	place(actor, blocked_foot + Vector2(0, 24))
+	verify(not game.world.platform_status(actor, 0).can_climb, "A separate wall between player and ladder must still block interaction")
 	place(actor, layout.platforms[0].get_center())
 	actor.height_layer = 1
 	actor.platform_index = 0

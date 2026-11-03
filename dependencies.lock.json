@@ -1,5 +1,13 @@
 {
   "godot": { "version": "4.7.2", "tested_build": "4.7.2.stable.mono.official.ed1daf0bf", "export_build": "4.7.2.stable.official.ed1daf0bf" },
+  "godot_state_charts": {
+    "version": "0.22.5",
+    "commit": "76d226a3efac66a72aea825382b320c94808f409",
+    "url": "https://codeload.github.com/derkork/godot-statecharts/zip/76d226a3efac66a72aea825382b320c94808f409",
+    "sha256": "494edd30519d18f365d53eb4fd6f63dc5828bc9dcb2107b2897621741d38d899",
+    "directories": ["addons/godot_state_charts"],
+    "modifications": "GDScript addon only. Optional csharp wrappers omitted. Godot 4.7.2 refreshed SVG import metadata."
+  },
   "beehave": {
     "version": "2.9.3",
     "commit": "773a5f6dd9b3433cdb8735ab35e9043d4cd60674",

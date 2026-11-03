@@ -1,0 +1,412 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/item_lab/item_lab.gd" id="1"]
+[ext_resource type="Script" path="res://tools/item_lab/simulation.gd" id="2"]
+[ext_resource type="Script" path="res://tools/item_lab/lab_map.gd" id="3"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.082, 0.165, 0.192, 1)
+border_color = Color(0.188, 0.286, 0.302, 1)
+border_width_left = 1
+content_margin_left = 18.0
+border_width_top = 1
+content_margin_top = 18.0
+border_width_right = 1
+content_margin_right = 18.0
+border_width_bottom = 1
+content_margin_bottom = 18.0
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.129, 0.231, 0.263, 1)
+border_color = Color(0.267, 0.38, 0.416, 1)
+border_width_left = 1
+content_margin_left = 9.0
+border_width_top = 1
+content_margin_top = 9.0
+border_width_right = 1
+content_margin_right = 9.0
+border_width_bottom = 1
+content_margin_bottom = 9.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.176, 0.314, 0.345, 1)
+border_color = Color(0.447, 0.659, 0.631, 1)
+border_width_left = 1
+content_margin_left = 9.0
+border_width_top = 1
+content_margin_top = 9.0
+border_width_right = 1
+content_margin_right = 9.0
+border_width_bottom = 1
+content_margin_bottom = 9.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxFlat" id="press"]
+bg_color = Color(0.157, 0.329, 0.302, 1)
+border_color = Color(0.514, 0.929, 0.78, 1)
+border_width_left = 1
+content_margin_left = 9.0
+border_width_top = 1
+content_margin_top = 9.0
+border_width_right = 1
+content_margin_right = 9.0
+border_width_bottom = 1
+content_margin_bottom = 9.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxFlat" id="disabled"]
+bg_color = Color(0.106, 0.188, 0.216, 1)
+border_color = Color(0.169, 0.275, 0.294, 1)
+border_width_left = 1
+content_margin_left = 9.0
+border_width_top = 1
+content_margin_top = 9.0
+border_width_right = 1
+content_margin_right = 9.0
+border_width_bottom = 1
+content_margin_bottom = 9.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxFlat" id="accent"]
+bg_color = Color(0.157, 0.341, 0.306, 1)
+border_color = Color(0.384, 0.651, 0.569, 1)
+border_width_left = 1
+content_margin_left = 10.0
+border_width_top = 1
+content_margin_top = 10.0
+border_width_right = 1
+content_margin_right = 10.0
+border_width_bottom = 1
+content_margin_bottom = 10.0
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="Theme" id="theme"]
+default_font_size = 16
+PanelContainer/styles/panel = SubResource("panel")
+Label/colors/font_color = Color(0.902, 0.941, 0.914, 1)
+VBoxContainer/constants/separation = 9
+HBoxContainer/constants/separation = 10
+Button/styles/normal = SubResource("normal")
+Button/styles/hover = SubResource("hover")
+Button/styles/pressed = SubResource("press")
+Button/styles/disabled = SubResource("disabled")
+OptionButton/styles/normal = SubResource("normal")
+OptionButton/styles/hover = SubResource("hover")
+OptionButton/styles/pressed = SubResource("press")
+OptionButton/styles/disabled = SubResource("disabled")
+
+[node name="ItemLab" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("theme")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.051, 0.11, 0.137, 1)
+
+[node name="Simulation" type="Node2D" parent="."]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("2")
+
+[node name="SourceSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+volume_db = -14.0
+
+[node name="Inset" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 18
+
+[node name="Body" type="VBoxContainer" parent="Inset"]
+theme_override_constants/separation = 12
+
+[node name="Top" type="HBoxContainer" parent="Inset/Body"]
+
+[node name="Headings" type="VBoxContainer" parent="Inset/Body/Top"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Kicker" type="Label" parent="Inset/Body/Top/Headings"]
+text = "COLGAME   /   DESIGN TOOLS     •     02"
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.514, 0.929, 0.78, 1)
+
+[node name="Title" type="Label" parent="Inset/Body/Top/Headings"]
+text = "道具试验场"
+theme_override_font_sizes/font_size = 32
+
+[node name="Status" type="Label" parent="Inset/Body/Top"]
+unique_name_in_owner = true
+text = "自由试玩"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.514, 0.929, 0.78, 1)
+
+[node name="Clock" type="Label" parent="Inset/Body/Top"]
+unique_name_in_owner = true
+text = "000000  /  0.00 s"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.655, 0.753, 0.741, 1)
+custom_minimum_size = Vector2(164, 0)
+horizontal_alignment = 2
+
+[node name="Divider" type="ColorRect" parent="Inset/Body"]
+custom_minimum_size = Vector2(0, 1)
+mouse_filter = 2
+color = Color(0.204, 0.318, 0.345, 1)
+
+[node name="Desk" type="HBoxContainer" parent="Inset/Body"]
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Field" type="PanelContainer" parent="Inset/Body/Desk"]
+size_flags_horizontal = 3
+
+[node name="FieldStack" type="VBoxContainer" parent="Inset/Body/Desk/Field"]
+
+[node name="ViewHeader" type="HBoxContainer" parent="Inset/Body/Desk/Field/FieldStack"]
+
+[node name="FieldTitle" type="Label" parent="Inset/Body/Desk/Field/FieldStack/ViewHeader"]
+text = "试验区"
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(0.902, 0.941, 0.914, 1)
+size_flags_horizontal = 3
+
+[node name="Legend" type="Label" parent="Inset/Body/Desk/Field/FieldStack/ViewHeader"]
+text = "P1   操作者     /     T2   地面靶标"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.678, 0.788, 0.796, 1)
+
+[node name="Audition" type="CheckButton" parent="Inset/Body/Desk/Field/FieldStack/ViewHeader"]
+unique_name_in_owner = true
+text = "试听原声"
+focus_mode = 0
+button_pressed = true
+tooltip_text = "按发声时刻试听道具和冲撞音色，不受角色听距限制。批量复测静音。"
+
+[node name="Map" type="Control" parent="Inset/Body/Desk/Field/FieldStack"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+custom_minimum_size = Vector2(300, 175)
+clip_contents = true
+mouse_filter = 1
+script = ExtResource("3")
+
+[node name="Telemetry" type="HBoxContainer" parent="Inset/Body/Desk/Field/FieldStack"]
+theme_override_constants/separation = 14
+
+[node name="SlotBox" type="VBoxContainer" parent="Inset/Body/Desk/Field/FieldStack/Telemetry"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="SlotCap" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/SlotBox"]
+text = "携带栏"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Slot" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/SlotBox"]
+unique_name_in_owner = true
+text = "空"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.902, 0.941, 0.914, 1)
+
+[node name="DeviceBox" type="VBoxContainer" parent="Inset/Body/Desk/Field/FieldStack/Telemetry"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="DeviceCap" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/DeviceBox"]
+text = "装置状态"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Device" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/DeviceBox"]
+unique_name_in_owner = true
+text = "待部署"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.902, 0.941, 0.914, 1)
+
+[node name="SpeedBox" type="VBoxContainer" parent="Inset/Body/Desk/Field/FieldStack/Telemetry"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="SpeedCap" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/SpeedBox"]
+text = "当前速度"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Speed" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/SpeedBox"]
+unique_name_in_owner = true
+text = "—"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.902, 0.941, 0.914, 1)
+
+[node name="LogBox" type="VBoxContainer" parent="Inset/Body/Desk/Field/FieldStack/Telemetry"]
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(170, 0)
+theme_override_constants/separation = 0
+
+[node name="LogCap" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/LogBox"]
+text = "最近事件"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Notes" type="Label" parent="Inset/Body/Desk/Field/FieldStack/Telemetry/LogBox"]
+unique_name_in_owner = true
+text = "等待道具事件…"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(1, 0.827, 0.576, 1)
+custom_minimum_size = Vector2(170, 37)
+
+[node name="Side" type="PanelContainer" parent="Inset/Body/Desk"]
+custom_minimum_size = Vector2(356, 0)
+
+[node name="SideStack" type="VBoxContainer" parent="Inset/Body/Desk/Side"]
+theme_override_constants/separation = 6
+
+[node name="CaseHeader" type="HBoxContainer" parent="Inset/Body/Desk/Side/SideStack"]
+
+[node name="CaseCap" type="Label" parent="Inset/Body/Desk/Side/SideStack/CaseHeader"]
+text = "用例配置"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.514, 0.929, 0.78, 1)
+size_flags_horizontal = 3
+
+[node name="Selector" type="OptionButton" parent="Inset/Body/Desk/Side/SideStack/CaseHeader"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+focus_mode = 0
+
+[node name="RunTitle" type="Label" parent="Inset/Body/Desk/Side/SideStack"]
+unique_name_in_owner = true
+text = "响饵罐"
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.902, 0.941, 0.914, 1)
+
+[node name="Brief" type="Label" parent="Inset/Body/Desk/Side/SideStack"]
+unique_name_in_owner = true
+text = ""
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.741, 0.812, 0.808, 1)
+autowrap_mode = 3
+custom_minimum_size = Vector2(0, 42)
+
+[node name="ReplayRow" type="HBoxContainer" parent="Inset/Body/Desk/Side/SideStack"]
+
+[node name="Replay" type="Button" parent="Inset/Body/Desk/Side/SideStack/ReplayRow"]
+unique_name_in_owner = true
+text = "复现本项"
+focus_mode = 0
+size_flags_horizontal = 3
+
+[node name="Suite" type="Button" parent="Inset/Body/Desk/Side/SideStack/ReplayRow"]
+unique_name_in_owner = true
+text = "一键复测全部"
+focus_mode = 0
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("accent")
+
+[node name="Gap" type="Control" parent="Inset/Body/Desk/Side/SideStack"]
+custom_minimum_size = Vector2(0, 2)
+mouse_filter = 2
+
+[node name="ChecksCap" type="Label" parent="Inset/Body/Desk/Side/SideStack"]
+text = "判定记录   /   模拟步"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Checks" type="VBoxContainer" parent="Inset/Body/Desk/Side/SideStack"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+theme_override_constants/separation = 3
+
+[node name="SummaryTitle" type="Label" parent="Inset/Body/Desk/Side/SideStack"]
+text = "最近批量结果"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.576, 0.682, 0.686, 1)
+
+[node name="Summary" type="Label" parent="Inset/Body/Desk/Side/SideStack"]
+unique_name_in_owner = true
+text = "尚无批量结果"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.514, 0.929, 0.78, 1)
+autowrap_mode = 3
+
+[node name="Toolbar" type="HBoxContainer" parent="Inset/Body"]
+
+[node name="Reset" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "重置试玩"
+focus_mode = 0
+theme_override_styles/normal = SubResource("accent")
+
+[node name="Use" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "E   使用"
+focus_mode = 0
+size_flags_horizontal = 3
+
+[node name="Drop" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "G   丢弃"
+focus_mode = 0
+size_flags_horizontal = 3
+
+[node name="Dash" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "空格   冲撞"
+focus_mode = 0
+size_flags_horizontal = 3
+
+[node name="Flex" type="Control" parent="Inset/Body/Toolbar"]
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Pause" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "暂停"
+focus_mode = 0
+
+[node name="Step" type="Button" parent="Inset/Body/Toolbar"]
+unique_name_in_owner = true
+text = "单步 +1"
+focus_mode = 0
+
+[node name="Hint" type="Label" parent="Inset/Body"]
+text = "WASD / 方向键移动    ·    鼠标瞄准    ·    靠近自动拾取    ·    单步推进 1/60 秒"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.643, 0.741, 0.737, 1)

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ArenaLayout" format=3]
+
+[ext_resource type="Script" path="res://scripts/map/arena_layout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bounds = Rect2(0, 0, 760, 352)
+obstacle_rects = Array[Rect2]([Rect2(506, 38, 20, 95), Rect2(555, 237, 94, 19)])
+player_spawns = Array[Vector2]([Vector2(144, 184), Vector2(320, 100)])

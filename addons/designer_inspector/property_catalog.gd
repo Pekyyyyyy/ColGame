@@ -5,6 +5,9 @@ extends RefCounted
 ## Hover descriptions live next to each exported field as native ## documentation.
 
 const FIELDS := {
+	"res://tools/item_lab/item_lab.gd": {
+		"rules": ["玩法规则"], "layout": ["测试场地"], "scenarios": ["测试用例"],
+	},
 	"res://scripts/presentation/sprite_actor_view.gd": {
 		"slot_frames": ["各槽位角色动画"],
 		"lineup": ["房间角色列表"],

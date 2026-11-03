@@ -72,13 +72,18 @@ func _step_tick(tick: int) -> void:
 	if tick <= _last_tick:
 		replay_count += 1
 	_last_tick = maxi(tick, _last_tick)
-	for body in participants:
-		body._physics_rollback_tick(NetworkTime.ticktime, tick)
-	RapierPhysicsServer2D.space_step(space, NetworkTime.ticktime)
-	RapierPhysicsServer2D.space_flush_queries(space)
+	advance_space(participants, space, NetworkTime.ticktime, tick)
 	step_count += 1
 	stepped.emit(tick)
 	snapshots[tick + 1] = manager.export_state(space, "RustBincode")
+
+
+## Advance one gameplay step. The editor lab uses the same order with a local clock.
+static func advance_space(bodies: Array[Node], physics_space: RID, delta: float, tick: int) -> void:
+	for body in bodies:
+		body._physics_rollback_tick(delta, tick)
+	RapierPhysicsServer2D.space_step(physics_space, delta)
+	RapierPhysicsServer2D.space_flush_queries(physics_space)
 
 
 func _end_loop() -> void:

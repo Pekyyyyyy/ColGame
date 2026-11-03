@@ -56,7 +56,7 @@ func initialize(game: ColGameMatch) -> void:
 	z_index = 2000
 	game.sound_event.connect(play_event)
 	for kind in ["step", "dash", "charge", "death", "monster", "monster_step", "bell", "item_break", "item_kick"]:
-		_tones[kind] = _tone(kind)
+		_tones[kind] = make_tone(kind)
 
 func _process(delta: float) -> void:
 	if match_node.ended:
@@ -278,7 +278,7 @@ func _cone_texture(degrees: float) -> ImageTexture:
 			image.set_pixel(x, y, Color(intensity, intensity, intensity, 1.0))
 	return ImageTexture.create_from_image(image)
 
-func _tone(kind: String) -> AudioStreamWAV:
+static func make_tone(kind: String) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
 	stream.mix_rate = 22050
 	stream.format = AudioStreamWAV.FORMAT_16_BITS

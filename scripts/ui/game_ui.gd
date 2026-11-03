@@ -5,6 +5,7 @@ signal host_requested(display_name: String)
 signal solo_requested(display_name: String)
 signal setup_requested(mode: int, address: String, display_name: String, ai_count: int, options: Dictionary)
 signal settings_requested(options: Dictionary)
+signal character_requested(member: int, character: int)
 signal ai_count_requested(amount: int)
 signal join_requested(address: String, display_name: String)
 signal ready_requested(value: bool)
@@ -12,6 +13,10 @@ signal start_requested
 signal leave_requested
 signal lobby_requested
 
+const RoomControls := preload("res://scripts/ui/room_controls.gd")
+const RoomBoard := preload("res://scripts/ui/room_board.gd")
+const OfflineLobby := preload("res://scripts/ui/offline_lobby.gd")
+var board: RoomControls
 var root: Control
 var panel: PanelContainer
 var content: VBoxContainer
@@ -69,6 +74,12 @@ func _ready() -> void:
 	show_menu()
 
 func _clear() -> void:
+	if board and board.get_parent() == root:
+		root.remove_child(board)
+		board.queue_free()
+	board = null
+	panel.remove_theme_stylebox_override("panel")
+	panel.custom_minimum_size = Vector2(740, 500)
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
@@ -92,16 +103,6 @@ func _button(text: String, callback: Callable, parent: BoxContainer = null) -> B
 	(parent if parent else content).add_child(button)
 	return button
 
-func _rule_controls(parent: BoxContainer, options: Dictionary, editable: bool, callback: Callable) -> void:
-	for pair in [["environment", "怪物与陷阱"], ["high_points", "高点争夺"], ["zone", "安全区收缩"], ["rear_hit", "仅背部命中可淘汰"]]:
-		var check := CheckButton.new()
-		check.text = pair[1]
-		check.button_pressed = options.get(pair[0], false)
-		check.disabled = not editable
-		var key: String = pair[0]
-		check.toggled.connect(func(value): callback.call({key: value}))
-		parent.add_child(check)
-
 func show_menu() -> void:
 	page = "menu"
 	_clear()
@@ -112,27 +113,30 @@ func show_menu() -> void:
 	content.add_child(space)
 	_button("开始游戏", show_setup)
 	_button("退出", func(): get_tree().quit())
-	_label("WASD 移动  /  鼠标瞄准  /  空格蓄力  /  E 攀梯", 16)
+	_label("WASD 移动  /  鼠标瞄准  /  空格蓄力  /  E 攀梯或使用道具  /  G 丢弃", 16)
 
 func show_setup() -> void:
 	page = "setup"
 	_clear()
-	_label("房间设置", 32)
+	panel.add_theme_stylebox_override("panel", RoomBoard.box(RoomBoard.INK, RoomBoard.EDGE))
+	_label("COLGAME     /     CONNECTION", 14).add_theme_color_override("font_color", RoomBoard.LIME)
+	_label("连接设置", 34)
+	_label("进入备战室后可以选择角色、配置陪练和调整规则。", 17)
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 30)
+	columns.add_theme_constant_override("separation", 32)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(columns)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 320
 	columns.add_child(left)
-	var right := VBoxContainer.new()
-	columns.add_child(right)
-	_label("连接方式", 18, left)
+	_label("连接方式", 16, left)
 	var mode := OptionButton.new()
 	for option in ["离线 · 与 AI 游玩", "局域网 · 创建房间", "局域网 · 加入房间"]:
 		mode.add_item(option)
 	mode.select(_mode)
 	mode.item_selected.connect(func(index): _mode = index; show_setup())
 	left.add_child(mode)
+	_label("玩家名字", 16, left)
 	var name_edit := LineEdit.new()
 	name_edit.placeholder_text = "玩家名字"
 	name_edit.text = _name
@@ -140,23 +144,27 @@ func show_setup() -> void:
 	name_edit.text_changed.connect(func(value): _name = value)
 	left.add_child(name_edit)
 	if _mode == 2:
+		_label("房主地址", 16, left)
 		var address := LineEdit.new()
 		address.placeholder_text = "房主的局域网 IPv4"
 		address.text = _address
 		address.text_changed.connect(func(value): _address = value)
 		left.add_child(address)
-		_label("加入后由房主设置规则。", 16, right)
-	else:
-		_label("AI 数量", 16, left)
-		_ai_count = clampi(_ai_count, 1 if _mode == 0 else 0, 7)
-		var count := SpinBox.new()
-		count.min_value = 1 if _mode == 0 else 0
-		count.max_value = 7
-		count.value = _ai_count
-		count.value_changed.connect(func(value): _ai_count = int(value))
-		left.add_child(count)
-		_rule_controls(right, _options, true, func(changes): _options.merge(changes, true))
-	_button("进入游戏" if _mode == 0 else "创建房间" if _mode == 1 else "连接房间", func(): setup_requested.emit(_mode, _address, _name, _ai_count, _options.duplicate()))
+	var right := VBoxContainer.new()
+	columns.add_child(right)
+	_label("可用角色  /  04", 16, right)
+	var portraits := HBoxContainer.new()
+	right.add_child(portraits)
+	for frames: SpriteFrames in Session.ANIMALS.frames:
+		var portrait := TextureRect.new()
+		portrait.texture = frames.get_frame_texture(&"idle", 0)
+		portrait.custom_minimum_size = Vector2(72, 88)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portraits.add_child(portrait)
+	var enter := _button("连接房间" if _mode == 2 else "进入备战室   →", func(): setup_requested.emit(_mode, _address, _name, _ai_count, _options.duplicate()))
+	enter.add_theme_stylebox_override("normal", RoomBoard.box(RoomBoard.LIME, RoomBoard.LIME))
+	enter.add_theme_color_override("font_color", RoomBoard.INK)
 	_button("返回主界面", show_menu)
 
 func show_room(snapshot: Dictionary) -> void:
@@ -170,46 +178,33 @@ func show_room(snapshot: Dictionary) -> void:
 			_label("正在连接…" if snapshot.phase == "connecting" else "正在返回房间设置…" if snapshot.phase == "settling" else "正在载入地图…", 28)
 			_button("返回主界面", func(): leave_requested.emit())
 		"lobby":
+			if page != "room" or board == null:
+				_clear()
+				if snapshot.get("offline", false):
+					panel.hide()
+					board = OfflineLobby.new()
+					root.add_child(board)
+					root.move_child(board, notice_label.get_index())
+					board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				else:
+					panel.add_theme_stylebox_override("panel", RoomBoard.box(RoomBoard.INK, RoomBoard.EDGE))
+					board = RoomBoard.new()
+					content.add_child(board)
+				board.character_requested.connect(character_requested.emit)
+				board.ai_requested.connect(ai_count_requested.emit)
+				board.settings_requested.connect(settings_requested.emit)
+				board.ready_requested.connect(ready_requested.emit)
+				board.start_requested.connect(start_requested.emit)
+				board.leave_requested.connect(leave_requested.emit)
 			page = "room"
-			_clear()
-			_label("房间设置  ·  %s" % ("离线" if snapshot.get("offline", false) else "局域网"), 30)
-			var columns := HBoxContainer.new()
-			columns.add_theme_constant_override("separation", 30)
-			content.add_child(columns)
-			var players := VBoxContainer.new()
-			players.custom_minimum_size.x = 320
-			players.add_theme_constant_override("separation", 3)
-			columns.add_child(players)
-			var options := VBoxContainer.new()
-			columns.add_child(options)
-			_label("%d / 8 名角色" % snapshot.players.size(), 18, players)
-			var ai_count := 0
-			for id in snapshot.players:
-				var player: Dictionary = snapshot.players[id]
-				var is_ai: bool = player.get("is_ai", false)
-				ai_count += int(is_ai)
-				_label("%s%s  ·  %s" % [player.name, " [AI]" if is_ai else " [房主]" if id == 1 else "", "已准备" if player.ready else "未准备"], 16, players)
-			_rule_controls(options, snapshot.get("settings", _options), snapshot.host, func(changes): settings_requested.emit(changes))
-			if snapshot.host:
-				var controls := HBoxContainer.new()
-				content.add_child(controls)
-				_button("减少 AI", func(): ai_count_requested.emit(-1), controls).disabled = ai_count == 0
-				_button("增加 AI", func(): ai_count_requested.emit(1), controls).disabled = snapshot.players.size() >= 8
-				var all_ready := true
-				for player in snapshot.players.values():
-					all_ready = all_ready and player.ready
-				_button("进入游戏" if all_ready else "等待玩家准备", func(): start_requested.emit()).disabled = not all_ready
-			else:
-				var ready_value: bool = snapshot.players.get(snapshot.local_id, {}).get("ready", false)
-				_button("取消准备" if ready_value else "准备进入游戏", func(): ready_requested.emit(not ready_value))
-			_button("返回主界面", func(): leave_requested.emit())
+			board.update_room(snapshot)
 		"playing":
 			page = "playing"
 			panel.hide()
 			hud.show()
 			cooldown.show()
 			hud.text = "准备开始…"
-			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯 · Tab 切换观战 · Esc 退出"
+			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
 func show_status(data: Dictionary) -> void:
 	var countdown: int = data.get("countdown", 0)

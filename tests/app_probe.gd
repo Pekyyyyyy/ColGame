@@ -16,6 +16,7 @@ var _ai_count := 0
 var _map_fixture := false
 var _map_generator_fixture: ArenaGenerator
 var _platform_fixture := false
+var _items_fixture := false
 var _platform_seen: Dictionary = {}
 
 func _ready() -> void:
@@ -31,6 +32,7 @@ func _ready() -> void:
 		if arg == "--screenshot": _screenshot = true
 		if arg == "--map-fixture": _map_fixture = true
 		if arg == "--platform-fixture": _platform_fixture = true
+		if arg == "--items-fixture": _items_fixture = true
 	if _map_fixture:
 		_map_generator_fixture = load("res://tests/fixtures/arena_generator_fixture.gd").new()
 		Session.map_generator = _map_generator_fixture
@@ -40,27 +42,31 @@ func _ready() -> void:
 	if _screenshot:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/menu.png")
+	var port := Session.PORT + 10 if _items_fixture else Session.PORT
 	if probe_index == 0:
 		if _latency > 0 or _loss > 0:
 			var proxy = load("res://tests/jitter_proxy.gd").new()
 			add_child(proxy)
 			proxy.hostname = "127.0.0.1"
-			proxy.server_port = Session.PORT
-			proxy._udp_proxy_port = Session.PORT + 1
+			proxy.server_port = port
+			proxy._udp_proxy_port = port + 1
 			proxy.latency_ms = _latency
 			proxy.packet_loss_percent = _loss
 			proxy.jitter_ms = _jitter
 			proxy._start_udp_proxy()
-		Session.host("Probe 0")
+		Session.host("Probe 0", port)
 		for index in _ai_count:
 			Session.change_ai_count(1)
 	else:
-		Session.join("127.0.0.1", "Probe %d" % probe_index, Session.PORT + (1 if _latency > 0 or _loss > 0 else 0))
+		Session.join("127.0.0.1", "Probe %d" % probe_index, port + (1 if _latency > 0 or _loss > 0 else 0))
 
 func _room_changed(snapshot: Dictionary) -> void:
 	if snapshot.phase != "lobby":
 		return
 	if not snapshot.host:
+		if snapshot.players.has(snapshot.local_id) and not snapshot.players[snapshot.local_id].has("character"):
+			Session.select_character.call_deferred(snapshot.local_id, 3)
+			return
 		if not snapshot.players.get(snapshot.local_id, {}).get("ready", false):
 			Session.set_ready.call_deferred(true)
 	elif Session.human_count() == expected_players and snapshot.players.size() == expected_players + _ai_count and not _launching:
@@ -84,6 +90,9 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		_fail("updated room settings did not reach peer before loading")
 		return
 	super._build_round(ids, number, layout)
+	for participant in game.actors:
+		if participant.actor_id > 1:
+			assert((participant.view as SpriteActorView).sprite.sprite_frames == Session.ANIMALS.frames[3], "Remote animal choice did not reach match")
 	if not _map_fixture:
 		assert(not game.arena.layout.obstacle_polygons.is_empty(), "Default entry did not build the native PCG map")
 		assert(Session.map_generator.last_report.is_empty() != multiplayer.is_server(), "PCG must run only on the host")
@@ -98,6 +107,13 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	game.rules.round_ticks = 600 if _platform_fixture else 420
 	_platform_seen.clear()
 	game.finished.connect(_result)
+	if _items_fixture:
+		game.world.frame.pickups.clear()
+		for index in [2, 3]:
+			var point := game.actors[index].position
+			var kind := FieldItemRules.Kind.CAN if index == 2 else FieldItemRules.Kind.BELL
+			game.world.frame.pickups.append({"kind": FieldItemRules.Kind.BELL if index == 2 else FieldItemRules.Kind.CAN, "position": point})
+			game.world.frame.pickups.append({"kind": kind, "position": point + Vector2(2, 0)})
 	_confirmed_for_probe.clear()
 	game.sound_event.connect(func(event): _confirmed_for_probe.append(event))
 	for actor in game.actors:
@@ -111,8 +127,10 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		actor.facing = Vector2.RIGHT
 		actor.command.aim = Vector2.RIGHT
 	if _platform_fixture:
+		game.world.frame.pickups.clear()
 		for index in [2, 3]:
 			game.actors[index].position = game.arena.ladder_position(0, index - 2)
+		game.actors[3].held_item = FieldItemRules.Kind.CAN
 
 func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
@@ -133,14 +151,29 @@ func _scripted_pair_input(_delta: float, tick: int) -> void:
 			if participant.command.is_ai:
 				participant.command.enabled = false
 	if actor.slot > 1:
-		if _platform_fixture:
+		if _items_fixture:
 			actor.command.movement = Vector2.ZERO
 			actor.command.dash_sequence = 0
-			actor.command.interact_sequence = 1 if age >= (10 if actor.slot == 2 else 90) else 0
+			if age == 5 or age == 20:
+				_press_key(KEY_G if age == 5 else KEY_E)
+		if _platform_fixture:
+			var climb_at := 80 if actor.slot == 2 else 120
+			var inward := Vector2.DOWN if actor.slot == 2 else Vector2.UP
+			actor.command.movement = inward if age >= 0 and age <= climb_at else Vector2.ZERO
+			actor.command.dash_sequence = 0
+			if age == climb_at:
+				_press_key(KEY_E)
 		return
 	actor.command.movement = Vector2.RIGHT if actor.slot == 0 and age >= 0 and age < 80 else Vector2.ZERO
 	actor.command.aim = Vector2.RIGHT
 	actor.command.dash_sequence = 1 if actor.slot == 0 and age >= 10 else 0
+
+func _press_key(code: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		key.pressed = pressed
+		get_viewport().push_input(key)
 
 func _capture_game() -> void:
 	await get_tree().create_timer(2.4).timeout
@@ -148,7 +181,25 @@ func _capture_game() -> void:
 	get_viewport().get_texture().get_image().save_png("res://build/game.png")
 
 func _result(result: Dictionary) -> void:
+	var item_events: Array = []
+	if _items_fixture:
+		var counts := {"item_use": 0, "can_step": 0, "bell": 0}
+		for event in _confirmed_for_probe:
+			if counts.has(event.type):
+				counts[event.type] += 1
+				item_events.append([event.id, event.tick, event.position.x, event.position.y])
+		if counts.item_use != 2 or counts.can_step < 2 or counts.bell < 2:
+			_fail("missing or duplicated confirmed item events: " + str(counts))
+			return
+		for index in [2, 3]:
+			var actor := game.actors[index]
+			if actor.held_item != FieldItemRules.Kind.EMPTY or actor.item_until >= 0 or actor.applied_interact_sequence != 1 or actor.applied_drop_sequence != 1:
+				_fail("item slot did not converge")
+				return
 	if _platform_fixture:
+		if game.actors[3].held_item != FieldItemRules.Kind.CAN:
+			_fail("pressing E against the ladder used the carried can")
+			return
 		for index in [2, 3]:
 			var actor := game.actors[index]
 			if not _platform_seen.get(index, false) or actor.platform_index != -1 or actor.height_layer != 0 or actor.transit_until >= 0 or actor.confirmed_dead:
@@ -174,13 +225,15 @@ func _result(result: Dictionary) -> void:
 		return
 	reports.append({"result": result, "deaths": deaths, "states": states, "pads": game.world.frame.pads.duplicate(true), "steps": game.driver.step_count, "replays": game.driver.replay_count, "layout_hash": game.arena.layout.fingerprint(), "map_seed": Session.round_seed, "map_count": Session.map_generator.last_report.get("map_count", 0)})
 	print("APP ROUND ", probe_index, ": ", result)
+	if _items_fixture:
+		reports.back().item_events = item_events
 	if reports.size() < rounds:
 		if multiplayer.is_server():
 			await get_tree().create_timer(0.8).timeout
 			_launching = false
 			Session.return_to_lobby()
 	else:
-		var file := FileAccess.open("res://build/app-%d.json" % probe_index, FileAccess.WRITE)
+		var file := FileAccess.open("res://build/%s-%d.json" % ["items-app" if _items_fixture else "app", probe_index], FileAccess.WRITE)
 		file.store_string(JSON.stringify({"passed": true, "reports": reports}))
 		file.close()
 		_done.rpc_id(1)

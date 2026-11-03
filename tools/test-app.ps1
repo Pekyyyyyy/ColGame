@@ -7,24 +7,28 @@ param(
     [int]$Jitter = 0,
     [switch]$Screenshot,
     [switch]$MapFixture,
-    [switch]$PlatformFixture
+    [switch]$PlatformFixture,
+    [switch]$ItemsFixture
 )
 $ErrorActionPreference = 'Stop'
 if ($Players + $AI -gt 8) { throw 'Humans and AI together must not exceed 8 actors' }
 if ($PlatformFixture -and ($Players -ne 4 -or $AI -ne 0)) { throw 'Platform fixture requires 4 peers without AI' }
+if ($ItemsFixture -and ($Players -ne 4 -or $AI -ne 0 -or $PlatformFixture)) { throw 'Items fixture requires 4 peers without AI or platform fixture' }
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $testData = Join-Path $projectRoot 'build/test-userdata'
 New-Item -ItemType Directory -Force -Path $testData | Out-Null
 $processes = @()
+$reportName = if ($ItemsFixture) { 'items-app' } else { 'app' }
 try {
     for ($index = 0; $index -lt $Players; $index++) {
-        $report = Join-Path $projectRoot "build/app-$index.json"
+        $report = Join-Path $projectRoot "build/$reportName-$index.json"
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
-        $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/app-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
+        $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/$reportName-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
         if ($MapFixture) { $arguments += '--map-fixture' }
         if ($PlatformFixture) { $arguments += '--platform-fixture' }
+        if ($ItemsFixture) { $arguments += '--items-fixture' }
         if ($Screenshot -and $index -eq 0) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
         $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
         if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
@@ -37,16 +41,17 @@ try {
     $baselineReports = $null
     $maximumError = 0.0
     for ($index = 0; $index -lt $Players; $index++) {
-        $log = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/app-$index.log")
+        $log = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.log")
         $errors = @($log -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|^ERROR:' -and $_ -notmatch 'root certificate store' })
-        if ($errors.Count -gt 0) { throw "Runtime failure in app-$index.log : $($errors[0])" }
-        $result = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/app-$index.json") | ConvertFrom-Json
+        if ($errors.Count -gt 0) { throw "Runtime failure in $reportName-$index.log : $($errors[0])" }
+        $result = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.json") | ConvertFrom-Json
         if (-not $result.passed -or $result.reports.Count -ne 2) { throw 'Incomplete rounds' }
         $summary = @($result.reports | ForEach-Object { $_.result | ConvertTo-Json -Compress -Depth 10 }) -join '|'
         if ($null -eq $baseline) { $baseline = $summary; $baselineReports = $result.reports } elseif ($summary -ne $baseline) { throw 'Peers disagree on results' }
         for ($roundIndex = 0; $roundIndex -lt 2; $roundIndex++) {
             if ($result.reports[$roundIndex].layout_hash -ne $baselineReports[$roundIndex].layout_hash -or $result.reports[$roundIndex].map_seed -ne $baselineReports[$roundIndex].map_seed) { throw 'Peers loaded different maps' }
             if ($PlatformFixture -and (($result.reports[$roundIndex].pads | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].pads | ConvertTo-Json -Compress))) { throw 'Peers disagree on platform timers' }
+            if ($ItemsFixture -and (($result.reports[$roundIndex].item_events | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].item_events | ConvertTo-Json -Compress))) { throw 'Peers disagree on confirmed item events' }
         }
         # A one-map library must repeat; dynamic generators and larger libraries must change.
         if ($baselineReports[0].map_count -ne 1 -and $result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }

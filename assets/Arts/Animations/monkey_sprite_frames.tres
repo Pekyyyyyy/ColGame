@@ -1,0 +1,109 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 基础图.PNG" id="1_mbphy"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 待机 .PNG" id="2_whxp4"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 走动.PNG" id="3_3u87y"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v4he0"]
+atlas = ExtResource("1_mbphy")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f32pk"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1ms0n"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7yj4e"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vh1rb"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pm0xo"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1wv1s"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(2050, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ltwx5"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(4100, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_30o3q"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(6151, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jkrmn"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(8201, 0, 2051, 2052)
+filter_clip = true
+
+[resource]
+resource_name = "猴子 SpriteFrames"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v4he0")
+}],
+"loop": 0,
+"name": &"base",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f32pk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1ms0n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7yj4e")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vh1rb")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pm0xo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1wv1s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ltwx5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_30o3q")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jkrmn")
+}],
+"loop": 1,
+"name": &"move",
+"speed": 10.0
+}]
+metadata/source_files = {
+&"base": "res://assets/Arts/猴子/猴子 基础图.PNG",
+&"idle": "res://assets/Arts/猴子/猴子 待机 .PNG",
+&"move": "res://assets/Arts/猴子/猴子 走动.PNG"
+}

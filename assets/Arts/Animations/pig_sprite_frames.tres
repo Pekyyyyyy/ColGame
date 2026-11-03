@@ -1,0 +1,234 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪基础图.PNG" id="1_2txwc"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 蓄力.png" id="2_hmml5"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 冲撞.PNG" id="3_wvdbc"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 晕倒.png" id="4_x12uw"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 待机.PNG" id="5_obxfo"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 弹飞空中.PNG" id="6_7vage"]
+[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 走动.PNG" id="7_sg4ff"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f4g7y"]
+atlas = ExtResource("1_2txwc")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_okjbn"]
+atlas = ExtResource("2_hmml5")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x5el1"]
+atlas = ExtResource("2_hmml5")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jsegk"]
+atlas = ExtResource("2_hmml5")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s288t"]
+atlas = ExtResource("2_hmml5")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4mqov"]
+atlas = ExtResource("3_wvdbc")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4im3y"]
+atlas = ExtResource("4_x12uw")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w81yh"]
+atlas = ExtResource("4_x12uw")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_00iyv"]
+atlas = ExtResource("4_x12uw")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nkmgg"]
+atlas = ExtResource("4_x12uw")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xu105"]
+atlas = ExtResource("5_obxfo")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v7uf3"]
+atlas = ExtResource("5_obxfo")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vvfww"]
+atlas = ExtResource("5_obxfo")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_njudg"]
+atlas = ExtResource("5_obxfo")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vnxcc"]
+atlas = ExtResource("6_7vage")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i0bvo"]
+atlas = ExtResource("7_sg4ff")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4gbo1"]
+atlas = ExtResource("7_sg4ff")
+region = Rect2(2050, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xgulw"]
+atlas = ExtResource("7_sg4ff")
+region = Rect2(4100, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4hyke"]
+atlas = ExtResource("7_sg4ff")
+region = Rect2(6151, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3xnr7"]
+atlas = ExtResource("7_sg4ff")
+region = Rect2(8201, 0, 2051, 2052)
+filter_clip = true
+
+[resource]
+resource_name = "猪 SpriteFrames"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f4g7y")
+}],
+"loop": 0,
+"name": &"base",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_okjbn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x5el1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jsegk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s288t")
+}],
+"loop": 0,
+"name": &"charge",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4mqov")
+}],
+"loop": 0,
+"name": &"dash",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4im3y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w81yh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_00iyv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nkmgg")
+}],
+"loop": 0,
+"name": &"dead",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xu105")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v7uf3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vvfww")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_njudg")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vnxcc")
+}],
+"loop": 0,
+"name": &"launched",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i0bvo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4gbo1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xgulw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4hyke")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3xnr7")
+}],
+"loop": 1,
+"name": &"move",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4im3y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w81yh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_00iyv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nkmgg")
+}],
+"loop": 0,
+"name": &"stunned",
+"speed": 8.0
+}]
+metadata/source_files = {
+&"base": "res://assets/Arts/猪/猪基础图.PNG",
+&"charge": "res://assets/Arts/猪/猪 蓄力.png",
+&"dash": "res://assets/Arts/猪/猪 冲撞.PNG",
+&"idle": "res://assets/Arts/猪/猪 待机.PNG",
+&"launched": "res://assets/Arts/猪/猪 弹飞空中.PNG",
+&"move": "res://assets/Arts/猪/猪 走动.PNG",
+&"stunned": "res://assets/Arts/猪/猪 晕倒.png"
+}

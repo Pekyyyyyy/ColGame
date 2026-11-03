@@ -1,0 +1,109 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 基础图.PNG" id="1_l5qmo"]
+[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 待机.PNG" id="2_rjmy3"]
+[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 走动.PNG" id="3_y4whk"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5i4qu"]
+atlas = ExtResource("1_l5qmo")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7eocr"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_180l4"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pf5gw"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0q1rs"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ma2h1"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2wepq"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(2050, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yrmfh"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(4100, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bvksp"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(6151, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wf2jl"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(8201, 0, 2051, 2052)
+filter_clip = true
+
+[resource]
+resource_name = "狗 SpriteFrames"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5i4qu")
+}],
+"loop": 0,
+"name": &"base",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7eocr")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_180l4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pf5gw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0q1rs")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ma2h1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2wepq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yrmfh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bvksp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wf2jl")
+}],
+"loop": 1,
+"name": &"move",
+"speed": 10.0
+}]
+metadata/source_files = {
+&"base": "res://assets/Arts/狗/狗 基础图.PNG",
+&"idle": "res://assets/Arts/狗/狗 待机.PNG",
+&"move": "res://assets/Arts/狗/狗 走动.PNG"
+}

@@ -1,0 +1,109 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/Arts/兔子/兔子 基础图.PNG" id="1_fnxq8"]
+[ext_resource type="Texture2D" path="res://assets/Arts/兔子/兔子 待机.PNG" id="2_p7c72"]
+[ext_resource type="Texture2D" path="res://assets/Arts/兔子/兔子 走动 .PNG" id="3_dc6do"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2enqr"]
+atlas = ExtResource("1_fnxq8")
+region = Rect2(0, 0, 2048, 2048)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gahbe"]
+atlas = ExtResource("2_p7c72")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_n8twu"]
+atlas = ExtResource("2_p7c72")
+region = Rect2(2050, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j854g"]
+atlas = ExtResource("2_p7c72")
+region = Rect2(4101, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4d0po"]
+atlas = ExtResource("2_p7c72")
+region = Rect2(6151, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ysnki"]
+atlas = ExtResource("3_dc6do")
+region = Rect2(0, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ys52r"]
+atlas = ExtResource("3_dc6do")
+region = Rect2(2050, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l3ky0"]
+atlas = ExtResource("3_dc6do")
+region = Rect2(4100, 0, 2051, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ghgpo"]
+atlas = ExtResource("3_dc6do")
+region = Rect2(6151, 0, 2050, 2052)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a64qv"]
+atlas = ExtResource("3_dc6do")
+region = Rect2(8201, 0, 2051, 2052)
+filter_clip = true
+
+[resource]
+resource_name = "兔子 SpriteFrames"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2enqr")
+}],
+"loop": 0,
+"name": &"base",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gahbe")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_n8twu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j854g")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4d0po")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ysnki")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ys52r")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l3ky0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ghgpo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a64qv")
+}],
+"loop": 1,
+"name": &"move",
+"speed": 10.0
+}]
+metadata/source_files = {
+&"base": "res://assets/Arts/兔子/兔子 基础图.PNG",
+&"idle": "res://assets/Arts/兔子/兔子 待机.PNG",
+&"move": "res://assets/Arts/兔子/兔子 走动 .PNG"
+}

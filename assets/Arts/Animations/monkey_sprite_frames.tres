@@ -1,8 +1,8 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://l2lxshptwk3"]
 
-[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 基础图.PNG" id="1_mbphy"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 待机 .PNG" id="2_whxp4"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猴子/猴子 走动.PNG" id="3_3u87y"]
+[ext_resource type="Texture2D" uid="uid://4y77vbakwkip" path="res://assets/Arts/猴子/猴子 基础图.PNG" id="1_mbphy"]
+[ext_resource type="Texture2D" uid="uid://ctn31ctu6aeny" path="res://assets/Arts/猴子/猴子 待机 .PNG" id="2_whxp4"]
+[ext_resource type="Texture2D" uid="uid://jsmrrnvkxqpe" path="res://assets/Arts/猴子/猴子 走动.PNG" id="3_3u87y"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_v4he0"]
 atlas = ExtResource("1_mbphy")

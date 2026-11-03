@@ -1,8 +1,8 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://rr6fcrqofe4j"]
 
-[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 基础图.PNG" id="1_l5qmo"]
-[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 待机.PNG" id="2_rjmy3"]
-[ext_resource type="Texture2D" path="res://assets/Arts/狗/狗 走动.PNG" id="3_y4whk"]
+[ext_resource type="Texture2D" uid="uid://bosplfvjtwymb" path="res://assets/Arts/狗/狗 基础图.PNG" id="1_l5qmo"]
+[ext_resource type="Texture2D" uid="uid://c7i6lrwd80ha8" path="res://assets/Arts/狗/狗 待机.PNG" id="2_rjmy3"]
+[ext_resource type="Texture2D" uid="uid://mim2amnrsp6a" path="res://assets/Arts/狗/狗 走动.PNG" id="3_y4whk"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5i4qu"]
 atlas = ExtResource("1_l5qmo")

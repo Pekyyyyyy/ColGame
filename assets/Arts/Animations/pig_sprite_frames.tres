@@ -1,12 +1,12 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cubsgcfd2wdyn"]
 
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪基础图.PNG" id="1_2txwc"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 蓄力.png" id="2_hmml5"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 冲撞.PNG" id="3_wvdbc"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 晕倒.png" id="4_x12uw"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 待机.PNG" id="5_obxfo"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 弹飞空中.PNG" id="6_7vage"]
-[ext_resource type="Texture2D" path="res://assets/Arts/猪/猪 走动.PNG" id="7_sg4ff"]
+[ext_resource type="Texture2D" uid="uid://c7uxu6b5r0j7j" path="res://assets/Arts/猪/猪基础图.PNG" id="1_2txwc"]
+[ext_resource type="Texture2D" uid="uid://c17v025pq7aic" path="res://assets/Arts/猪/猪 蓄力.png" id="2_hmml5"]
+[ext_resource type="Texture2D" uid="uid://cy3kbkndeiafd" path="res://assets/Arts/猪/猪 冲撞.PNG" id="3_wvdbc"]
+[ext_resource type="Texture2D" uid="uid://f0b5asye8qbu" path="res://assets/Arts/猪/猪 晕倒.png" id="4_x12uw"]
+[ext_resource type="Texture2D" uid="uid://by3fcyayusx72" path="res://assets/Arts/猪/猪 待机.PNG" id="5_obxfo"]
+[ext_resource type="Texture2D" uid="uid://djbg871wbr3oa" path="res://assets/Arts/猪/猪 弹飞空中.PNG" id="6_7vage"]
+[ext_resource type="Texture2D" uid="uid://byg3jrjq6bn2c" path="res://assets/Arts/猪/猪 走动.PNG" id="7_sg4ff"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_f4g7y"]
 atlas = ExtResource("1_2txwc")

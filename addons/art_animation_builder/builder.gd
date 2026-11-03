@@ -122,8 +122,12 @@ static func _build_animal_frames(
 			)
 			continue
 
-		var image_size := texture.get_size()
-		var frame_count := maxi(1, roundi(image_size.x / BASE_FRAME_WIDTH))
+		# Import size limits shrink the atlas. Count panels in the source and slice the imported texture.
+		var source_image := Image.load_from_file(ProjectSettings.globalize_path(source_path))
+		if source_image == null or source_image.is_empty():
+			report["errors"].append("无法读取原图尺寸：%s" % source_path)
+			continue
+		var frame_count := maxi(1, roundi(source_image.get_width() / BASE_FRAME_WIDTH))
 		sources[animation_name] = {
 			"source": source_path,
 			"textures": _slice_texture(texture, frame_count),

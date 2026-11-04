@@ -22,7 +22,19 @@ var panel: PanelContainer
 var content: VBoxContainer
 var notice_label: Label
 var hud: Label
+var action_bar: HBoxContainer
+var skill_label: Label
+var skill_hint: Label
 var cooldown: ProgressBar
+var item_label: Label
+var item_hint: Label
+var countdown_overlay: Control
+var countdown_number: Label
+var countdown_subtitle: Label
+var elimination_overlay: Control
+var elimination_reason: Label
+var _elimination_shown := false
+var _elimination_tween: Tween
 var page := "menu"
 var _room: Dictionary = {}
 var _name := "Player"
@@ -65,13 +77,123 @@ func _ready() -> void:
 	hud.position = Vector2(24, 18)
 	hud.add_theme_font_size_override("font_size", 18)
 	root.add_child(hud)
+	action_bar = HBoxContainer.new()
+	action_bar.name = "ActionHUD"
+	action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	action_bar.offset_left = -474
+	action_bar.offset_top = -142
+	action_bar.offset_right = -24
+	action_bar.offset_bottom = -64
+	action_bar.alignment = BoxContainer.ALIGNMENT_END
+	action_bar.add_theme_constant_override("separation", 8)
+	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(action_bar)
+	var item_content := _action_panel(action_bar, Vector2(246, 78), "道具 / ITEM")
+	item_label = _status_label(item_content, 17)
+	item_hint = _status_label(item_content, 12, RoomBoard.MUTED)
+	var skill_content := _action_panel(action_bar, Vector2(186, 78), "冲撞 / DASH")
+	skill_label = _status_label(skill_content, 17)
 	cooldown = ProgressBar.new()
-	cooldown.position = Vector2(24, 108)
-	cooldown.size = Vector2(220, 10)
+	cooldown.custom_minimum_size = Vector2(0, 7)
 	cooldown.max_value = 1.0
+	cooldown.value = 1.0
 	cooldown.show_percentage = false
-	root.add_child(cooldown)
+	cooldown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cooldown.add_theme_stylebox_override("background", _hud_box(Color("0a1519cc"), RoomBoard.EDGE))
+	cooldown.add_theme_stylebox_override("fill", _hud_box(RoomBoard.LIME, RoomBoard.LIME))
+	skill_content.add_child(cooldown)
+	skill_hint = _status_label(skill_content, 11, RoomBoard.MUTED)
+	skill_hint.text = "空格 · 冲撞"
+	countdown_overlay = Control.new()
+	countdown_overlay.name = "MatchCountdown"
+	countdown_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	countdown_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(countdown_overlay)
+	var countdown_center := CenterContainer.new()
+	countdown_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	countdown_center.offset_top = -56
+	countdown_center.offset_bottom = -56
+	countdown_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	countdown_overlay.add_child(countdown_center)
+	var countdown_content := VBoxContainer.new()
+	countdown_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	countdown_content.custom_minimum_size.x = 500
+	countdown_content.add_theme_constant_override("separation", 0)
+	countdown_center.add_child(countdown_content)
+	var countdown_title := _status_label(countdown_content, 13, RoomBoard.LIME)
+	countdown_title.text = "MATCH START  /  对局开始"
+	countdown_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_number = _status_label(countdown_content, 112, RoomBoard.WHITE)
+	countdown_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_number.add_theme_constant_override("outline_size", 5)
+	countdown_number.add_theme_color_override("font_outline_color", Color("071115d9"))
+	countdown_subtitle = _status_label(countdown_content, 22, RoomBoard.WHITE)
+	countdown_subtitle.text = "最后一名存活者获胜"
+	countdown_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_overlay.hide()
+	elimination_overlay = Control.new()
+	elimination_overlay.name = "EliminationNotice"
+	elimination_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elimination_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(elimination_overlay)
+	var elimination_center := CenterContainer.new()
+	elimination_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elimination_center.offset_top = -58
+	elimination_center.offset_bottom = -58
+	elimination_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_overlay.add_child(elimination_center)
+	var elimination_content := VBoxContainer.new()
+	elimination_content.custom_minimum_size.x = 560
+	elimination_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_content.add_theme_constant_override("separation", 10)
+	elimination_center.add_child(elimination_content)
+	var elimination_kicker := _status_label(elimination_content, 13, Color("eac47b"))
+	elimination_kicker.text = "PLAYER ELIMINATED  /  淘汰"
+	elimination_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var elimination_title := _status_label(elimination_content, 54, RoomBoard.WHITE)
+	elimination_title.text = "你被淘汰了"
+	elimination_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elimination_title.add_theme_constant_override("outline_size", 5)
+	elimination_title.add_theme_color_override("font_outline_color", Color("071115d9"))
+	elimination_reason = _status_label(elimination_content, 22, RoomBoard.WHITE)
+	elimination_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elimination_overlay.hide()
 	show_menu()
+
+func _hud_box(fill: Color, border: Color) -> StyleBoxFlat:
+	var style := RoomBoard.box(fill, border)
+	style.content_margin_left = 0.0
+	style.content_margin_right = 0.0
+	style.content_margin_top = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+func _action_panel(parent: Control, minimum: Vector2, title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = minimum
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("101817e8"), RoomBoard.EDGE))
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 1)
+	margin.add_child(content)
+	_status_label(content, 11, RoomBoard.MUTED).text = title
+	return content
+
+func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
 
 func _clear() -> void:
 	if board and board.get_parent() == root:
@@ -85,7 +207,12 @@ func _clear() -> void:
 		child.queue_free()
 	panel.show()
 	hud.hide()
-	cooldown.hide()
+	action_bar.hide()
+	countdown_overlay.hide()
+	elimination_overlay.hide()
+	_elimination_shown = false
+	if _elimination_tween and _elimination_tween.is_valid():
+		_elimination_tween.kill()
 	notice_label.text = ""
 
 func _label(text: String, size: int = 20, parent: BoxContainer = null) -> Label:
@@ -199,30 +326,72 @@ func show_room(snapshot: Dictionary) -> void:
 			page = "room"
 			board.update_room(snapshot)
 		"playing":
+			if page != "playing":
+				_elimination_shown = false
+				elimination_overlay.hide()
 			page = "playing"
 			panel.hide()
-			hud.show()
-			cooldown.show()
-			hud.text = "准备开始…"
+			hud.hide()
+			action_bar.show()
+			countdown_overlay.show()
+			countdown_number.text = ""
+			skill_label.text = "待命"
+			skill_hint.text = "准备开始"
+			item_label.text = "空手"
+			item_hint.text = "靠近道具自动拾取"
 			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
 func show_status(data: Dictionary) -> void:
 	var countdown: int = data.get("countdown", 0)
 	if countdown > 0:
-		hud.text = "%d 秒后开始\n最后一名存活者获胜" % countdown
+		hud.hide()
+		countdown_overlay.show()
+		elimination_overlay.hide()
+		_elimination_shown = false
+		countdown_number.text = str(countdown)
+		skill_label.text = "待命"
+		skill_hint.text = "准备开始"
+		cooldown.value = 0.0
+		item_label.text = "未持有"
+		item_hint.text = "靠近道具自动拾取"
 		return
-	var action := "蓄力中" if data.get("charge", false) else "冲撞就绪" if data.cooldown >= 1.0 else "冲撞冷却"
+	hud.show()
+	countdown_overlay.hide()
 	var observed_name: String = _room.get("players", {}).get(data.get("observer", 0), {}).get("name", "玩家")
-	hud.text = "%d / %d 存活    %02d:%02d    %s\n%s" % [data.alive, data.total, data.seconds / 60, data.seconds % 60, "观战 " + observed_name if data.dead else action, data.get("zone", "")]
+	hud.text = "%d / %d 存活    %02d:%02d    %s" % [data.alive, data.total, data.seconds / 60, data.seconds % 60, "观战 " + observed_name if data.dead else data.get("zone", "")]
 	if not data.get("pressure", "").is_empty():
 		hud.text += "    " + data.pressure
 	if data.get("outside", -1.0) >= 0:
 		hud.text += "    圈外 %.1f 秒后淘汰" % data.outside
+	var interaction: String = data.get("environment_interaction", data.get("interaction", ""))
 	if data.get("platform", 0.0) > 0:
-		hud.text += "\n高点剩余 %.1f 秒    %s" % [data.platform, data.get("interaction", "")]
-	elif not data.get("interaction", "").is_empty():
-		hud.text += "\n" + data.interaction
-	cooldown.value = data.cooldown
+		hud.text += "\n高点剩余 %.1f 秒    %s" % [data.platform, interaction]
+	elif not interaction.is_empty():
+		hud.text += "\n" + interaction
+	if data.dead:
+		skill_label.text = "观战中"
+		skill_hint.text = "当前视角不可操作"
+		cooldown.value = 0.0
+		if not _elimination_shown:
+			_show_elimination(data.get("death_cause", ""))
+	else:
+		skill_label.text = "蓄力中" if data.get("charge", false) else "就绪" if data.cooldown >= 1.0 else "冷却"
+		skill_hint.text = "空格 · 蓄力中" if data.get("charge", false) else "空格 · 冲撞"
+		cooldown.value = data.cooldown
+	item_label.text = data.get("item_name", "空手")
+	item_hint.text = data.get("item_hint", "靠近道具自动拾取")
+
+func _show_elimination(cause: String) -> void:
+	_elimination_shown = true
+	elimination_reason.text = "淘汰原因：" + (cause if not cause.is_empty() else "未知")
+	elimination_overlay.modulate = Color.WHITE
+	elimination_overlay.show()
+	if _elimination_tween and _elimination_tween.is_valid():
+		_elimination_tween.kill()
+	_elimination_tween = create_tween()
+	_elimination_tween.tween_interval(2.4)
+	_elimination_tween.tween_property(elimination_overlay, "modulate:a", 0.0, 0.45)
+	_elimination_tween.tween_callback(elimination_overlay.hide)
 
 func show_result(result: Dictionary) -> void:
 	page = "result"

@@ -21,6 +21,7 @@ var _circle: ImageTexture
 var _played: Dictionary = {}
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 const IMPACT_SHAKE_SECONDS := 0.25
+const CAMERA_ZOOM_MULTIPLIER := 1.9
 
 func initialize(game: ColGameMatch) -> void:
 	match_node = game
@@ -169,7 +170,7 @@ func _show_bell(wave, now: int) -> void:
 
 func _fit_camera() -> void:
 	var viewport_size := get_viewport_rect().size
-	var fit := minf(viewport_size.x / 960.0, viewport_size.y / 720.0)
+	var fit := minf(viewport_size.x / 960.0, viewport_size.y / 720.0) * CAMERA_ZOOM_MULTIPLIER
 	camera.zoom = Vector2.ONE * fit
 	camera.force_update_scroll()
 

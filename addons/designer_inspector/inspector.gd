@@ -12,8 +12,8 @@ func _can_handle(object: Object) -> bool:
 
 
 func _parse_begin(object: Object) -> void:
+	var shortcuts := VBoxContainer.new()
 	if object.get_script().resource_path == "res://scripts/main.gd":
-		var shortcuts := VBoxContainer.new()
 		for entry in [
 			["打开玩法规则", "res://resources/default_rules.tres"],
 			["打开陪练配置", "res://resources/ai/default_bot_profile.tres"],
@@ -24,7 +24,33 @@ func _parse_begin(object: Object) -> void:
 			button.text = entry[0]
 			button.pressed.connect(_open_resource.bind(entry[1]))
 			shortcuts.add_child(button)
+	if _rules_for(object) != null:
+		var button := Button.new()
+		button.text = "打开道具参数"
+		button.tooltip_text = "编辑当前玩法规则引用的道具配置，保存后重新运行生效。"
+		button.pressed.connect(_open_item_rules.bind(object))
+		shortcuts.add_child(button)
+	if shortcuts.get_child_count() > 0:
 		add_custom_control(shortcuts)
+	else:
+		shortcuts.free()
+
+
+func _rules_for(object: Object) -> GameRules:
+	if object is GameRules:
+		return object
+	match object.get_script().resource_path:
+		"res://scripts/main.gd":
+			return load("res://resources/default_rules.tres")
+		"res://tools/item_lab/item_lab.gd":
+			return object.get("rules") as GameRules
+	return null
+
+
+func _open_item_rules(object: Object) -> void:
+	var rules := _rules_for(object)
+	if rules != null and rules.item_rules != null:
+		EditorInterface.edit_resource(rules.item_rules)
 
 
 func _parse_property(object: Object, type: Variant.Type, name: String, hint_type: PropertyHint, hint_string: String, usage_flags: int, wide: bool) -> bool:

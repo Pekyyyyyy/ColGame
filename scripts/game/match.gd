@@ -279,16 +279,24 @@ func _after_simulation() -> void:
 		var observed := observed_actor()
 		var platform_info := world.platform_status(observed, NetworkTime.tick)
 		var pad_time: float = platform_info.platform
-		var interaction: String = platform_info.interaction
+		var environment_interaction: String = platform_info.interaction
+		var item_name := "空手"
+		var item_hint := ""
 		if observed and not observed.confirmed_dead:
-			var slot := "准备使用" + FieldItemRules.label(observed.preparing_item) if observed.item_until >= 0 else "携带：" + FieldItemRules.label(observed.held_item)
-			if observed.height_layer == 0 and observed.transit_until < 0 and observed.item_until < 0:
-				if observed.held_item == FieldItemRules.Kind.EMPTY:
-					slot += "    靠近道具自动拾取"
-				elif observed.charge_until < 0 and NetworkTime.tick >= observed.dash_until:
-					slot += "    G 丢弃" if platform_info.can_climb else "    E 使用 · G 丢弃"
-			interaction = (interaction + "\n" if not interaction.is_empty() else "") + slot
-		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": interaction, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
+			item_name = FieldItemRules.label(observed.preparing_item) if observed.item_until >= 0 else FieldItemRules.label(observed.held_item)
+			if observed.item_until >= 0:
+				item_hint = "准备使用中"
+			elif observed.height_layer != 0 or observed.transit_until >= 0:
+				item_hint = "仅地面可使用"
+			elif observed.charge_until >= 0 or NetworkTime.tick < observed.dash_until:
+				item_hint = "动作结束后可操作"
+			elif observed.held_item == FieldItemRules.Kind.EMPTY:
+				item_hint = "靠近道具自动拾取"
+			elif platform_info.can_climb:
+				item_hint = "G 丢弃"
+			else:
+				item_hint = "E 使用 · G 丢弃"
+		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
 
 
 @rpc("authority", "call_local", "reliable")

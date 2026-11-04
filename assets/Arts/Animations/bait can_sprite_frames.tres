@@ -1,0 +1,31 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://drmp4rrk1lhte"]
+
+[ext_resource type="Texture2D" uid="uid://dqno0ilv65p6n" path="res://assets/Arts/道具/响饵罐/响饵罐 基础图.png" id="1_y3bdb"]
+[ext_resource type="Texture2D" uid="uid://c7jin8qmxlty7" path="res://assets/Arts/道具/响饵罐/响饵罐 倒地.png" id="2_sgd65"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lkfu6"]
+atlas = ExtResource("1_y3bdb")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cts3m"]
+atlas = ExtResource("2_sgd65")
+region = Rect2(0, 0, 2048, 2048)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lkfu6")
+}],
+"loop": 1,
+"name": &"base",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cts3m")
+}],
+"loop": 1,
+"name": &"fall",
+"speed": 5.0
+}]

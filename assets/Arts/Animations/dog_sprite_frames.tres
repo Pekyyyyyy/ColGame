@@ -1,91 +1,105 @@
 [gd_resource type="SpriteFrames" format=3 uid="uid://rr6fcrqofe4j"]
 
 [ext_resource type="Texture2D" uid="uid://bosplfvjtwymb" path="res://assets/Arts/狗/狗 基础图.PNG" id="1_l5qmo"]
+[ext_resource type="Texture2D" uid="uid://wumynmwt3qpc" path="res://assets/Arts/狗/狗 蓄力.png" id="2_7eocr"]
 [ext_resource type="Texture2D" uid="uid://c7i6lrwd80ha8" path="res://assets/Arts/狗/狗 待机.PNG" id="2_rjmy3"]
+[ext_resource type="Texture2D" uid="uid://koldquaq2bum" path="res://assets/Arts/狗/狗 冲撞.png" id="3_180l4"]
 [ext_resource type="Texture2D" uid="uid://mim2amnrsp6a" path="res://assets/Arts/狗/狗 走动.PNG" id="3_y4whk"]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_5i4qu"]
-atlas = ExtResource("1_l5qmo")
-region = Rect2(0, 0, 256, 256)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_7eocr"]
-atlas = ExtResource("2_rjmy3")
-region = Rect2(0, 0, 256, 256)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_180l4"]
-atlas = ExtResource("2_rjmy3")
-region = Rect2(256, 0, 256, 256)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_pf5gw"]
-atlas = ExtResource("2_rjmy3")
-region = Rect2(512, 0, 256, 256)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_0q1rs"]
-atlas = ExtResource("2_rjmy3")
-region = Rect2(768, 0, 256, 256)
-filter_clip = true
+[ext_resource type="Texture2D" uid="uid://b6oqkts45o8ji" path="res://assets/Arts/狗/狗 落地晕倒.png" id="4_pf5gw"]
+[ext_resource type="Texture2D" uid="uid://do6lhfjv78jvs" path="res://assets/Arts/狗/狗 弹飞空中.png" id="6_0q1rs"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ma2h1"]
-atlas = ExtResource("3_y4whk")
-region = Rect2(0, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("1_l5qmo")
+region = Rect2(0, 0, 2048, 2048)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_2wepq"]
-atlas = ExtResource("3_y4whk")
-region = Rect2(256, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("2_7eocr")
+region = Rect2(0, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_yrmfh"]
-atlas = ExtResource("3_y4whk")
-region = Rect2(512, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("2_7eocr")
+region = Rect2(2050, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bvksp"]
-atlas = ExtResource("3_y4whk")
-region = Rect2(768, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("2_7eocr")
+region = Rect2(4100, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_wf2jl"]
+atlas = ExtResource("2_7eocr")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6dn3o"]
+atlas = ExtResource("3_180l4")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_oghdc"]
+atlas = ExtResource("4_pf5gw")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_giwy8"]
+atlas = ExtResource("4_pf5gw")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vlnm1"]
+atlas = ExtResource("4_pf5gw")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fxxt7"]
+atlas = ExtResource("4_pf5gw")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_cg0tb"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_evgxm"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3idtc"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m0tn7"]
+atlas = ExtResource("2_rjmy3")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lswtb"]
+atlas = ExtResource("6_0q1rs")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_loi1n"]
 atlas = ExtResource("3_y4whk")
-region = Rect2(1024, 0, 256, 256)
-filter_clip = true
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_igxuy"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vpm82"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tvom4"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_65gfj"]
+atlas = ExtResource("3_y4whk")
+region = Rect2(8200, 0, 2050, 2052)
 
 [resource]
 resource_name = "狗 SpriteFrames"
 animations = [{
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_5i4qu")
+"texture": SubResource("AtlasTexture_ma2h1")
 }],
 "loop": 0,
 "name": &"base",
 "speed": 1.0
 }, {
 "frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_7eocr")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_180l4")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_pf5gw")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_0q1rs")
-}],
-"loop": 1,
-"name": &"idle",
-"speed": 8.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_ma2h1")
-}, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_2wepq")
 }, {
@@ -99,8 +113,78 @@ animations = [{
 "texture": SubResource("AtlasTexture_wf2jl")
 }],
 "loop": 1,
+"name": &"charge",
+"speed": 7.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6dn3o")
+}],
+"loop": 1,
+"name": &"dash",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_oghdc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_giwy8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vlnm1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fxxt7")
+}],
+"loop": 1,
+"name": &"dead",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_cg0tb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_evgxm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3idtc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m0tn7")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lswtb")
+}],
+"loop": 1,
+"name": &"launched",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_loi1n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_igxuy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vpm82")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tvom4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_65gfj")
+}],
+"loop": 1,
 "name": &"move",
-"speed": 10.0
+"speed": 8.0
 }]
 metadata/source_files = {
 &"base": "res://assets/Arts/狗/狗 基础图.PNG",

@@ -1,6 +1,7 @@
 extends BaseButton
 ## 一个可聚焦的席位。动物与头顶名牌共享同一个点击区。
 const MINT := Color("64edac")
+const FRAME_CELL_SIZE := 2050.0
 var animal := AnimatedSprite2D.new()
 var _title := Label.new()
 var _detail := Label.new()
@@ -23,11 +24,11 @@ func _ready() -> void:
 		event.connect(queue_redraw)
 
 func arrange(feet: Vector2, extent: float, faces_right: bool) -> void:
-	# The imported square animation cells share a ground line near 86% of their height.
+	# Imported animation cells share a ground line near 86% of their height.
 	size = Vector2(maxf(146, extent * 0.78), extent * 0.73 + 54)
 	position = feet - Vector2(size.x / 2.0, size.y)
 	animal.position = Vector2(size.x / 2.0, size.y - extent * 0.36)
-	animal.scale = Vector2.ONE * extent / 256.0
+	animal.scale = Vector2.ONE * extent / FRAME_CELL_SIZE
 	animal.flip_h = faces_right
 	_foot_width = extent * 0.33
 	var width := minf(180, size.x)

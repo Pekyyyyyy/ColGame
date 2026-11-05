@@ -157,20 +157,20 @@ func _check_animal_poses(pig: SpriteActorView, dog: SpriteActorView) -> void:
 	state.action = ActorState.Action.MOVE
 	state.action_age_ticks = 12
 	dog.present(state)
-	assert(dog.sprite.flip_h and dog.sprite.animation == &"move" and dog.sprite.frame == 2, "Walk must follow the tick and face the aim")
+	assert(dog.sprite.flip_h and dog.sprite.animation == &"move" and dog.sprite.frame == 1, "Walk must follow the tick and face the aim")
 	var rest_scale := dog.sprite.scale
 	state.action = ActorState.Action.CHARGE
 	state.action_progress = 0.75
 	pig.present(state)
 	dog.present(state)
 	assert(pig.sprite.animation == &"charge" and pig.sprite.frame == 3)
-	assert(dog.sprite.scale.y < rest_scale.y)
+	assert(dog.sprite.animation == &"charge" and dog.sprite.scale == rest_scale, "Imported charge clip must keep its authored scale")
 	state.facing = Vector2.LEFT
 	state.action = ActorState.Action.DASH
 	pig.present(state)
 	dog.present(state)
 	assert(not pig.sprite.flip_h and pig.sprite.animation == &"dash")
-	assert(dog.sprite.rotation < 0.0)
+	assert(dog.sprite.animation == &"dash" and is_zero_approx(dog.sprite.rotation), "Imported dash clip must keep its authored rotation")
 	state.action = ActorState.Action.CLIMB
 	dog.present(state)
 	assert(dog.sprite.animation == &"move" and is_zero_approx(dog.sprite.rotation))
@@ -180,7 +180,7 @@ func _check_animal_poses(pig: SpriteActorView, dog: SpriteActorView) -> void:
 	pig.present(state)
 	dog.present(state)
 	assert(pig.sprite.animation == &"dead" and pig.sprite.frame == 3)
-	assert(dog.sprite.animation == &"base" and absf(dog.sprite.rotation) > 1.0)
+	assert(dog.sprite.animation == &"dead" and is_zero_approx(dog.sprite.rotation), "Imported death clip must keep its authored rotation")
 	state.alive = true
 	state.action = ActorState.Action.IDLE
 	dog.present(state)

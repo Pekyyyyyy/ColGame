@@ -11,5 +11,5 @@ art_faces_left = true
 use_parent_material = true
 show_behind_parent = true
 texture_filter = 4
-scale = Vector2(0.164, 0.164)
-offset = Vector2(0, -82)
+scale = Vector2(0.024, 0.024)
+offset = Vector2(0, -700)

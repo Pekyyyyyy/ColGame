@@ -1,5 +1,6 @@
 extends Control
 ## 预览台只播放角色素材，不创建物理或网络角色。
+const FRAME_CELL_SIZE := 2050.0
 var animal := AnimatedSprite2D.new()
 
 func _ready() -> void:
@@ -12,7 +13,7 @@ func _ready() -> void:
 
 func _place_animal() -> void:
 	animal.position = size * Vector2(0.52, 0.52)
-	animal.scale = Vector2.ONE * minf(size.x / 350.0, size.y / 310.0)
+	animal.scale = Vector2.ONE * minf(size.x / 350.0, size.y / 310.0) * 256.0 / FRAME_CELL_SIZE
 	queue_redraw()
 
 func _draw() -> void:

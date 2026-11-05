@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="SpriteFrames" path="res://assets/Arts/Animations/rabbit_sprite_frames.tres" id="1_frames"]
+[ext_resource type="SpriteFrames" uid="uid://cuv8uo7h7gwqb" path="res://assets/Arts/Animations/rabbit.tres" id="1_frames"]
 
 [node name="RabbitSprite" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1_frames")

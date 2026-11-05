@@ -1,0 +1,93 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://do7m4e548v5id"]
+
+[ext_resource type="Texture2D" uid="uid://b854bdn727a0a" path="res://assets/Arts/怪物/怪物 攻击.png" id="1_hlg3r"]
+[ext_resource type="Texture2D" uid="uid://c4c8efo1620f0" path="res://assets/Arts/怪物/怪物 基础图.png" id="2_04da5"]
+[ext_resource type="Texture2D" uid="uid://bs0flw76blesb" path="res://assets/Arts/怪物/怪物 行走.png" id="3_36n3b"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g4jkv"]
+atlas = ExtResource("1_hlg3r")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_d8615"]
+atlas = ExtResource("1_hlg3r")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ml42w"]
+atlas = ExtResource("1_hlg3r")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hfup1"]
+atlas = ExtResource("1_hlg3r")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_46vj0"]
+atlas = ExtResource("1_hlg3r")
+region = Rect2(8200, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iggpn"]
+atlas = ExtResource("2_04da5")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_apgf5"]
+atlas = ExtResource("3_36n3b")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gbxxo"]
+atlas = ExtResource("3_36n3b")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vdaf0"]
+atlas = ExtResource("3_36n3b")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_seyhw"]
+atlas = ExtResource("3_36n3b")
+region = Rect2(6150, 0, 2050, 2052)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g4jkv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_d8615")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ml42w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hfup1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_46vj0")
+}],
+"loop": 1,
+"name": &"attack",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iggpn")
+}],
+"loop": 1,
+"name": &"base",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_apgf5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gbxxo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vdaf0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_seyhw")
+}],
+"loop": 1,
+"name": &"move",
+"speed": 6.0
+}]

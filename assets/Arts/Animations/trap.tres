@@ -1,0 +1,31 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://e35wj1batr5o"]
+
+[ext_resource type="Texture2D" uid="uid://c4qqr6fp3ag3m" path="res://assets/Arts/陷阱/陷阱 攻击.png" id="1_1yrm2"]
+[ext_resource type="Texture2D" uid="uid://bs3i5asvjwssk" path="res://assets/Arts/陷阱/陷阱 基础图.png" id="2_gb1ki"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iixpr"]
+atlas = ExtResource("1_1yrm2")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pthxr"]
+atlas = ExtResource("2_gb1ki")
+region = Rect2(0, 0, 2048, 2048)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iixpr")
+}],
+"loop": 1,
+"name": &"attack",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pthxr")
+}],
+"loop": 1,
+"name": &"base",
+"speed": 1.0
+}]

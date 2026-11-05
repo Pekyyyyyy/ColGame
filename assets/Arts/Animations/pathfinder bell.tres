@@ -1,35 +1,35 @@
 [gd_resource type="SpriteFrames" format=3 uid="uid://cebtexbqpsv2"]
 
-[ext_resource type="Texture2D" uid="uid://bivj2kohprf5w" path="res://assets/Arts/道具/探路铃/探路铃 基础图.png" id="1_tb0k5"]
-[ext_resource type="Texture2D" uid="uid://psmpp53f8h83" path="res://assets/Arts/道具/探路铃/探路铃 损坏.png" id="2_dlskv"]
-[ext_resource type="Texture2D" uid="uid://csc87uv0abfsw" path="res://assets/Arts/道具/探路铃/探路铃 放置摇摆.png" id="3_iqhlm"]
+[ext_resource type="Texture2D" uid="uid://bivj2kohprf5w" path="res://assets/Arts/道具/探路铃/探路铃 基础图.png" id="1_jwq1q"]
+[ext_resource type="Texture2D" uid="uid://psmpp53f8h83" path="res://assets/Arts/道具/探路铃/探路铃 损坏.png" id="2_1yfyu"]
+[ext_resource type="Texture2D" uid="uid://csc87uv0abfsw" path="res://assets/Arts/道具/探路铃/探路铃 放置摇摆.png" id="3_2otdh"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ca4ib"]
-atlas = ExtResource("1_tb0k5")
+atlas = ExtResource("1_jwq1q")
 region = Rect2(0, 0, 2048, 2048)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ysmqv"]
-atlas = ExtResource("2_dlskv")
+atlas = ExtResource("2_1yfyu")
 region = Rect2(0, 0, 2048, 2048)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ulc5g"]
-atlas = ExtResource("3_iqhlm")
+atlas = ExtResource("3_2otdh")
 region = Rect2(0, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_4wy5v"]
-atlas = ExtResource("3_iqhlm")
+atlas = ExtResource("3_2otdh")
 region = Rect2(2050, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_uq7rr"]
-atlas = ExtResource("3_iqhlm")
+atlas = ExtResource("3_2otdh")
 region = Rect2(4100, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_hctju"]
-atlas = ExtResource("3_iqhlm")
+atlas = ExtResource("3_2otdh")
 region = Rect2(6150, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ibtf2"]
-atlas = ExtResource("3_iqhlm")
+atlas = ExtResource("3_2otdh")
 region = Rect2(8200, 0, 2050, 2052)
 
 [resource]

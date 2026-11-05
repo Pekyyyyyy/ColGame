@@ -27,6 +27,7 @@ var skill_label: Label
 var skill_hint: Label
 var cooldown: ProgressBar
 var item_label: Label
+var item_icon: TextureRect
 var item_hint: Label
 var countdown_overlay: Control
 var countdown_number: Label
@@ -89,7 +90,18 @@ func _ready() -> void:
 	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(action_bar)
 	var item_content := _action_panel(action_bar, Vector2(246, 78), "道具 / ITEM")
-	item_label = _status_label(item_content, 17)
+	var item_row := HBoxContainer.new()
+	item_row.add_theme_constant_override("separation", 8)
+	item_content.add_child(item_row)
+	item_icon = TextureRect.new()
+	item_icon.custom_minimum_size = Vector2(26, 26)
+	item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	item_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	item_row.add_child(item_icon)
+	item_icon.hide()
+	item_label = _status_label(item_row, 17)
+	item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_hint = _status_label(item_content, 12, RoomBoard.MUTED)
 	var skill_content := _action_panel(action_bar, Vector2(186, 78), "冲撞 / DASH")
 	skill_label = _status_label(skill_content, 17)
@@ -338,6 +350,7 @@ func show_room(snapshot: Dictionary) -> void:
 			skill_label.text = "待命"
 			skill_hint.text = "准备开始"
 			item_label.text = "空手"
+			item_icon.hide()
 			item_hint.text = "靠近道具自动拾取"
 			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
@@ -353,6 +366,7 @@ func show_status(data: Dictionary) -> void:
 		skill_hint.text = "准备开始"
 		cooldown.value = 0.0
 		item_label.text = "未持有"
+		item_icon.hide()
 		item_hint.text = "靠近道具自动拾取"
 		return
 	hud.show()
@@ -379,6 +393,9 @@ func show_status(data: Dictionary) -> void:
 		skill_hint.text = "空格 · 蓄力中" if data.get("charge", false) else "空格 · 冲撞"
 		cooldown.value = data.cooldown
 	item_label.text = data.get("item_name", "空手")
+	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
+	item_icon.texture = WorldPropArt.texture(item_kind)
+	item_icon.visible = item_icon.texture != null
 	item_hint.text = data.get("item_hint", "靠近道具自动拾取")
 
 func _show_elimination(cause: String) -> void:

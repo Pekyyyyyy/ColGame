@@ -4,6 +4,7 @@ class_name ColGameMatch
 signal status_changed(data: Dictionary)
 signal finished(data: Dictionary)
 signal sound_event(event: Dictionary)
+signal impact_event(event: Dictionary)
 
 var rules: GameRules = preload("res://resources/default_rules.tres")
 var actors: Array[PlayerActor] = []
@@ -154,6 +155,15 @@ func _resolve_contacts(tick: int) -> void:
 			continue
 		if victim:
 			victim.mark_impact(tick, -outward)
+		# Record alongside rollback events, but keep cosmetic impacts out of AI acoustics.
+		var cue := _event("impact", tick, attacker, attacker.applied_dash_sequence)
+		cue.position = attacker.before_step_position.lerp(attacker.direct_state.transform.origin, impact.time) - normal * (rules.body_radius - 2.0)
+		cue.normal = normal
+		cue.intensity = strength
+		cue.surface = "body" if target is NetworkRigidBody2D else "wall"
+		cue.target = victim.actor_id if victim else 0
+		cue.height = attacker.height_layer
+		world.pending_events.append(cue)
 		if target is NetworkRigidBody2D and (not victim or victim.transit_until < 0):
 			knockbacks.append(impact)
 		if not victim:
@@ -296,7 +306,7 @@ func _after_simulation() -> void:
 				item_hint = "G 丢弃"
 			else:
 				item_hint = "E 使用 · G 丢弃"
-		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
+		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
 
 
 @rpc("authority", "call_local", "reliable")
@@ -304,6 +314,9 @@ func _confirm_event(event: Dictionary) -> void:
 	if seen_events.has(event.id):
 		return
 	seen_events[event.id] = true
+	if event.type == "impact":
+		impact_event.emit(event)
+		return
 	for actor in actors:
 		if actor.actor_id == event.actor:
 			actor.view.play_event(event)

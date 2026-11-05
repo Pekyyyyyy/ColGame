@@ -56,7 +56,7 @@ func _draw() -> void:
 	for hit in sim.hits:
 		draw_arc(hit.position, hit.radius + 7, 0, TAU, 32, AMBER, 2.0, true)
 	for item in sim.game.world.frame.pickups:
-		FieldItems.draw_device(self, item.kind, item.position, 9, AMBER)
+		WorldPropArt.draw_item(self, item.kind, item.position)
 	for item in sim.game.world.frame.devices:
-		var direction: Vector2 = item.velocity.normalized() if item.velocity != Vector2.ZERO else Vector2.RIGHT
-		FieldItems.draw_device(self, item.kind, item.position, 10, AMBER, direction)
+		var interval: int = sim.game.rules.sound_interval_ticks
+		WorldPropArt.draw_item(self, item.kind, item.position, WorldPropArt.device_clip(item, sim.tick, interval), WorldPropArt.bell_age(item, sim.tick, interval), 26)

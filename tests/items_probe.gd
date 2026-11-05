@@ -307,6 +307,7 @@ func bell_contacts() -> void:
 	user.dash_count += 1
 	w.items.resolve(730,[{"actor":user,"limit":1.0}],{})
 	check(w.frame.devices.all(func(v): return v.kind != K.BELL), "dash destroys bells")
+	check(w.pending_events.any(func(event): return event.type == "item_break" and event.get("item_kind") == K.BELL), "confirmed bell destruction must identify the broken artwork")
 
 func monster_interactions() -> void:
 	var w := game.world

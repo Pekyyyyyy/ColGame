@@ -5,7 +5,7 @@ $Godot = Resolve-ColGameGodot $Godot
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $testData = Join-Path $projectRoot 'build/test-userdata'
 New-Item -ItemType Directory -Force -Path $testData | Out-Null
-foreach ($probe in @('echo_probe', 'visibility_probe', 'presentation_probe')) {
+foreach ($probe in @('echo_probe', 'visibility_probe', 'presentation_probe', 'props_probe')) {
     $arguments = @('--path', ('"' + $projectRoot + '"'), '--log-file', "build/$probe.log", "res://tests/$probe.tscn")
     if ($probe -eq 'echo_probe') { $arguments = @('--headless') + $arguments }
     $process = Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }

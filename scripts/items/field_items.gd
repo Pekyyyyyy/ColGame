@@ -137,7 +137,7 @@ func resolve(tick: int, dashes: Array, deaths: Dictionary) -> void:
 	_collect_pickups()
 	for item in world.frame.devices.duplicate():
 		if _monster_hit(item):
-			world.emit_sound("item_break", tick, item.id, item.position, 0.25, tick)
+			_emit_break(item, tick)
 			world.frame.devices.erase(item)
 			continue
 		var first := INF
@@ -155,7 +155,7 @@ func resolve(tick: int, dashes: Array, deaths: Dictionary) -> void:
 			if not world.game.arena.has_clear_path(player_contact, item_contact):
 				continue
 			if item.kind == K.BELL:
-				world.emit_sound("item_break", tick, item.id, item.position, 0.25, tick)
+				_emit_break(item, tick)
 				world.frame.devices.erase(item)
 				break
 			if item.kicks.get(user.actor_id, -1) == user.dash_count:
@@ -182,6 +182,10 @@ func resolve(tick: int, dashes: Array, deaths: Dictionary) -> void:
 			var bell: bool = item.kind == K.BELL
 			world.emit_sound("bell" if bell else "can_step", tick, item.id, item.position, 0.45, tick)
 			item.next_sound = tick + (maxi(1, world.game.rules.sound_interval_ticks) if bell else rules.can_interval)
+
+func _emit_break(item: Dictionary, tick: int) -> void:
+	var event := world.emit_sound("item_break", tick, item.id, item.position, 0.25, tick)
+	event.item_kind = item.kind
 
 func _monster_hit(item: Dictionary) -> bool:
 	for monster in world.game.monsters:

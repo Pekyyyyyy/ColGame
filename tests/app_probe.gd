@@ -64,7 +64,11 @@ func _room_changed(snapshot: Dictionary) -> void:
 	if snapshot.phase != "lobby":
 		return
 	if not snapshot.host:
-		if snapshot.players.has(snapshot.local_id) and not snapshot.players[snapshot.local_id].has("character"):
+		# Other peers can publish a lobby before this client finishes registration.
+		# Do not queue a ready RPC that could arrive after registration but before selection.
+		if not snapshot.players.has(snapshot.local_id):
+			return
+		if not snapshot.players[snapshot.local_id].has("character"):
 			Session.select_character.call_deferred(snapshot.local_id, 3)
 			return
 		if not snapshot.players.get(snapshot.local_id, {}).get("ready", false):
@@ -92,7 +96,7 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	super._build_round(ids, number, layout)
 	for participant in game.actors:
 		if participant.actor_id > 1:
-			assert((participant.view as SpriteActorView).sprite.sprite_frames == Session.ANIMALS.frames[3], "Remote animal choice did not reach match")
+			assert((participant.view as SpriteActorView).sprite.sprite_frames == Session.ANIMALS.frames[3], "Remote animal choice did not reach match: roster=%s selected=%s expected=%s" % [Session.roster.get(participant.actor_id, {}), (participant.view as SpriteActorView).sprite.sprite_frames.resource_path, Session.ANIMALS.frames[3].resource_path])
 	if not _map_fixture:
 		assert(not game.arena.layout.obstacle_polygons.is_empty(), "Default entry did not build the native PCG map")
 		assert(Session.map_generator.last_report.is_empty() != multiplayer.is_server(), "PCG must run only on the host")

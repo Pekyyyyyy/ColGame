@@ -145,6 +145,8 @@ func _check_contacts() -> void:
 	for tick in range(100): step(tick)
 	verify(b.death_tick >= 42 and c.death_tick < 0, "Dash must kill only its first target")
 	verify(a.cooldown_until == b.death_tick + 240, "Hit cooldown must start on contact")
+	var body_cues: Array = game.events[b.death_tick].filter(func(e): return e.type == "impact")
+	verify(body_cues.size() == 1 and body_cues[0].surface == "body" and body_cues[0].target == b.actor_id, "First body contact must record one material-specific cue")
 	reset()
 	game.rules.rear_hit_required = true
 	place(a, Vector2(500, 520))
@@ -168,6 +170,7 @@ func _check_contacts() -> void:
 	for tick in range(60): step(tick)
 	verify(a.death_tick < 0 and b.death_tick < 0, "Ordinary pushing must not kill")
 	verify(a.impact_tick < 0 and b.impact_tick < 0, "Ordinary pushing must not trigger dash feedback")
+	verify(game.events.values().all(func(batch): return batch.all(func(e): return e.type != "impact")), "Ordinary pushing generated impact audio")
 	reset()
 	place(a, Vector2(800, 300))
 	a.command.dash_sequence = 1
@@ -196,6 +199,9 @@ func _check_impact_response() -> void:
 			if a.impact_tick == tick: break
 		var hit := a.impact_tick
 		verify(hit >= 42, "Dash did not register a wall impact")
+		var cues: Array = game.events[hit].filter(func(e): return e.type == "impact")
+		verify(cues.size() == 1 and cues[0].surface == "wall" and cues[0].normal.x < -0.99, "Wall cue lost material or contact direction")
+		verify(absf(cues[0].intensity - aim.x) < 0.01, "Glancing impact did not carry reduced feedback strength")
 		var exit_speed: Vector2 = a.direct_state.linear_velocity
 		verify(absf(exit_speed.x + aim.x * game.rules.dash_speed * game.rules.dash_rebound) < 1.0, "Wall rebound lost its normal component")
 		verify(absf(exit_speed.y - aim.y * game.rules.dash_speed * game.rules.dash_slide) < 1.0, "Glance lost its tangent")

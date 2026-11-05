@@ -7,6 +7,7 @@ const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 var game: Node2D
 var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": [], "pickups": [], "devices": [], "next_item_id": -1000}
 var items := FieldItems.new()
+var props: WorldProps
 var synchronizer: RollbackSynchronizer
 var pending_events: Array = []
 var _paths: Dictionary = {}
@@ -23,6 +24,9 @@ func initialize(owner_game: Node2D) -> void:
 	game = owner_game
 	name = "WorldRules"
 	items.initialize(self)
+	props = WorldProps.new()
+	add_child(props)
+	props.initialize(self)
 	for index in game.arena.platforms.size():
 		frame.pads.append({"end": -1, "cooldown": -1, "closing": false})
 	for index in game.arena.traps.size():
@@ -346,31 +350,3 @@ func monster_hits(monster: MonsterActor, mind: Dictionary, point: Vector2, radiu
 	var origin: Vector2 = monster.direct_state.transform.origin
 	var local := (point - origin).rotated(-mind.direction.angle())
 	return local.distance_to(local.clamp(Vector2(0, -12.8), Vector2(38.4, 12.8))) <= radius and game.arena.has_clear_path(origin, point)
-
-func _process(_delta: float) -> void:
-	queue_redraw()
-
-func _draw() -> void:
-	if game == null:
-		return
-	for pickup in frame.pickups:
-		draw_arc(pickup.position, 12, 0, TAU, 18, Color("7dada1"), 1)
-		FieldItems.draw_device(self, pickup.kind, pickup.position, 6, Color("e9dcac"))
-	for item in frame.devices:
-		var velocity: Vector2 = item.velocity
-		var tint := Color("e2ce95")
-		if item.expires >= 0:
-			tint.a = clampf((item.expires - NetworkTime.tick) / 15.0, 0.15, 1.0)
-			if item.kind == FieldItemRules.Kind.CAN:
-				var remaining := clampf(float(item.expires - NetworkTime.tick) / items.rules.tail_ticks, 0.0, 1.0)
-				draw_arc(item.position, items.radius_of(item) + 3.0, -PI / 2, -PI / 2 + TAU * remaining, 24, tint, 1.0, true)
-		FieldItems.draw_device(self, item.kind, item.position, items.radius_of(item), tint, velocity if not velocity.is_zero_approx() else Vector2.RIGHT)
-	if not game.rules.environment_enabled:
-		return
-	for index in frame.traps.size():
-		var phase: String = frame.traps[index].phase
-		var tint := Color("b4a174") if phase == "idle" else Color("f2bb57") if phase == "warning" else Color("ff6978") if phase == "active" else Color("586977")
-		var point: Vector2 = game.arena.traps[index]
-		draw_rect(Rect2(point - Vector2.ONE * 19.2, Vector2.ONE * 38.4), tint, phase == "active", 2)
-		draw_line(point + Vector2(-10, -10), point + Vector2(10, 10), tint, 2)
-		draw_line(point + Vector2(-10, 10), point + Vector2(10, -10), tint, 2)

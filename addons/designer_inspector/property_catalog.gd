@@ -47,6 +47,8 @@ const FIELDS := {
 		"dash_knockback": ["冲撞击退比例"],
 		"impact_recovery_ticks": ["碰撞操控恢复步数"],
 		"impact_camera_offset": ["碰撞镜头震幅"],
+		"impact_sound_db": ["碰撞音量"],
+		"impact_effect_scale": ["碰撞特效尺寸"],
 		"rear_hit_required": ["仅背部命中可淘汰"],
 		"rear_cone_degrees": ["背部判定角度"],
 		"view_cone_degrees": ["地面视野角度"],

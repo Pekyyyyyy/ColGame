@@ -39,4 +39,6 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/netfox/LICENSE') -Destina
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot-rapier2d/LICENSE') -Destination (Join-Path $licenses 'godot-rapier2d.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/beehave/LICENSE') -Destination (Join-Path $licenses 'beehave.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot_state_charts/LICENSE') -Destination (Join-Path $licenses 'godot-state-charts.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'assets/feedback/audio/License.txt') -Destination (Join-Path $licenses 'kenney-impact-sounds.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'assets/feedback/particles/License.txt') -Destination (Join-Path $licenses 'kenney-particle-pack.txt')
 Write-Output "Export ready: $destination"

@@ -85,6 +85,10 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 @export_group("角色表现")
 ## 正面冲撞时镜头震动的峰值，单位为世界单位。擦碰时振幅减小，设为 0 可关闭震动。
 @export_range(0, 24, 0.5) var impact_camera_offset := 11.0
+## 碰撞音量，单位为 dB。默认 -10；擦碰会进一步降低音量。设为 -60 可静音，不影响听声玩法。
+@export_range(-60, 0, 1) var impact_sound_db := -10.0
+## 碰撞闪光、冲击圈和飞散粒子的尺寸倍率。默认 1；设为 0 可关闭，不改变碰撞或回声探测。
+@export_range(0, 2, 0.1) var impact_effect_scale := 1.0
 ## 玩家表现场景。真人与陪练共用。场景根必须继承 ActorView；可接序列帧或二维骨骼。动作名：idle、move、charge、dash、climb、dead。动画只表现状态，不驱动玩法。
 @export var actor_view_scene: PackedScene = preload("res://scenes/actor_view.tscn")
 @export_group("回声探测与表现")

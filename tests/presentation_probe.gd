@@ -98,6 +98,7 @@ func _ready() -> void:
 	perception._advance_echoes(0.67)
 	assert(perception.displayed_waves().is_empty() and perception.enemy_marks.is_empty(), "Inaudible remote wave leaked through wall")
 	_check_impact_view(perception)
+	await _check_collision_feedback(perception)
 	print("PRESENTATION PASS: main/settings/room/eight-player result resize; hidden contact snapshot/expiry/new wave; sparse draw budget independent of detection")
 	_close_round()
 	get_tree().quit()
@@ -105,6 +106,80 @@ func _ready() -> void:
 func _settle_layout() -> void:
 	for index in 4: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+func _check_collision_feedback(perception: LocalPerception) -> void:
+	var feedback := perception.collision_feedback
+	feedback.set_process(false)
+	var cue := {"id": "impact:local", "type": "impact", "actor": 1, "target": 0, "height": 0, "position": Vector2(832, 300), "normal": Vector2.LEFT, "surface": "wall", "intensity": 1.0, "tick": NetworkTime.tick}
+	var wave_count := perception.waves.size()
+	game._confirm_event(cue)
+	game._confirm_event(cue)
+	feedback.play_event(cue)
+	assert(feedback.bursts.size() == 1 and feedback.voices.filter(func(voice): return voice.playing).size() == 1, "Repeated confirmation duplicated collision effects")
+	assert(perception.waves.size() == wave_count, "Cosmetic collision changed echo gameplay")
+	var heavy_volume := feedback.voices[0].volume_db
+	assert(feedback.voices[0].stream in CollisionFeedback.WALL_SOUNDS, "Wall contact used the wrong sound family")
+	feedback.clear()
+	cue.id = "impact:glance"
+	cue.intensity = 0.25
+	feedback.play_event(cue)
+	assert(feedback.voices[0].volume_db < heavy_volume - 5.0 and feedback.bursts[0].particles.size() < 8, "Glancing contact was not softened")
+	feedback.clear()
+	cue.actor = 2
+	cue.id = "impact:behind-wall"
+	cue.position = Vector2(920, 300)
+	feedback.play_event(cue)
+	assert(feedback.bursts.is_empty() and feedback.voices.all(func(voice): return not voice.playing), "Occluded impact leaked position or sound")
+	cue.id = "impact:nearby-rear"
+	cue.position = Vector2(775, 300)
+	feedback.play_event(cue)
+	assert(feedback.bursts.is_empty() and feedback.voices.any(func(voice): return voice.playing), "Nearby rear impact should be heard without revealing particles")
+	feedback.clear()
+	cue.id = "impact:received"
+	cue.target = 1
+	cue.surface = "body"
+	cue.intensity = 1.0
+	feedback.play_event(cue)
+	assert(feedback.bursts.size() == 1 and feedback.voices[0].stream in CollisionFeedback.BODY_SOUNDS, "Victim missed body feedback")
+	feedback.clear()
+	cue.target = 0
+	cue.position = Vector2(824, 300)
+	for index in 20:
+		cue.id = "impact:budget:%d" % index
+		feedback.play_event(cue)
+	assert(feedback.bursts.size() == CollisionFeedback.MAX_BURSTS and feedback.voices.size() == CollisionFeedback.MAX_VOICES, "Collision feedback exceeded its budget")
+	feedback._process(0.5)
+	assert(feedback.bursts.is_empty(), "Collision particles did not expire")
+	feedback.clear()
+	var volume := game.rules.impact_sound_db
+	game.rules.impact_sound_db = -60
+	game.rules.impact_effect_scale = 0
+	cue.id = "impact:disabled"
+	feedback.play_event(cue)
+	assert(feedback.bursts.is_empty() and feedback.voices.all(func(voice): return not voice.playing), "Designer disable settings were ignored")
+	game.rules.impact_sound_db = volume
+	game.rules.impact_effect_scale = 1.0
+	get_window().size = Vector2i(1280, 720)
+	perception._fit_camera()
+	ui.show_status({"alive": 2, "total": 2, "seconds": 243, "dead": false, "cooldown": 0.0, "zone": "安全区稳定"})
+	ui.elimination_overlay.hide()
+	for surface in ["wall", "body"]:
+		feedback.clear()
+		cue.id = "impact:preview:" + surface
+		cue.surface = surface
+		cue.actor = 1
+		cue.position = Vector2(832, 300) if surface == "wall" else Vector2(818, 300)
+		feedback.play_event(cue)
+		feedback._process(0.045)
+		await _settle_layout()
+		get_viewport().get_texture().get_image().save_png("res://build/impact-%s.png" % surface)
+	feedback.clear()
+	game.ended = true
+	cue.id = "impact:after-round"
+	feedback.play_event(cue)
+	assert(feedback.bursts.is_empty() and feedback.voices.all(func(voice): return not voice.playing), "Finished round replayed a late impact")
+	game.ended = false
+	print("COLLISION FEEDBACK PASS: confirmation/deduplication/materials/strength/occlusion/budgets/expiry/disabled/end")
 
 func _check_impact_view(perception: LocalPerception) -> void:
 	var actor := game.actors[0]

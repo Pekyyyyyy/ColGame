@@ -1,5 +1,24 @@
 # 验证记录
 
+## 道具与陷阱美术增量检查（2026-11-05）
+
+- `items_probe`、`item_lab_probe`、`gameplay_probe` 通过。道具探针共 58 项检查，新增确认铃铛破坏事件携带 `item_kind`，供表现层选择损坏素材。
+- `tools/test-presentation.ps1` 的 echo、visibility、presentation、props 四个探针通过。新增检查覆盖铃铛换帧尺寸稳定、损坏事件去重与消退、绘制不改动世界快照、道具栏图标切换及名称可见宽度。
+- 已检查实际渲染的 `build/props-art.png` 和 `build/props-hud.png`，包含两种拾取物、罐体滚动、铃铛摇摆与破损，以及陷阱待机、预警、攻击、冷却。
+- 联机探针暴露了准备顺序竞争：本地玩家尚未注册到房间快照时，脚本可能提前发送准备请求，随后跳过预期的选角步骤。`app_probe.gd` 现等待本地玩家出现在快照中再选角和准备，保留原有角色、道具和结果一致性断言。
+- 修正测试准备顺序后，`tools/test-app.ps1 -Players 4 -ItemsFixture -Latency 60 -Jitter 20 -Loss 3` 通过：本机四进程连续两局，所有端的道具事件和结果一致，确认结束帧最大位置误差 0 px。本次未重新导出 Windows 发行包。
+
+## 碰撞声效与粒子增量检查（2026-11-05）
+
+- `tools/test-gameplay.ps1 -Probes gameplay_probe,items_probe,ai_probe` 通过。Gameplay 共 336 项断言，新增检查覆盖首次碰撞事件、墙面／角色材质、接触方向、擦碰强度和普通推挤不发声。
+- `tools/test-presentation.ps1` 的 echo、visibility、presentation 三个探针通过。新增检查覆盖确认事件去重、声音变体类别、擦碰降幅、墙后静音、近处背后仅发声、受击者反馈、并发预算、粒子消退、关闭参数和结算后的事件忽略。
+- 检查了 `build/impact-wall.png`、`build/impact-body.png` 的实际渲染。粒子沿用场景光照和视野限制。
+- `tools/test-app.ps1 -Players 4 -Latency 60 -Jitter 20 -Loss 3` 通过：本机四进程、两局结果一致，确认结束帧最大位置误差 0 px。此结果不代表真实多机 Wi-Fi 已验收。
+- 6 个 OGG 可解码，长度为 0.46～0.94 秒，源音频峰值为 -1.2～-1.0 dB；原始音频未修改。主观音色、设备音量和网络确认延迟下的手感仍需真人试玩。
+- Windows 导出脚本新增两份 Kenney 许可的复制步骤，PowerShell 语法检查通过；本次未重新生成发行包。
+
+以下保留此前的玩法和流程验证记录。
+
 验证日期：2026-10-30。环境为 Windows、Godot 4.7.2、netfox 1.35.3、Rapier 0.36.0；图形检查使用 Compatibility / OpenGL、AMD Radeon RX 9070 XT。
 
 本文记录本次 Gameplay 与进入流程重构。旧版的 60°视野、直接冲刺、声波被角色吸收及跨波冷却已替换，旧测试结果不能作为这些新规则的验收证据。

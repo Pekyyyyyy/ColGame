@@ -6,6 +6,7 @@ var observer: PlayerActor
 var light: PointLight2D
 var listener: AudioListener2D
 var camera: Camera2D
+var collision_feedback: CollisionFeedback
 var waves: Array = []
 var seen: Dictionary = {}
 var _predicted_dash := 0
@@ -56,11 +57,16 @@ func initialize(game: ColGameMatch) -> void:
 	observer.view.material = unshaded
 	z_index = 2000
 	game.sound_event.connect(play_event)
+	collision_feedback = CollisionFeedback.new()
+	add_child(collision_feedback)
+	collision_feedback.initialize(self)
+	game.impact_event.connect(collision_feedback.play_event)
 	for kind in ["step", "dash", "charge", "death", "monster", "monster_step", "bell", "item_break", "item_kick"]:
 		_tones[kind] = make_tone(kind)
 
 func _process(delta: float) -> void:
 	if match_node.ended:
+		collision_feedback.clear()
 		camera.offset = Vector2.ZERO
 		waves.clear()
 		enemy_marks.clear()
@@ -70,6 +76,7 @@ func _process(delta: float) -> void:
 		return
 	var next_observer := match_node.observed_actor()
 	if next_observer != observer and is_instance_valid(next_observer):
+		collision_feedback.clear()
 		if is_instance_valid(observer):
 			observer.view.material = null
 		observer = next_observer

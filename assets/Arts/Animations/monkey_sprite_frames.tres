@@ -1,0 +1,193 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://b44lu4eywqgbs"]
+
+[ext_resource type="Texture2D" uid="uid://4y77vbakwkip" path="res://assets/Arts/猴子/猴子 基础图.PNG" id="1_mbphy"]
+[ext_resource type="Texture2D" uid="uid://gke2b2sx8pal" path="res://assets/Arts/猴子/猴子 蓄力.png" id="2_f32pk"]
+[ext_resource type="Texture2D" uid="uid://ctn31ctu6aeny" path="res://assets/Arts/猴子/猴子 待机 .PNG" id="2_whxp4"]
+[ext_resource type="Texture2D" uid="uid://dtvxldnlbnw2e" path="res://assets/Arts/猴子/猴子 冲撞.png" id="3_1ms0n"]
+[ext_resource type="Texture2D" uid="uid://jsmrrnvkxqpe" path="res://assets/Arts/猴子/猴子 走动.PNG" id="3_3u87y"]
+[ext_resource type="Texture2D" uid="uid://b25aq78p5n2nx" path="res://assets/Arts/猴子/猴子 落地晕倒.png" id="4_7yj4e"]
+[ext_resource type="Texture2D" uid="uid://8j6mihtmnks" path="res://assets/Arts/猴子/猴子 弹飞空中.png" id="6_vh1rb"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ltwx5"]
+atlas = ExtResource("1_mbphy")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_30o3q"]
+atlas = ExtResource("2_f32pk")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jkrmn"]
+atlas = ExtResource("2_f32pk")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i5aq2"]
+atlas = ExtResource("2_f32pk")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2v1uf"]
+atlas = ExtResource("2_f32pk")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ks4cd"]
+atlas = ExtResource("3_1ms0n")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gokmm"]
+atlas = ExtResource("4_7yj4e")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4hcdo"]
+atlas = ExtResource("4_7yj4e")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2trmb"]
+atlas = ExtResource("4_7yj4e")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r5y85"]
+atlas = ExtResource("4_7yj4e")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1mdqg"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l3a4w"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ndgwc"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lawn5"]
+atlas = ExtResource("2_whxp4")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0s0we"]
+atlas = ExtResource("6_vh1rb")
+region = Rect2(0, 0, 2048, 2048)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mbphy"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(2050, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_whxp4"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(0, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3u87y"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(4100, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pm0xo"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(6150, 0, 2050, 2052)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1wv1s"]
+atlas = ExtResource("3_3u87y")
+region = Rect2(8200, 0, 2050, 2052)
+
+[resource]
+resource_name = "猴子 SpriteFrames"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ltwx5")
+}],
+"loop": 0,
+"name": &"base",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_30o3q")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jkrmn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i5aq2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2v1uf")
+}],
+"loop": 1,
+"name": &"charge",
+"speed": 7.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ks4cd")
+}],
+"loop": 1,
+"name": &"dash",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gokmm")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4hcdo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2trmb")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r5y85")
+}],
+"loop": 1,
+"name": &"dead",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1mdqg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l3a4w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ndgwc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lawn5")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0s0we")
+}],
+"loop": 1,
+"name": &"launched",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mbphy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_whxp4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3u87y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pm0xo")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1wv1s")
+}],
+"loop": 0,
+"name": &"move",
+"speed": 8.0
+}]
+metadata/source_files = {
+&"base": "res://assets/Arts/猴子/猴子 基础图.PNG",
+&"idle": "res://assets/Arts/猴子/猴子 待机 .PNG",
+&"move": "res://assets/Arts/猴子/猴子 走动.PNG"
+}

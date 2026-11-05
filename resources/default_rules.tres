@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://bs1ekb516yeic" path="res://scripts/game/game_rules.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/actor_view.tscn" id="1_2g3o2"]
 [ext_resource type="Resource" path="res://resources/ai/default_bot_profile.tres" id="2_v7kq7"]
+[ext_resource type="Resource" path="res://resources/items/default_item_rules.tres" id="3_v7kq7"]
 
 [resource]
 script = ExtResource("1")
@@ -11,7 +12,6 @@ bounce = 0.3
 dash_ticks = 30
 dash_cooldown_ticks = 180
 rear_cone_degrees = 120.0
-view_cone_degrees = 100.0
 view_distance = 128.0
 elevated_view_distance = 350.0
 hearing_distance = 350.0

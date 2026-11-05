@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="AnimalLineup" format=3]
+[gd_resource type="Resource" script_class="AnimalLineup" format=3 uid="uid://bhqwa0emxyvqe"]
 
 [ext_resource type="Script" uid="uid://d3d7yh7rj4svm" path="res://scripts/presentation/animal_lineup.gd" id="1"]
 [ext_resource type="SpriteFrames" uid="uid://cubsgcfd2wdyn" path="res://assets/Arts/Animations/pig.tres" id="2"]

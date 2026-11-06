@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/ai/bot_tree.gd" id="1"]
 [ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://scripts/ai/leaves/patrol.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/ai/leaves/regroup.gd" id="13"]
 [ext_resource type="Script" path="res://scripts/ai/leaves/blind_attack.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/ai/leaves/disengage_nearby_threat.gd" id="15"]
 
 [node name="BotBehavior" type="Node"]
 script = ExtResource("1")
@@ -31,6 +32,9 @@ script = ExtResource("5")
 
 [node name="ReturnToZone" type="Node" parent="Priorities"]
 script = ExtResource("6")
+
+[node name="DisengageNearbyThreat" type="Node" parent="Priorities"]
+script = ExtResource("15")
 
 [node name="UsePlatform" type="Node" parent="Priorities"]
 script = ExtResource("7")

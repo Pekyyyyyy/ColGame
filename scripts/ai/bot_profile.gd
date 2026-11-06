@@ -39,6 +39,26 @@ enum Style { AUTO, PURSUIT, INTERCEPT, FLANK, KITE }
 ## 出手重试间隔时间步。60 时间步 = 1 秒。默认 24，即 0.4 秒；限制陪练再次尝试出手的频率，不替代角色冲撞冷却。
 @export var attack_retry_ticks := 24
 
+@export_group("对局节奏与脱战")
+## 交战意愿从这一秒开始，从开局值向后期值平滑过渡。
+@export_range(0.0, 240.0, 1.0) var conflict_ramp_start_seconds := 60.0
+## 到达这一秒后使用后期交战意愿。
+@export_range(0.0, 300.0, 1.0) var conflict_ramp_end_seconds := 150.0
+## 开局单次接触选择正面交战的概率；其余概率用于主动脱离。
+@export_range(0.0, 1.0, 0.01) var early_conflict_chance := 0.15
+## 时间曲线结束后单次接触选择正面交战的概率。
+@export_range(0.0, 1.0, 0.01) var late_conflict_chance := 0.8
+## 目标或新鲜声音线索进入这一距离时，才开始考虑脱战。单位：世界单位。
+@export_range(32.0, 320.0, 1.0) var nearby_threat_distance := 152.0
+## 主动脱离时希望与目标保持的距离。单位：世界单位。
+@export_range(64.0, 512.0, 1.0) var disengage_distance := 224.0
+## 一次主动脱离的最短持续时间步。
+@export_range(30, 300, 1) var disengage_ticks := 120
+## 同一目标失察多久后允许视为一次新接触并重新判断。单位：时间步。
+@export_range(10, 120, 1) var conflict_check_interval := 30
+## 脱离结束后，暂时不主动重新挑战同一目标。单位：时间步。
+@export_range(0, 600, 1) var same_target_cooldown_ticks := 180
+
 func reaction_ticks(slot: int) -> int:
 	var limits: Vector2i = [Vector2i(24, 36), Vector2i(12, 24), Vector2i(9, 15)][difficulty]
 	# Align delivery to a decision tick so the configured delay includes thinking.

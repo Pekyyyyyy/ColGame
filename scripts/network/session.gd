@@ -8,7 +8,7 @@ signal round_closed
 signal notice(message: String)
 
 const PORT := 24870
-const BUILD := "colgame-15/maps-2/platforms-3/ai-1.3-wander/items-2/room-animals-1/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-15/maps-2/platforms-3/ai-1.4-time-disengage/items-2/room-animals-1/netfox-1.35.3/rapier-0.36.0"
 const ANIMALS := preload("res://resources/animal_lineup.tres")
 const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()

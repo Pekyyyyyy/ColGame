@@ -65,7 +65,9 @@ func present(next_state: ActorState) -> void:
 		var frame := int(state.action_age_ticks * frames.get_animation_speed(animation) / 60.0)
 		if animation == &"charge":
 			frame = int(state.action_progress * count)
-		sprite.frame = frame % count if frames.get_animation_loop(animation) else mini(frame, count - 1)
+		# Death is a terminal pose regardless of the imported clip's loop flag.
+		var loops := frames.get_animation_loop(animation) and animation != &"dead"
+		sprite.frame = frame % count if loops else mini(frame, count - 1)
 
 
 func _draw() -> void:

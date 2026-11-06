@@ -11,6 +11,8 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var cooling: bool = ai.tick < ai.actor.cooldown_until
 	if target.height != ai.actor.height_layer:
 		ai.choose_goal(ai.point, "observe_other_height")
+	elif target.id == ai.disengage_target and ai.tick < ai.reengage_until:
+		ai.choose_goal(ai.navigation.cover_position(ai, target.position, ai.profile.disengage_distance), "disengage_cooldown")
 	elif cooling and (not pressure or ai.actor.cooldown_until - ai.tick > 60 or ai.tick < ai._miss_retreat_until):
 		var direction: Vector2 = -toward if distance < recovery_distance else toward.orthogonal() * ai.side
 		var location: Vector2 = ai.navigation.choose_step(ai, direction)

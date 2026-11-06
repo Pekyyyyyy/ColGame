@@ -6,6 +6,8 @@ static func attempt(ai, target: Dictionary, blind: bool) -> bool:
 		return false
 	if ai.tick < ai.regroup_until and not ai.self_defence():
 		return false
+	if target.id == ai.disengage_target and ai.tick < ai.reengage_until and not ai.self_defence():
+		return false
 	if target.get("action", -1) in [ActorState.Action.DASH, ActorState.Action.CLIMB]:
 		return false
 	var distance: float = ai.point.distance_to(target.position)

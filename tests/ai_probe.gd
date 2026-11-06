@@ -40,6 +40,9 @@ func brain_for(actor: PlayerActor) -> SimpleAI:
 	brain.start_tick = 0
 	brain.perception.reaction_override = 0 # Baseline fixtures isolate tactical rules.
 	brain.style = BotProfile.Style.PURSUIT
+	# Legacy combat probes isolate attack behavior from the match-time conflict curve.
+	brain.profile.early_conflict_chance = 1.0
+	brain.profile.late_conflict_chance = 1.0
 	return brain
 
 func _check_perception() -> void:
@@ -305,6 +308,7 @@ func _check_visual_trap_discovery() -> void:
 func _check_v13_contracts() -> void:
 	_check_reaction_and_evidence()
 	_check_regroup_and_budget()
+	_check_conflict_curve()
 	_check_monster_pressure()
 	_check_monster_spacing()
 
@@ -384,6 +388,26 @@ func _check_regroup_and_budget() -> void:
 		brain.gather(now)
 		verify(not brain.request_dash, "An opportunity was sampled again before 0.4 seconds")
 	verify(is_equal_approx(brain.profile.attack_probability(true, true), 0.15) and is_equal_approx(brain.profile.attack_probability(false, true), 0.15), "Blind chance incorrectly depends on the pressure stage")
+
+func _check_conflict_curve() -> void:
+	fresh()
+	var a := game.actors[0]
+	var b := game.actors[1]
+	var brain := brain_for(a)
+	brain.profile.early_conflict_chance = 0.15
+	brain.profile.late_conflict_chance = 0.8
+	brain.tick = 0
+	verify(is_equal_approx(brain.conflict_chance(), 0.15), "Opening conflict chance does not match the profile")
+	brain.tick = int(brain.profile.conflict_ramp_end_seconds * 60.0)
+	verify(is_equal_approx(brain.conflict_chance(), 0.8), "Late conflict chance does not match the profile")
+	brain.profile.early_conflict_chance = 0.0
+	brain.tick = 0
+	var movement := brain.gather(0)
+	verify(brain.decision == "disengage" and movement.length() > 0.0 and not brain.request_dash, "Early nearby threat did not trigger one disengage decision")
+	verify(brain.disengage_until > brain.tick and brain.reengage_until >= brain.disengage_until, "Disengage did not reserve its minimum duration and re-engage cooldown")
+	place(b, brain._disengage_goal)
+	brain.gather(6)
+	verify(brain.decision == "disengage", "An active disengage was canceled without a higher-priority threat")
 
 func _monster_sound(now: int, point: Vector2 = Vector2(700, 520), id: int = 2) -> Dictionary:
 	return {"actor": id, "position": point, "tick": now, "type": "step", "height": 0}

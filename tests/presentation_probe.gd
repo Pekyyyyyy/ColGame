@@ -283,6 +283,12 @@ func _check_animal_poses(pig: SpriteActorView, dog: SpriteActorView) -> void:
 	dog.present(state)
 	assert(pig.sprite.animation == &"dead" and pig.sprite.frame == 3)
 	assert(dog.sprite.animation == &"dead" and is_zero_approx(dog.sprite.rotation), "Imported death clip must keep its authored rotation")
+	var dead_loop := dog.sprite.sprite_frames.get_animation_loop(&"dead")
+	dog.sprite.sprite_frames.set_animation_loop(&"dead", true)
+	state.action_age_ticks = 1200
+	dog.present(state)
+	assert(dog.sprite.frame == dog.sprite.sprite_frames.get_frame_count(&"dead") - 1, "Dead animation reused an imported loop flag")
+	dog.sprite.sprite_frames.set_animation_loop(&"dead", dead_loop)
 	state.alive = true
 	state.action = ActorState.Action.IDLE
 	dog.present(state)

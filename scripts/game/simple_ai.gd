@@ -48,6 +48,13 @@ var _miss_regrouped := false
 var _miss_retreat_until := -1
 var _lost_since := -1
 var _attack_score := 0
+var disengage_until := -1
+var disengage_target := 0
+var reengage_until := -1
+var _disengage_goal := Vector2.ZERO
+var _conflict_target := 0
+var _conflict_target_last_seen := -1
+var _conflict_resolved := false
 
 func _init(owner_actor: PlayerActor, actors: Array[PlayerActor], owner_arena: ColGameArena) -> void:
 	actor = owner_actor
@@ -82,6 +89,7 @@ func gather(current_tick: int) -> Vector2:
 	rhythm = AIRhythm.sample(tick - actor.get_parent().start_tick)
 	perception.update(actor, _actors, arena, tick, profile)
 	_update_recovery()
+	_track_conflict_target()
 	if decision in ["search", "listen"]:
 		search_used += elapsed
 	if not perception.target.is_empty():
@@ -255,3 +263,70 @@ func zone_goal() -> Vector2:
 func hear(event: Dictionary) -> void:
 	if actor.death_tick < 0:
 		perception.hear(event, actor.actor_id)
+
+func conflict_chance() -> float:
+	var elapsed := maxf(0.0, (tick - actor.get_parent().start_tick) / 60.0)
+	var start := maxf(0.0, profile.conflict_ramp_start_seconds)
+	var end := maxf(start + 0.001, profile.conflict_ramp_end_seconds)
+	var blend := smoothstep(start, end, elapsed)
+	return lerpf(
+		clampf(profile.early_conflict_chance, 0.0, 1.0),
+		clampf(profile.late_conflict_chance, 0.0, 1.0),
+		blend
+	)
+
+func nearby_threat() -> Dictionary:
+	var target := perception.target
+	if not target.is_empty():
+		var same_height: bool = target.get("height", -1) in [-1, actor.height_layer]
+		if same_height and point.distance_to(target.position) <= profile.nearby_threat_distance:
+			return target
+	var clue := perception.selected
+	if clue.is_empty() or clue.id == actor.actor_id or tick - int(clue.tick) > profile.conflict_check_interval:
+		return {}
+	var clue_height: bool = clue.get("height", -1) in [-1, actor.height_layer]
+	if clue_height and point.distance_to(clue.position) <= profile.nearby_threat_distance:
+		return clue
+	return {}
+
+func try_disengage(target: Dictionary) -> bool:
+	if tick < disengage_until:
+		choose_goal(_disengage_goal, "disengage")
+		return true
+	if target.is_empty() or point.distance_to(target.position) > profile.nearby_threat_distance:
+		return false
+	var target_id := int(target.id)
+	if target_id != _conflict_target:
+		_conflict_target = target_id
+		_conflict_target_last_seen = tick
+		_conflict_resolved = false
+	else:
+		_conflict_target_last_seen = tick
+	if target_id == disengage_target and tick >= reengage_until:
+		disengage_target = 0
+		_conflict_resolved = false
+	if _conflict_resolved:
+		return false
+	# One contact samples one outcome. Repeated ticks cannot reroll into a fight.
+	_conflict_resolved = true
+	if random.randf() < conflict_chance():
+		return false
+	var escape := navigation.cover_position(self, target.position, profile.disengage_distance)
+	if escape.distance_to(point) < 32.0 or route_length(escape) == INF:
+		return false
+	disengage_target = target_id
+	disengage_until = tick + profile.disengage_ticks
+	reengage_until = disengage_until + profile.same_target_cooldown_ticks
+	_disengage_goal = escape
+	choose_goal(escape, "disengage")
+	return true
+
+func _track_conflict_target() -> void:
+	if _conflict_target == 0:
+		return
+	var visible := perception.target
+	if not visible.is_empty() and visible.id == _conflict_target and point.distance_to(visible.position) <= profile.disengage_distance + 48.0:
+		_conflict_target_last_seen = tick
+	elif tick - _conflict_target_last_seen >= profile.conflict_check_interval:
+		_conflict_target = 0
+		_conflict_resolved = false

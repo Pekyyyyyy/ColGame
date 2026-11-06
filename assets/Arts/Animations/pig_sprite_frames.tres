@@ -3,6 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://c7uxu6b5r0j7j" path="res://assets/Arts/猪/猪基础图.PNG" id="1_2txwc"]
 [ext_resource type="Texture2D" uid="uid://c17v025pq7aic" path="res://assets/Arts/猪/猪 蓄力.png" id="2_hmml5"]
 [ext_resource type="Texture2D" uid="uid://cy3kbkndeiafd" path="res://assets/Arts/猪/猪 冲撞.PNG" id="3_wvdbc"]
+[ext_resource type="Texture2D" uid="uid://bdjpf3iycwy4b" path="res://assets/Arts/猪/猪 落地晕倒.png" id="4_2txwc"]
 [ext_resource type="Texture2D" uid="uid://by3fcyayusx72" path="res://assets/Arts/猪/猪 待机.PNG" id="5_obxfo"]
 [ext_resource type="Texture2D" uid="uid://djbg871wbr3oa" path="res://assets/Arts/猪/猪 弹飞空中.PNG" id="6_7vage"]
 [ext_resource type="Texture2D" uid="uid://byg3jrjq6bn2c" path="res://assets/Arts/猪/猪 走动.PNG" id="7_sg4ff"]
@@ -31,27 +32,21 @@ region = Rect2(6150, 0, 2050, 2052)
 atlas = ExtResource("3_wvdbc")
 region = Rect2(0, 0, 2048, 2048)
 
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_wnh8b"]
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_4im3y"]
-atlas = SubResource("CompressedTexture2D_wnh8b")
-region = Rect2(0, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("4_2txwc")
+region = Rect2(0, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_w81yh"]
-atlas = SubResource("CompressedTexture2D_wnh8b")
-region = Rect2(256, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("4_2txwc")
+region = Rect2(2050, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_00iyv"]
-atlas = SubResource("CompressedTexture2D_wnh8b")
-region = Rect2(512, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("4_2txwc")
+region = Rect2(4100, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_nkmgg"]
-atlas = SubResource("CompressedTexture2D_wnh8b")
-region = Rect2(768, 0, 256, 256)
-filter_clip = true
+atlas = ExtResource("4_2txwc")
+region = Rect2(6150, 0, 2050, 2052)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7vage"]
 atlas = ExtResource("5_obxfo")

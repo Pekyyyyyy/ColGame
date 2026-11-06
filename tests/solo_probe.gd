@@ -75,6 +75,11 @@ func _click(control: Control, at := Vector2(0.5, 0.5)) -> void:
 
 func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	super._build_round(ids, number, layout)
+	for actor in game.actors:
+		if actor.command.brain:
+			# This fixture validates combat integration; the AI probe owns match-time pacing.
+			actor.command.brain.profile.early_conflict_chance = 1.0
+			actor.command.brain.profile.late_conflict_chance = 1.0
 	assert(not game.arena.layout.obstacle_polygons.is_empty(), "Solo entry did not use PCG")
 	if _rounds >= 2:
 		return

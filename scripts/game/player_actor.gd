@@ -1,4 +1,4 @@
-extends NetworkRigidBody2D
+extends TerrainKnockbackBody
 class_name PlayerActor
 
 const PALETTE := [Color("64e8cf"), Color("ffcc71"), Color("b5a2ff"), Color("ff8197"), Color("71b8ff"), Color("e5f58d"), Color("ef9fff"), Color("f49d6c")]
@@ -96,7 +96,9 @@ func enable_synchronization() -> void:
 	synchronizer.state_properties = [":physics_state", ":facing", ":dash_direction", ":dash_until", ":cooldown_until", ":applied_dash_sequence", ":death_tick", ":dash_count", ":action", ":action_start_tick", ":charge_until", ":charge_count", ":next_sound_tick", ":outside_since", ":height_layer", ":platform_index", ":ladder_side", ":transit_until", ":transit_from", ":transit_to", ":transit_height", ":transit_source_height", ":applied_interact_sequence", ":death_cause"]
 	synchronizer.state_properties.append_array([":held_item", ":preparing_item", ":item_until", ":applied_drop_sequence"])
 	synchronizer.input_properties = ["Input:movement", "Input:aim", "Input:dash_sequence", "Input:interact_sequence", "Input:drop_sequence"]
+	synchronizer.input_properties.append_array(["Input:supply_sequence", "Input:supply_camera", "Input:supply_point"])
 	synchronizer.state_properties.append_array([":impact_tick", ":impact_vector"])
+	synchronizer.state_properties.append_array(TERRAIN_STATE)
 	add_child(synchronizer)
 
 
@@ -127,6 +129,16 @@ func _rollback_tick(_delta: float, _tick: int, _fresh: bool) -> void:
 func _physics_rollback_tick(delta: float, tick: int) -> void:
 	before_step_position = direct_state.transform.origin
 	var alive := death_tick < 0
+	var grounded := transit_until < 0 and height_layer == 0 and (alive or death_cause == "玩家冲撞")
+	if step_terrain(get_parent().arena, delta, tick, rules.body_radius, rules.dash_speed, grounded):
+		_discard_action_requests()
+		charge_until = -1
+		if tick < dash_until:
+			finish_dash(tick)
+		_transition(ActorState.Action.MOVE if alive else ActorState.Action.DEAD, tick)
+		if vault_end < 0:
+			_set_collision(alive)
+		return
 	# A knocked-out body can slide against scenery, but immediately stops interacting with actors.
 	var coasting: bool = (not alive and transit_until < 0 and impact_tick == death_tick
 			and death_cause == "玩家冲撞" and tick - death_tick <= IMPACT_POSE_TICKS
@@ -268,6 +280,7 @@ func snapshot() -> ActorState:
 	result.position = direct_state.transform.origin
 	result.velocity = direct_state.linear_velocity
 	result.impact = impact_feedback(NetworkTime.tick)
+	result.vault_lift = vault_lift(NetworkTime.tick)
 	result.facing = facing
 	result.alive = not confirmed_dead
 	result.color = PALETTE[slot % PALETTE.size()]

@@ -14,6 +14,7 @@ const FIELDS := {
 		"art_faces_left": ["原画朝左"],
 	},
 	"res://scripts/items/field_item_rules.gd": {
+		"supply_cooldown": ["观战空投冷却"], "supply_scatter": ["空投散布半径"], "supply_flight": ["空投下落时间"],
 		"prepare_ticks": ["使用准备步数"], "drops_per_player": ["每名角色对应投放数"], "pickup_reach": ["拾取距离"],
 		"throw_speed": ["初投速度"], "kick_speed": ["击飞速度"], "deceleration": ["滚动减速度"],
 		"bounce_retention": ["反弹保速比例"], "can_radius": ["罐体半径"], "tail_ticks": ["停后发声步数"],
@@ -127,8 +128,11 @@ const FIELDS := {
 	},
 	"res://scripts/map/arena_layout.gd": {
 		"bounds": ["地图边界"],
+		"center_offset": ["可玩中心偏移"],
+		"spectator_cameras": ["观战机位与半径"], "camera_shadows": ["观战机位受遮挡"],
 		"obstacle_rects": ["矩形障碍列表"],
 		"obstacle_polygons": ["多边形障碍列表"],
+		"obstacle_flags": ["多边形地块标记"],
 		"platforms": ["高点平台列表"],
 		"traps": ["陷阱位置列表"],
 		"player_spawns": ["玩家出生点列表"],

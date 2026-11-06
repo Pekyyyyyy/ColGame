@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("2_nukr3")
-map_paths = PackedStringArray("res://resources/maps/prebuilt/05-corner-gravel.tres")
-labels = PackedStringArray("边角砾场")
+map_paths = PackedStringArray("res://resources/maps/prebuilt/05-corner-gravel.tres", "res://resources/maps/prebuilt/manual-01.json")
+labels = PackedStringArray("边角砾场", "手工场地 01")

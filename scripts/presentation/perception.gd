@@ -3,6 +3,7 @@ class_name LocalPerception
 ## Local presentation only. Lighting never changes physics or replication.
 var match_node: ColGameMatch
 var observer: PlayerActor
+var station_index := -1
 var light: PointLight2D
 var listener: AudioListener2D
 var camera: Camera2D
@@ -73,20 +74,13 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		set_process(false)
 		return
-	var next_observer := match_node.observed_actor()
-	if next_observer != observer and is_instance_valid(next_observer):
-		# Hold the last viewpoint for the first beat of the hit that eliminated it.
-		if is_instance_valid(observer) and observer.confirmed_dead and collision_feedback.focus_remaining() > 0:
+	if match_node.spectating():
+		if station_index < 0 and collision_feedback.focus_remaining() > 0:
 			return
-		collision_feedback.clear()
-		if is_instance_valid(observer):
-			observer.view.material = null
-		observer = next_observer
-		observer.view.material = material
-		waves.clear()
-		enemy_marks.clear()
-		bell_marks.clear()
-		_next_enemy_mark.clear()
+		if station_index != match_node.spectator_index:
+			_select_station(match_node.spectator_index)
+		queue_redraw()
+		return
 	if not is_instance_valid(observer):
 		return
 	light.global_position = observer.view.global_position
@@ -103,6 +97,52 @@ func _process(delta: float) -> void:
 		_predicted_dash = observer.charge_count
 		play_event({"id": "%d:charge:%d:%d" % [match_node.round_id, observer.actor_id, observer.applied_dash_sequence], "type": "charge", "actor": observer.actor_id, "position": observer.view.global_position, "intensity": 1.0, "tick": NetworkTime.tick})
 	_advance_echoes(delta)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not match_node or not match_node.spectating() or event.is_echo():
+		return
+	if InputMap.has_action("spectate") and event.is_action_pressed("spectate"):
+		var backwards: bool = event is InputEventWithModifiers and event.shift_pressed
+		match_node.spectator_index = posmod(match_node.spectator_index + (-1 if backwards else 1), match_node.arena.layout.camera_count())
+		_select_station(match_node.spectator_index)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and station_index >= 0:
+		var point: Vector2 = get_viewport().get_canvas_transform().affine_inverse() * event.position
+		match_node.local_actor().command.request_supply(station_index, point)
+		get_viewport().set_input_as_handled()
+
+func _select_station(index: int) -> void:
+	if is_instance_valid(observer):
+		observer.view.material = null
+	observer = null
+	station_index = index
+	collision_feedback.clear()
+	for child in get_children():
+		if child is AudioStreamPlayer2D:
+			child.stop()
+			child.queue_free()
+	waves.clear()
+	enemy_marks.clear()
+	bell_marks.clear()
+	_next_enemy_mark.clear()
+	var station := match_node.arena.layout.camera_at(index)
+	var origin := Vector2(station.x, station.y)
+	camera.global_position = origin
+	camera.offset = Vector2.ZERO
+	light.global_position = origin
+	light.global_rotation = 0
+	light.texture = _circle
+	light.texture_scale = station.z / 256.0
+	light.shadow_enabled = match_node.arena.layout.camera_shadows
+	light.shadow_item_cull_mask = 1
+	listener.global_position = origin
+	_fit_camera()
+	queue_redraw()
+
+func visible_from_view(point: Vector2) -> bool:
+	if station_index >= 0:
+		return match_node.arena.camera_sees(station_index, point)
+	return is_instance_valid(observer) and BotPerception.can_see(observer, match_node.arena, point, NetworkTime.tick)
 
 func _update_impact_camera(render_tick: float) -> void:
 	var progress := (render_tick - observer.impact_tick) * NetworkTime.ticktime / IMPACT_SHAKE_SECONDS
@@ -180,13 +220,22 @@ func _show_bell(wave, now: int) -> void:
 func _fit_camera() -> void:
 	var viewport_size := get_viewport_rect().size
 	var fit := minf(viewport_size.x / 960.0, viewport_size.y / 720.0) * CAMERA_ZOOM_MULTIPLIER
+	if station_index >= 0:
+		var radius := match_node.arena.layout.camera_at(station_index).z
+		fit = minf(viewport_size.x, viewport_size.y) / (2.0 * radius)
 	camera.zoom = Vector2.ONE * fit
 	camera.force_update_scroll()
 
 func play_event(event: Dictionary) -> void:
-	if seen.has(event.id) or not is_instance_valid(observer):
+	if seen.has(event.id):
 		return
 	seen[event.id] = true
+	if station_index >= 0:
+		if visible_from_view(event.position):
+			_play_audio(event)
+		return
+	if not is_instance_valid(observer):
+		return
 	if event.type in ["item_break", "item_kick"]:
 		var location := observer.view.global_position
 		if location.distance_to(event.position) <= 64.0 and match_node.arena.has_clear_sight(location, event.position):
@@ -286,7 +335,8 @@ func _cone_texture(degrees: float) -> ImageTexture:
 			var p := Vector2(x - 256, y - 256)
 			var radius := p.length()
 			var angle := absf(p.angle())
-			var intensity := clampf((256.0 - radius) / 40.0, 0.0, 1.0) * clampf((half_angle - angle) / 0.04, 0.0, 1.0)
+			var angular := 1.0 if degrees >= 360.0 else clampf((half_angle - angle) / 0.04, 0.0, 1.0)
+			var intensity := clampf((256.0 - radius) / 40.0, 0.0, 1.0) * angular
 			image.set_pixel(x, y, Color(intensity, intensity, intensity, 1.0))
 	return ImageTexture.create_from_image(image)
 

@@ -11,6 +11,13 @@ const WAVE_BOUNCES := 3
 @export_range(1, 6) var drops_per_player := 2
 ## 自动拾取距离。单位：世界单位，32 = 1 米。默认 28，即 0.875 米；空手且位于地面时生效，角色与道具之间须有通路。
 @export_range(12.0, 64.0) var pickup_reach := 28.0
+@export_group("观战空投")
+## 成功投放后每人的冷却时间，单位为秒。切换机位沿用同一冷却。
+@export_range(1.0, 60.0, 0.5) var supply_cooldown := 12.0
+## 落点在所选位置周围的最大随机偏移，单位为世界单位。32 世界单位为 1 米。
+@export_range(0, 96, 1) var supply_scatter := 32.0
+## 从投放到可拾取的时间，单位为秒。
+@export_range(0.1, 3.0, 0.1) var supply_flight := 0.6
 @export_group("使用准备")
 ## 使用准备时间步。60 步 = 1 秒。默认 18，即 0.3 秒；准备期间可瞄准，不能主动移动或冲撞，完成时仍存活才部署。
 @export_range(1, 180) var prepare_ticks := 18

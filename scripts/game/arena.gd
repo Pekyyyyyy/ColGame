@@ -8,7 +8,7 @@ var layout: ArenaLayout
 var bounds: Rect2:
 	get: return layout.bounds
 var center: Vector2:
-	get: return bounds.get_center()
+	get: return layout.center
 var obstacle_rects: Array[Rect2]:
 	get: return layout.obstacle_rects
 var platforms: Array[Rect2]:
@@ -42,8 +42,8 @@ func _ready() -> void:
 		_add_wall(rectangle, 9, 3)
 	for rectangle in obstacle_rects:
 		_add_wall(rectangle, 1, 1)
-	for polygon in layout.obstacle_polygons:
-		_add_polygon_wall(polygon)
+	for index in layout.obstacle_polygons.size():
+		_add_polygon_wall(layout.obstacle_polygons[index], index)
 	if high_points_enabled:
 		for platform in platforms:
 			# A solid base blocks ground movement. Upper occupants collide only
@@ -73,20 +73,22 @@ func _add_wall(rectangle: Rect2, layer: int, light_mask: int) -> void:
 		wall.add_child(occluder)
 	add_child(wall)
 
-func _add_polygon_wall(points: PackedVector2Array) -> void:
+func _add_polygon_wall(points: PackedVector2Array, index: int) -> void:
 	var wall := StaticBody2D.new()
 	wall.name = "Rock_%d" % get_child_count()
+	wall.set_meta(&"obstacle_kind", layout.obstacle_kind(index))
 	wall.collision_layer = 1
 	wall.collision_mask = 0
 	var collider := CollisionPolygon2D.new()
 	collider.polygon = points
 	wall.add_child(collider)
-	var occluder := LightOccluder2D.new()
-	var polygon := OccluderPolygon2D.new()
-	polygon.polygon = points
-	occluder.occluder = polygon
-	occluder.occluder_light_mask = 1
-	wall.add_child(occluder)
+	if layout.obstacle_blocks_sight(index):
+		var occluder := LightOccluder2D.new()
+		var polygon := OccluderPolygon2D.new()
+		polygon.polygon = points
+		occluder.occluder = polygon
+		occluder.occluder_light_mask = 1
+		wall.add_child(occluder)
 	add_child(wall)
 
 func spawn_position(slot: int) -> Vector2:
@@ -189,21 +191,62 @@ func has_clear_path(from: Vector2, to: Vector2, margin: float = 0.0, height: int
 			var bounds_to_check := platform if index == contact_platform else platform.grow(margin)
 			if segment_rect_fraction(from, to, bounds_to_check) >= 0:
 				return false
-	return has_clear_sight(from, to, margin)
+	return _clear_polygons(from, to, margin, false)
 
 func has_clear_sight(from: Vector2, to: Vector2, margin: float = 0.0, elevated: bool = false) -> bool:
 	# Platforms are raised floors, not acoustic/visual walls. Their ground-only
 	# body must not hide occupants from someone looking toward the deck.
 	if elevated:
 		return true
+	return _clear_polygons(from, to, margin, true)
+
+func _clear_polygons(from: Vector2, to: Vector2, margin: float, sight_only: bool, skip_low := false) -> bool:
 	var segment_box := Rect2(from, Vector2.ZERO).expand(to).grow(margin + 0.01)
 	for index in _polygons.size():
+		if (sight_only and not layout.obstacle_blocks_sight(index)) or (skip_low and layout.obstacle_kind(index) == ArenaLayout.ObstacleKind.LOW):
+			continue
 		if segment_box.intersects(_polygon_bounds[index]) and ArenaGeometry.segment_blocked(from, to, _polygons[index], margin):
 			return false
 	return true
 
 func can_land(point: Vector2, radius: float) -> bool:
 	return bounds.grow(-radius - 1).has_point(point) and has_clear_path(point, point, radius + 1)
+
+func camera_sees(index: int, point: Vector2) -> bool:
+	if index < 0 or index >= layout.camera_count() or not point.is_finite() or not bounds.has_point(point):
+		return false
+	var station := layout.camera_at(index)
+	var origin := Vector2(station.x, station.y)
+	return origin.distance_squared_to(point) <= station.z * station.z and (not layout.camera_shadows or has_clear_sight(origin, point))
+
+func vault_landing(origin: Vector2, motion: Vector2, radius: float) -> Vector2:
+	if layout.obstacle_flags.is_empty() or motion.length_squared() < 0.01:
+		return Vector2.INF
+	var end := origin + motion
+	var touches_low := false
+	for i in layout.obstacle_polygons.size():
+		if layout.obstacle_kind(i) != ArenaLayout.ObstacleKind.LOW or not _polygon_bounds[i].grow(radius + motion.length() + 1).has_point(origin):
+			continue
+		var polygon := _polygons[i]
+		if ArenaGeometry.segment_blocked(origin, end, polygon, radius + 0.5) and ArenaGeometry.point_distance(end, polygon) < ArenaGeometry.point_distance(origin, polygon):
+			touches_low = true
+			break
+	if not touches_low:
+		return Vector2.INF
+	# Check the whole swept circle against solid walls and platforms before taking off.
+	var step := motion.normalized() * maxf(4, radius * 0.5)
+	var inner := bounds.grow(-radius - 1)
+	while inner.has_point(end):
+		if can_land(end, radius):
+			if not _clear_polygons(origin, end, radius + 0.1, false, true):
+				return Vector2.INF
+			if high_points_enabled:
+				for platform in platforms:
+					if segment_rect_fraction(origin, end, platform.grow(radius)) >= 0:
+						return Vector2.INF
+			return end
+		end += step
+	return Vector2.INF
 
 static func segment_rect_fraction(from: Vector2, to: Vector2, rectangle: Rect2) -> float:
 	if rectangle.has_point(from):
@@ -224,8 +267,19 @@ func _draw() -> void:
 		draw_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color("20313a"))
 	for rectangle in obstacle_rects:
 		draw_rect(rectangle, Color("67828b"))
-	for polygon in layout.obstacle_polygons:
-		draw_colored_polygon(polygon, Color("67828b"))
+	for index in layout.obstacle_polygons.size():
+		var polygon := layout.obstacle_polygons[index]
+		var kind := layout.obstacle_kind(index)
+		var color := Color("67828b")
+		if kind == ArenaLayout.ObstacleKind.LOW:
+			color = Color("598764")
+		elif kind == ArenaLayout.ObstacleKind.HIGH:
+			color = Color("b59652")
+		draw_colored_polygon(polygon, color)
+		if kind != ArenaLayout.ObstacleKind.ROCK:
+			var outline := polygon.duplicate()
+			outline.append(polygon[0])
+			draw_polyline(outline, color.lightened(0.32), 2.0, true)
 	if high_points_enabled:
 		for index in platforms.size():
 			var platform := platforms[index]

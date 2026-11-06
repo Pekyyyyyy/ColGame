@@ -97,17 +97,9 @@ func begin(tick: int) -> void:
 		participant.synchronizer.visibility_filter.default_visibility = true
 		participant.synchronizer.visibility_filter.update_visibility()
 
-func observed_actor() -> PlayerActor:
+func spectating() -> bool:
 	var local := local_actor()
-	if local and not local.confirmed_dead:
-		return local
-	var living := actors.filter(func(actor): return not actor.confirmed_dead)
-	return living[spectator_index % living.size()] if not living.is_empty() else local
-
-func _unhandled_input(event: InputEvent) -> void:
-	if InputMap.has_action("spectate") and event.is_action_pressed("spectate"):
-		spectator_index += 1
-
+	return local != null and local.confirmed_dead and not ended
 
 func local_actor() -> PlayerActor:
 	for actor in actors:
@@ -185,6 +177,12 @@ func _resolve_contacts(tick: int) -> void:
 		if speed > 0.0:
 			var missing := maxf(0.0, speed - body.direct_state.linear_velocity.dot(direction))
 			body.direct_state.apply_central_impulse(direction * missing * body.mass)
+			if body is TerrainKnockbackBody and body.vault_end < 0 and (body is MonsterActor or body.height_layer == 0):
+				body.knockback_until = tick + maxi(PlayerActor.IMPACT_POSE_TICKS, rules.impact_recovery_ticks)
+				body.knockback_direction = direction
+	for actor in actors + monsters:
+		if tick <= actor.knockback_until:
+			_resolve_high_contact(actor, tick)
 	for death in world.collect_deaths(tick):
 		if not victims.has(death.victim):
 			victims[death.victim] = death
@@ -200,6 +198,31 @@ func _resolve_contacts(tick: int) -> void:
 		world.pending_events.append(event)
 	world.items.resolve(tick, item_dashes, death_times)
 	events[tick] = world.pending_events.duplicate(true)
+
+func _resolve_high_contact(actor: TerrainKnockbackBody, tick: int) -> void:
+	var state: PhysicsDirectBodyState2D = actor.direct_state
+	for index in state.get_contact_count():
+		var collider := state.get_contact_collider_object(index)
+		if not collider is StaticBody2D or collider.get_meta(&"obstacle_kind", -1) != ArenaLayout.ObstacleKind.HIGH:
+			continue
+		var normal := state.get_contact_local_normal(index).normalized()
+		var strength := -normal.dot(actor.knockback_direction)
+		if strength <= 0.01:
+			continue
+		actor.knockback_until = -1
+		state.linear_velocity = state.linear_velocity.slide(normal)
+		var id: int
+		if actor is PlayerActor:
+			actor.mark_impact(tick, normal * strength)
+			id = actor.actor_id
+		else:
+			id = -100 - (actor as MonsterActor).index
+		var cue := {"id": "%d:terrain_impact:%d:%d" % [round_id, id, tick], "actor": id, "tick": tick,
+			"type": "impact", "surface": "wall", "position": state.get_contact_collider_position(index),
+			"normal": normal, "slide": actor.knockback_direction.slide(normal), "intensity": strength,
+			"target": 0, "height": 0}
+		world.pending_events.append(cue)
+		break
 
 func _first_dash_contact(attacker: PlayerActor) -> Dictionary:
 	var hit := {}
@@ -284,10 +307,15 @@ func _after_simulation() -> void:
 	for tick in events.keys():
 		if tick < NetworkRollback.history_start:
 			events.erase(tick)
+	if ended:
+		return
 	if NetworkTime.tick != _last_status:
 		_last_status = NetworkTime.tick
 		var local := local_actor()
-		var observed := observed_actor()
+		if spectating():
+			status_changed.emit(spectator_status(local, NetworkTime.tick))
+			return
+		var observed := local
 		var platform_info := world.platform_status(observed, NetworkTime.tick)
 		var pad_time: float = platform_info.platform
 		var environment_interaction: String = platform_info.interaction
@@ -310,6 +338,13 @@ func _after_simulation() -> void:
 		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
 
 
+func spectator_status(local: PlayerActor, tick: int) -> Dictionary:
+	var record: Dictionary = world.frame.supply_users.get(local.actor_id, {})
+	return {"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - tick + start_tick) / 60),
+		"dead": true, "death_cause": local.death_cause, "station": spectator_index + 1, "station_count": arena.layout.camera_count(),
+		"supply_wait": maxf(0, (record.get("ready", 0) - tick) / 60.0),
+		"supply_period": rules.item_rules.supply_cooldown, "supply_note": record.get("note", "")}
+
 @rpc("authority", "call_local", "reliable")
 func _confirm_event(event: Dictionary) -> void:
 	if seen_events.has(event.id):
@@ -324,6 +359,14 @@ func _confirm_event(event: Dictionary) -> void:
 			if event.type == "death":
 				actor.confirmed_dead = true
 				actor.confirmed_death_tick = event.tick
+				if actor == local_actor():
+					var closest := INF
+					for i in arena.layout.camera_count():
+						var station := arena.layout.camera_at(i)
+						var distance := Vector2(station.x, station.y).distance_squared_to(event.position)
+						if distance < closest:
+							spectator_index = i
+							closest = distance
 	if event.type == "death":
 		death_records[event.actor] = {"cause": event.get("cause", "玩家冲撞"), "time": (event.tick - start_tick) / 60.0, "killers": event.killers}
 		for id in event.killers:
@@ -357,6 +400,7 @@ func _complete_round(result: Dictionary, final_states: Dictionary) -> void:
 		actor._capture_display()
 	world.frame.devices.clear()
 	world.frame.pickups.clear()
+	world.frame.airdrops.clear()
 	world.frame.waves.clear()
 	finished.emit(result)
 

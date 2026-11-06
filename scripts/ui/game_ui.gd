@@ -29,6 +29,8 @@ var cooldown: ProgressBar
 var item_label: Label
 var item_icon: TextureRect
 var item_hint: Label
+var item_heading: Label
+var skill_heading: Label
 var countdown_overlay: Control
 var countdown_number: Label
 var countdown_subtitle: Label
@@ -89,7 +91,9 @@ func _ready() -> void:
 	action_bar.add_theme_constant_override("separation", 8)
 	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(action_bar)
-	var item_content := _action_panel(action_bar, Vector2(246, 78), "道具 / ITEM")
+	var item_content := _action_panel(action_bar, Vector2(246, 78))
+	item_heading = _status_label(item_content, 11, RoomBoard.MUTED)
+	item_heading.text = "道具 / ITEM"
 	var item_row := HBoxContainer.new()
 	item_row.add_theme_constant_override("separation", 8)
 	item_content.add_child(item_row)
@@ -103,7 +107,9 @@ func _ready() -> void:
 	item_label = _status_label(item_row, 17)
 	item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_hint = _status_label(item_content, 12, RoomBoard.MUTED)
-	var skill_content := _action_panel(action_bar, Vector2(186, 78), "冲撞 / DASH")
+	var skill_content := _action_panel(action_bar, Vector2(186, 78))
+	skill_heading = _status_label(skill_content, 11, RoomBoard.MUTED)
+	skill_heading.text = "冲撞 / DASH"
 	skill_label = _status_label(skill_content, 17)
 	cooldown = ProgressBar.new()
 	cooldown.custom_minimum_size = Vector2(0, 7)
@@ -180,7 +186,7 @@ func _hud_box(fill: Color, border: Color) -> StyleBoxFlat:
 	style.content_margin_bottom = 0.0
 	return style
 
-func _action_panel(parent: Control, minimum: Vector2, title: String) -> VBoxContainer:
+func _action_panel(parent: Control, minimum: Vector2) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = minimum
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -195,7 +201,6 @@ func _action_panel(parent: Control, minimum: Vector2, title: String) -> VBoxCont
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_theme_constant_override("separation", 1)
 	margin.add_child(content)
-	_status_label(content, 11, RoomBoard.MUTED).text = title
 	return content
 
 func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> Label:
@@ -352,6 +357,8 @@ func show_room(snapshot: Dictionary) -> void:
 			item_label.text = "空手"
 			item_icon.hide()
 			item_hint.text = "靠近道具自动拾取"
+			item_heading.text = "道具 / ITEM"
+			skill_heading.text = "冲撞 / DASH"
 			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
 func show_status(data: Dictionary) -> void:
@@ -371,8 +378,26 @@ func show_status(data: Dictionary) -> void:
 		return
 	hud.show()
 	countdown_overlay.hide()
-	var observed_name: String = _room.get("players", {}).get(data.get("observer", 0), {}).get("name", "玩家")
-	hud.text = "%d / %d 存活    %02d:%02d    %s" % [data.alive, data.total, data.seconds / 60, data.seconds % 60, "观战 " + observed_name if data.dead else data.get("zone", "")]
+	hud.text = "%d / %d 存活    %02d:%02d" % [data.alive, data.total, data.seconds / 60, data.seconds % 60]
+	if data.dead:
+		var wait: float = data.get("supply_wait", 0.0)
+		hud.text += "    观战 · 摄像机 %d / %d" % [data.get("station", 1), data.get("station_count", 1)]
+		item_heading.text = "随机补给"
+		var note: String = data.get("supply_note", "")
+		item_label.text = "左键选择落点" if wait <= 0 else note
+		item_hint.text = note if wait <= 0 and not note.is_empty() else "存活玩家拾取后按 E 使用"
+		item_icon.hide()
+		skill_heading.text = "空投冷却"
+		skill_label.text = "就绪" if wait <= 0 else "剩余 %.1f 秒" % wait
+		skill_hint.text = "切换机位保留冷却"
+		cooldown.value = 1.0 - wait / maxf(0.1, data.get("supply_period", 12.0))
+		notice_label.text = "Tab 下一个机位 · Shift+Tab 上一个机位 · 左键投放随机补给 · Esc 退出"
+		if not _elimination_shown:
+			_show_elimination(data.get("death_cause", ""))
+		return
+	item_heading.text = "道具 / ITEM"
+	skill_heading.text = "冲撞 / DASH"
+	hud.text += "    " + data.get("zone", "")
 	if not data.get("pressure", "").is_empty():
 		hud.text += "    " + data.pressure
 	if data.get("outside", -1.0) >= 0:
@@ -382,16 +407,9 @@ func show_status(data: Dictionary) -> void:
 		hud.text += "\n高点剩余 %.1f 秒    %s" % [data.platform, interaction]
 	elif not interaction.is_empty():
 		hud.text += "\n" + interaction
-	if data.dead:
-		skill_label.text = "观战中"
-		skill_hint.text = "当前视角不可操作"
-		cooldown.value = 0.0
-		if not _elimination_shown:
-			_show_elimination(data.get("death_cause", ""))
-	else:
-		skill_label.text = "蓄力中" if data.get("charge", false) else "就绪" if data.cooldown >= 1.0 else "冷却"
-		skill_hint.text = "空格 · 蓄力中" if data.get("charge", false) else "空格 · 冲撞"
-		cooldown.value = data.cooldown
+	skill_label.text = "蓄力中" if data.get("charge", false) else "就绪" if data.cooldown >= 1.0 else "冷却"
+	skill_hint.text = "空格 · 蓄力中" if data.get("charge", false) else "空格 · 冲撞"
+	cooldown.value = data.cooldown
 	item_label.text = data.get("item_name", "空手")
 	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
 	item_icon.texture = WorldPropArt.texture(item_kind)

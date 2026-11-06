@@ -40,6 +40,17 @@ func _draw() -> void:
 	for pickup in world.frame.pickups:
 		draw_arc(pickup.position, 12, 0, TAU, 24, Color("7dada180"), 1, true)
 		Art.draw_item(self, pickup.kind, pickup.position)
+	for flight in world.frame.airdrops:
+		var remaining := clampf((flight.lands - tick) / float(flight.lands - flight.start), 0, 1)
+		var point: Vector2 = flight.position
+		draw_arc(point, 9 + remaining * 7, 0, TAU, 24, Color("b4ddd3"), 1.4, true)
+		var lift := Vector2.UP * 46.0 * remaining
+		draw_line(point + lift, point, Color("b4ddd377"), 1, true)
+		var canopy := point + lift + Vector2.UP * 26
+		draw_arc(canopy, 9.0, PI, TAU, 16, Color("c5eee3"), 2.0, true)
+		for side in [-1, 1]:
+			draw_line(canopy + Vector2.RIGHT * side * 9, point + lift + Vector2.UP * 13, Color("c5eee3"), 1.0, true)
+		Art.draw_item(self, flight.kind, point + lift)
 	for item in world.frame.devices:
 		var velocity: Vector2 = item.velocity
 		var tint := Color.WHITE

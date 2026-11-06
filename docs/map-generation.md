@@ -1,77 +1,40 @@
-# 预生成地图读取
+# 预生成地图与击退地块
 
-Godot 项目当前不再包含动态地图生成算法。运行时由 `MapLibraryGenerator` 从 `resources/maps/prebuilt/` 选择已经制作并验证的 `ArenaLayout`，再由房主把完整布局同步给所有客户端。
+房主在开局时从地图池抽取布局。当前池里有「边角砾场」和「手工场地 01」。首局按种子和局号随机选图，下一局避开上一张。房主应用房间开关后，同步完整布局和摘要。客户端据此创建碰撞、光照遮挡、导航、高台和玩法点位。
 
-## 目录约定
-
-| 路径 | 内容 |
+| 文件 | 用途 |
 | --- | --- |
-| `resources/maps/prebuilt/` | 所有预生成地图、预览和 MapGenerate 导出源文件 |
-| `resources/maps/prebuilt/*.tres` | 可由 Godot 直接加载的 `ArenaLayout` |
-| `resources/maps/prebuilt/manual-01.json` | MapGenerate 编辑器源文件，后续由专用读取器转换 |
-| `resources/maps/prebuilt/manual-01.png` | 位图预览，不参与玩法 |
-| `resources/maps/prebuilt/manual-01.svg` | 矢量预览，不参与玩法 |
-| `resources/maps/map_library_generator.tres` | 运行时地图图库与显示名称 |
+| `resources/maps/map_library_generator.tres` | `map_paths` 和 `labels` 按索引登记地图及其显示名称 |
+| `resources/maps/prebuilt/05-corner-gravel.tres` | 已制作好的岩块布局 |
+| `resources/maps/prebuilt/manual-01.json` | MapGenerate v1 手工地图，由 `scripts/map/map_generate_reader.gd` 读取 |
+| `resources/maps/prebuilt/default_arena.tres` | 固定测试模板 |
+| 同名 PNG、SVG | 地图预览 |
 
-`default_arena.tres` 保留为固定地图模板和测试基准。当前可运行图库包含 `05-corner-gravel.tres`。
+## 手工地图的转换
 
-## 运行时流程
+编辑器坐标按地图边长等比换算到 1152 × 1152 世界单位，即 36 米见方。读取器使用每块障碍的顶点轮廓，将伸出边界的部分裁掉，并保留地块类型和 `blocksSight` 标记。当前地图有 9 块绿色低障碍、13 块黄色高障碍，全部沿用编辑器设置的通视属性。两类地块均阻挡普通地面移动、道具滚动和声波，AI 寻路绕开这些地块。旧图的岩块沿用其原有行为。
 
-1. 房主调用 `MapLibraryGenerator.generate(context)`。
-2. 图库根据 `map_seed` 和局号选择一张 `ArenaLayout`。
-3. 按房间规则移除不需要的高台、陷阱和怪物点位。
-4. 布局通过 `ArenaLayout.validation_error(player_count)` 后进入加载流程。
-5. 房主同步完整布局，各客户端使用相同数据创建碰撞、导航、声波和玩法点位。
+`manual-01` 保留编辑器给出的 4 个出生点及两个高台的尺寸。为了让梯口和下台候选点可达，第一座高台向上微调 24 世界单位，第二座向左微调 16 世界单位。读取器从连通地面补足 8 个玩家出生点，并选取 2 个怪物出生点、4 个巡逻点和 4 个陷阱点。几何中心被地形占据时，缩圈和无目标游走使用最近的可达中心。房间关闭高台或环境玩法时，房主在本局布局副本中移除相应点位。
 
-生成器接口仍为 `ArenaGenerator.generate(context) -> ArenaLayout`。`MapLibraryGenerator` 是当前默认实现；如果后续增加 JSON 读取器，也应实现同一接口。
+## 观战机位
 
-## 地图数据格式
+手工地图的 `cameras` 按源文件顺序读入，每项的 `x`、`y` 和 `r` 与地形使用同一缩放比例。缺少单独的 `r` 时使用地图的 `cameraRadius`。`manual-01` 的 3 个机位各覆盖 345.6 世界单位半径，`obstaclesBlockCamera` 决定可遮挡视线的地块是否限制镜头观察和空投选点。
 
-`ArenaLayout` 的坐标单位是世界单位，32 世界单位等于 1 米。
+原生布局可在 `ArenaLayout.spectator_cameras` 中填写位置和半径，通过 `camera_shadows` 开关控制遮挡。「边角砾场」配有 3 个机位。没有机位的旧布局使用地图中心，半径为短边的 30%。
 
-| 字段 | 类型 | 用途 |
-| --- | --- | --- |
-| `bounds` | `Rect2` | 地图边界与安全区中心 |
-| `obstacle_polygons` | `Array[PackedVector2Array]` | 阻挡移动、视线和声波的多边形实体 |
-| `obstacle_rects` | `Array[Rect2]` | 阻挡移动、视线和声波的矩形障碍 |
-| `platforms` | `Array[Rect2]` | 高点平台、梯口和落点 |
-| `traps` | `Array[Vector2]` | 陷阱中心 |
-| `player_spawns` | `Array[Vector2]` | 玩家出生点，数量不能少于本局人数 |
-| `monster_spawns` | `Array[Vector2]` | 怪物出生点 |
-| `monster_patrol_points` | `Array[Vector2]` | 怪物巡逻与生成净空参考点 |
+## 撞击行为
 
-布局构建后只读。每局复制一次，生成器或源资源不能修改正在运行的布局。
+- 地面角色或怪物受到冲撞击退，在击退窗口内碰到绿色低障碍时，沿当前推力方向寻找远侧可落脚的位置。整条路径须避开高障碍、普通岩块、平台基座和地图边界。落点有效时，刚体位置逐步移至远侧，画面按抛物线抬高，落地后恢复地面碰撞。被淘汰角色的冲撞滑行也可以触发飞越。
+- 遇到黄色高障碍时，由实际物理接触截停法向速度，并在墙面播放一次撞击反馈。远侧没有安全落点时，绿色障碍也会挡住击退。普通走动和主动冲刺均按实体障碍结算。
+- 飞越起止步、起点、落点和击退方向参加回滚。布局摘要包含地块标记、可玩中心、机位和摄像机遮挡开关。当前协议使用格式 4，本地读取器也支持格式 2 和 3 的旧布局。联机各端须使用同一版本。
 
-## 新增预生成地图
+## 登记新地图
 
-目前需要把地图转换成 `.tres` 后放入 `resources/maps/prebuilt/`，再登记到 `map_library_generator.tres`：
-
-1. 把地图资源放入 `resources/maps/prebuilt/`。
-2. 在 `map_paths` 中添加 `res://resources/maps/prebuilt/<name>.tres`。
-3. 在 `labels` 的相同索引处添加显示名称。
-4. 运行 `map_library_probe`，确认地图对目标人数有效且玩法点位可达。
-5. 在多局流程中确认所有客户端使用相同布局摘要。
-
-图库多于一张时，根据种子和局号选择并避免连续两局重复。只有一张地图时允许连续使用。
-
-## MapGenerate 同步
-
-MapGenerate 导出的 PNG 和 SVG 是预览，JSON 是编辑器源文件。当前 `manual-01.json` 尚未直接加载，原因包括：
-
-- 编辑器使用 1000×1000 参考坐标，需要决定是否缩放到 Godot 世界尺寸。
-- 障碍轮廓可能伸出地图边界，需要在导入时裁切并重新验证。
-- `high` 和 `low` 障碍需要确定 Godot 的碰撞与遮挡语义。
-- MapGenerate 高台尺寸较小，而现有梯口和落点机制需要更大的平台范围。
-- JSON 只有 4 个出生点，但房间最多支持 8 名参与者。
-- JSON 没有陷阱、怪物出生点和巡逻点。
-
-后续读取器应读取项目内的 `resources/maps/prebuilt/*.json`，转换成 `ArenaLayout` 后再交给现有图库。导出后的游戏不能依赖项目外的 MapGenerate 目录。
-
-## 验证
+1. 把 `ArenaLayout` 的 `.tres` 或 MapGenerate v1 的 `.json` 放入 `resources/maps/prebuilt/`。
+2. 在 `map_library_generator.tres` 的 `map_paths` 中添加资源路径，在 `labels` 的对应索引填写名称。
+3. 重新运行项目，检查地图池、8 人点位可达性和真实击退。Windows 导出预设会随包附带此目录下的 JSON 源文件。
 
 ```powershell
-./tools/test-gameplay.ps1 -Probes map_library_probe,map_probe
-./tools/test-solo.ps1
+./tools/test-gameplay.ps1 -Probes map_library_probe,map_probe,terrain_probe
+./tools/test-app.ps1 -Players 4 -Latency 60 -Jitter 20 -Loss 3
 ```
-
-图库探针检查多张地图选择覆盖、8 人布局有效性、房间规则处理和玩法点位可达性。`map_probe` 继续验证布局资源隔离、网络数据往返、碰撞、导航、声波、生成失败和加载摘要一致性。

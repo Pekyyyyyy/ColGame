@@ -1,13 +1,12 @@
 # 预生成地图
 
-本目录用于集中保存已经制作完成的地图。Godot 运行时只读取可直接加载的 `ArenaLayout` 资源。
+运行时地图池登记在上一级的 `map_library_generator.tres`。
 
-| 文件 | 类型 | 用途 |
-| --- | --- | --- |
-| `05-corner-gravel.tres` | `ArenaLayout` | 当前地图图库使用的可运行地图 |
-| `default_arena.tres` | `ArenaLayout` | 固定地图模板与测试基准 |
-| `manual-01.json` | MapGenerate 源文件 | 待后续读取器接入的编辑器源数据 |
-| `manual-01.png` | 预览图 | 供查看，不参与碰撞和导航 |
-| `manual-01.svg` | 矢量预览 | 供查看和文档使用，不参与碰撞和导航 |
+| 文件 | 用途 |
+| --- | --- |
+| `05-corner-gravel.tres` | 地图池中的「边角砾场」 |
+| `manual-01.json` | 地图池中的「手工场地 01」，保留绿色低障碍和黄色高障碍 |
+| `manual-01.png`、`manual-01.svg` | 编辑器预览 |
+| `default_arena.tres` | 固定测试布局 |
 
-`manual-01.json` 目前尚未转换成 `ArenaLayout`。后续读取器需要处理坐标缩放、越界障碍裁切、高台尺寸、出生点数量和环境点位。
+更新 JSON 后重启对局程序即可读取新的布局。坐标换算、点位补全、击退飞越和地图登记步骤见[地图读取说明](../../../docs/map-generation.md)。

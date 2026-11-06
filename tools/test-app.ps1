@@ -29,7 +29,7 @@ try {
         if ($MapFixture) { $arguments += '--map-fixture' }
         if ($PlatformFixture) { $arguments += '--platform-fixture' }
         if ($ItemsFixture) { $arguments += '--items-fixture' }
-        if ($Screenshot -and $index -eq 0) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
+        if ($Screenshot -and ($index -eq 0 -or $ItemsFixture)) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
         $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
         if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
     }
@@ -52,6 +52,7 @@ try {
             if ($result.reports[$roundIndex].layout_hash -ne $baselineReports[$roundIndex].layout_hash -or $result.reports[$roundIndex].map_seed -ne $baselineReports[$roundIndex].map_seed) { throw 'Peers loaded different maps' }
             if ($PlatformFixture -and (($result.reports[$roundIndex].pads | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].pads | ConvertTo-Json -Compress))) { throw 'Peers disagree on platform timers' }
             if ($ItemsFixture -and (($result.reports[$roundIndex].item_events | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].item_events | ConvertTo-Json -Compress))) { throw 'Peers disagree on confirmed item events' }
+            if ($ItemsFixture -and (($result.reports[$roundIndex].spectator_supply | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].spectator_supply | ConvertTo-Json -Compress))) { throw 'Peers disagree on spectator supply' }
         }
         # A one-map library must repeat; dynamic generators and larger libraries must change.
         if ($baselineReports[0].map_count -ne 1 -and $result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }

@@ -51,10 +51,10 @@ func present(next_state: ActorState) -> void:
 			ActorState.Action.DEAD:
 				tilt = PI * 0.45
 	var impact := state.impact.length()
-	if impact > 0.3 and frames.has_animation(&"launched"):
+	if (impact > 0.3 or state.vault_lift > 0) and frames.has_animation(&"launched"):
 		animation = &"launched"
 	# Only the artwork lifts. The collider, sight cone and echo origin stay on the ground.
-	sprite.position = _rest_position + state.impact * 4.0 + Vector2.UP * (8.0 * impact)
+	sprite.position = _rest_position + state.impact * 4.0 + Vector2.UP * (8.0 * impact + state.vault_lift)
 	sprite.scale = _rest_scale * pose_scale * Vector2(1.0 + impact * 0.18, 1.0 - impact * 0.18)
 	var faces_right := sprite.flip_h if art_faces_left else not sprite.flip_h
 	sprite.rotation = tilt if faces_right else -tilt
@@ -71,7 +71,13 @@ func present(next_state: ActorState) -> void:
 
 
 func _draw() -> void:
-	if state == null or not state.alive:
+	if state == null:
+		return
+	if state.vault_lift > 0:
+		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.42))
+		draw_circle(Vector2.ZERO, state.radius, Color(0.04, 0.07, 0.08, 0.55), true, -1, true)
+		draw_set_transform(Vector2.ZERO)
+	if not state.alive:
 		return
 	var forward := state.facing.normalized()
 	var tip := Vector2(0, -6) + forward * (state.radius + 7.0)

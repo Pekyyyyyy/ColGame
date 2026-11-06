@@ -8,6 +8,12 @@ var interact_sequence: int = 0
 var dash_sequence: int = 0
 var drop_sequence := 0
 var _drop_requested := 0
+var supply_sequence := 0
+var supply_camera := 0
+var supply_point := Vector2.ZERO
+var _supply_requested := 0
+var _requested_camera := 0
+var _requested_point := Vector2.ZERO
 var enabled: bool = true
 var is_ai := false
 var brain: SimpleAI
@@ -25,6 +31,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if NetworkTime.tick < game_start_tick or not enabled or is_ai or not is_multiplayer_authority() or event.is_echo():
 		return
+	if (get_parent() as PlayerActor).confirmed_dead:
+		return
 	if event.is_action_pressed("interact"):
 		_interact_requested += 1
 	elif event.is_action_pressed("dash"):
@@ -32,6 +40,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif InputMap.has_action("drop_item") and event.is_action_pressed("drop_item"):
 		_drop_requested += 1
 
+
+func request_supply(camera: int, point: Vector2) -> void:
+	if not enabled or is_ai or not is_multiplayer_authority() or not (get_parent() as PlayerActor).confirmed_dead:
+		return
+	_supply_requested += 1
+	_requested_camera = camera
+	_requested_point = point
 
 func _gather(_delta: float, tick: int) -> void:
 	if not is_multiplayer_authority():
@@ -65,6 +80,9 @@ func _gather(_delta: float, tick: int) -> void:
 	dash_sequence = _requested_sequence
 	interact_sequence = _interact_requested
 	drop_sequence = _drop_requested
+	supply_sequence = _supply_requested
+	supply_camera = _requested_camera
+	supply_point = _requested_point
 
 
 func _exit_tree() -> void:

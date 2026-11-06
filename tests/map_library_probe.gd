@@ -13,11 +13,24 @@ func _ready() -> void:
 	var library = load(LIBRARY_PATH)
 	assert(library != null, "Map library resource failed to load")
 	var map_count: int = library.map_paths.size()
-	assert(map_count >= 1 and library.labels.size() == map_count, "Map library labels do not match its candidates")
-	for path in library.map_paths:
-		var source := load(path) as ArenaLayout
+	assert(map_count >= 2 and library.labels.size() == map_count, "Map library must include the updated pool")
+	for index in map_count:
+		var path: String = library.map_paths[index]
+		var source: ArenaLayout = library.layout_at(index)
 		assert(source != null, "Candidate failed to load: " + path)
 		assert(source.validation_error(8).is_empty(), "Candidate is invalid for eight players: " + path)
+		assert(source.camera_count() == 3 and ArenaLayout.from_data(source.to_data()).spectator_cameras == source.spectator_cameras)
+		if path.ends_with("manual-01.json"):
+			assert(source.camera_at(0).is_equal_approx(Vector3(361, 183, 300) * 1.152) and source.camera_at(2).is_equal_approx(Vector3(260, 731, 300) * 1.152) and not source.camera_shadows)
+			var old := source.to_data()
+			old.version = 3
+			old.erase("spectator_cameras")
+			old.erase("camera_shadows")
+			var legacy := ArenaLayout.from_data(old)
+			assert(legacy.camera_count() == 1 and Vector2(legacy.camera_at(0).x, legacy.camera_at(0).y) == legacy.center)
+			assert(source.obstacle_polygons.size() == 22 and source.obstacle_flags.count(ArenaLayout.ObstacleKind.LOW) == 9 and source.obstacle_flags.count(ArenaLayout.ObstacleKind.HIGH) == 13, "Editor geometry or terrain classification changed")
+			assert(source.platforms.size() == 2 and source.player_spawns.size() == 8, "Editor gameplay markers were not completed")
+			assert(ArenaLayout.from_data(source.to_data()).fingerprint() == source.fingerprint(), "Editor map lost terrain in transit")
 		var grid := ArenaGrid.new(source, 14.0)
 		grid.flood(source.player_spawns[0])
 		for point in _required_points(source):
@@ -62,7 +75,7 @@ func _required_points(layout: ArenaLayout) -> Array[Vector2]:
 	points.append_array(layout.monster_spawns)
 	points.append_array(layout.monster_patrol_points)
 	points.append_array(layout.traps)
-	points.append(layout.bounds.get_center())
+	points.append(layout.center)
 	for index in layout.platforms.size():
 		points.append_array(layout.landing_positions(index, 0))
 		for side in 2:

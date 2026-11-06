@@ -46,7 +46,7 @@ func _collect_pickups() -> void:
 		if user.death_tick >= 0:
 			continue
 		var point: Vector2 = user.direct_state.transform.origin
-		var can_collect := user.held_item == K.EMPTY and user.height_layer == 0 and user.transit_until < 0 and user.item_until < 0
+		var can_collect := user.held_item == K.EMPTY and user.height_layer == 0 and user.transit_until < 0 and user.item_until < 0 and user.vault_end < 0
 		var nearest := -1
 		var nearest_sq := INF
 		for index in world.frame.pickups.size():
@@ -134,6 +134,7 @@ func advance(tick: int, delta: float) -> void:
 			item.expires = tick + rules.tail_ticks
 
 func resolve(tick: int, dashes: Array, deaths: Dictionary) -> void:
+	preload("res://scripts/items/spectator_supplies.gd").resolve(world, tick)
 	_collect_pickups()
 	for item in world.frame.devices.duplicate():
 		if _monster_hit(item):

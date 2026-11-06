@@ -150,7 +150,7 @@ func _check_sampling() -> void:
 	var library: MapLibraryGenerator = load("res://resources/maps/map_library_generator.tres")
 	var routes := 0
 	for map_index in library.map_paths.size():
-		layout = load(library.map_paths[map_index]) as ArenaLayout
+		layout = library.layout_at(map_index)
 		verify(layout != null and layout.validation_error(8).is_empty(), "Wander map fixture is invalid")
 		arena.configure(layout, true)
 		arena.prepare_navigation(14)

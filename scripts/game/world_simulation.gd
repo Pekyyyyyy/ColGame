@@ -5,7 +5,7 @@ class_name WorldSimulation
 
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 var game: Node2D
-var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": [], "pickups": [], "devices": [], "next_item_id": -1000}
+var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": [], "pickups": [], "devices": [], "next_item_id": -1000, "airdrops": [], "supply_users": {}}
 var items := FieldItems.new()
 var props: WorldProps
 var synchronizer: RollbackSynchronizer

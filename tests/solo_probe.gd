@@ -90,16 +90,19 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	game.finished.connect(_result)
 	_distances.clear()
 	_previous.clear()
+	var lane := preload("res://tests/fixtures/dash_lane.gd").center(game.arena)
 	for actor in game.actors:
 		var sprite := (actor.view as SpriteActorView).sprite
 		var index := 2 if actor.actor_id == 1 else 0 if actor.actor_id == -1 else actor.slot % Session.ANIMALS.frames.size()
 		assert(sprite.sprite_frames == Session.ANIMALS.frames[index], "Wrong animal in slot %d" % actor.slot)
 		if actor.actor_id == 1:
-			actor.position = game.arena.center + Vector2(50, 0)
+			actor.position = lane + Vector2(50, 0)
 			actor.facing = Vector2.RIGHT
+			actor.command.aim = Vector2.RIGHT
 		if actor.actor_id == -1:
-			actor.position = game.arena.center - Vector2(50, 0)
+			actor.position = lane - Vector2(50, 0)
 			actor.facing = Vector2.RIGHT
+			actor.command.aim = Vector2.RIGHT
 		if actor.command.is_ai:
 			assert(actor.command.get_multiplayer_authority() == 1 and actor.command.brain != null)
 			var dash_event := InputEventAction.new()

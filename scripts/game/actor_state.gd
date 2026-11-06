@@ -8,6 +8,7 @@ var actor_id: int
 var position: Vector2
 var velocity: Vector2
 var impact := Vector2.ZERO
+var vault_lift := 0.0
 var facing: Vector2
 var action: Action
 var action_start_tick: int

@@ -37,13 +37,15 @@ func initialize(owner_perception: LocalPerception) -> void:
 
 func play_event(event: Dictionary) -> void:
 	var observer := perception.observer
-	if perception.match_node.ended or not is_instance_valid(observer) or _seen.has(event.id):
+	if perception.match_node.ended or (perception.station_index < 0 and not is_instance_valid(observer)) or _seen.has(event.id):
 		return
 	_seen[event.id] = true
-	var involved: bool = event.actor == observer.actor_id or event.get("target", 0) == observer.actor_id
+	var involved: bool = is_instance_valid(observer) and (event.actor == observer.actor_id or event.get("target", 0) == observer.actor_id)
 	var point: Vector2 = event.position
 	var visible_now := _visible(point)
 	if not involved and not visible_now:
+		if perception.station_index >= 0:
+			return
 		var listener := observer.view.global_position
 		if listener.distance_to(point) > NEARBY_DISTANCE or observer.height_layer != event.get("height", 0):
 			return
@@ -87,7 +89,7 @@ func _play_sound(event: Dictionary) -> void:
 	voice.volume_db = volume
 	voice.pitch_scale = rng.randf_range(0.95, 1.05) * lerpf(1.06, 0.97, strength)
 	voice.play()
-	if event.surface == "body" and event.get("target", 0) != 0 and voice.global_position.distance_to(perception.observer.view.global_position) < voice.max_distance:
+	if event.surface == "body" and event.get("target", 0) != 0 and voice.global_position.distance_to(perception.listener.global_position) < voice.max_distance:
 		_heard_body_tick[event.target] = event.tick
 
 func heard_knockout(event: Dictionary) -> bool:
@@ -106,7 +108,7 @@ func _available_voice(volume: float) -> AudioStreamPlayer2D:
 	return quietest
 
 func _visible(point: Vector2) -> bool:
-	return BotPerception.can_see(perception.observer, perception.match_node.arena, point, NetworkTime.tick)
+	return perception.visible_from_view(point)
 
 func focus_remaining() -> float:
 	var time := 0.0
@@ -132,7 +134,7 @@ func _process(delta: float) -> void:
 	for i in range(bursts.size() - 1, -1, -1):
 		var burst := bursts[i]
 		burst.age += delta
-		if burst.age >= Burst.LIFETIME or not is_instance_valid(perception.observer):
+		if burst.age >= Burst.LIFETIME or (perception.station_index < 0 and not is_instance_valid(perception.observer)):
 			_retire(i)
 			continue
 		burst.visible = burst.involved or _visible(burst.contact)

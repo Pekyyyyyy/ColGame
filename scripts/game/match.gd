@@ -30,7 +30,7 @@ func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout 
 	PhysicsServer2D.space_set_active(get_world_2d().space, false)
 	arena = ColGameArena.new()
 	# Direct gameplay fixtures can still use the authored map without a session.
-	arena.configure(map_layout if map_layout else preload("res://resources/maps/default_arena.tres"), rules.high_points_enabled)
+	arena.configure(map_layout if map_layout else preload("res://resources/maps/prebuilt/default_arena.tres"), rules.high_points_enabled)
 	add_child(arena)
 	arena.prepare_navigation(maxf(rules.body_radius, 14.0) if rules.environment_enabled else rules.body_radius)
 	for index in ids.size():

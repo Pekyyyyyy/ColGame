@@ -1,6 +1,6 @@
 param(
     [string]$Godot = '',
-    [string[]]$Probes = @('physics_probe', 'gameplay_probe', 'platform_probe', 'rules_probe', 'action_probe', 'items_probe', 'item_lab_probe', 'map_probe', 'map_library_probe', 'pcg_probe', 'ai_probe', 'wander_probe')
+    [string[]]$Probes = @('physics_probe', 'gameplay_probe', 'platform_probe', 'rules_probe', 'action_probe', 'items_probe', 'item_lab_probe', 'map_probe', 'map_library_probe', 'ai_probe', 'wander_probe')
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'godot-path.ps1')

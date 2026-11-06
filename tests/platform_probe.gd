@@ -178,7 +178,7 @@ func _replay_transit(actor: PlayerActor) -> Array:
 	return result
 
 func _check_landing_geometry() -> void:
-	var layout := preload("res://resources/maps/default_arena.tres").duplicate(true) as ArenaLayout
+	var layout := preload("res://resources/maps/prebuilt/default_arena.tres").duplicate(true) as ArenaLayout
 	layout.platforms[0] = Rect2(384, 20, 128, 128)
 	layout.obstacle_rects.append(Rect2(390, 172, 28, 32))
 	layout.obstacle_rects.append(Rect2(384, 210, 128, 160))

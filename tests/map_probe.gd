@@ -114,7 +114,7 @@ func _check_session() -> void:
 	Session.start_solo("Map probe")
 	Session.start_round()
 	assert(Session.phase == "lobby" and received.is_empty(), "Failed generation entered loading")
-	generator.template = load("res://resources/maps/default_arena.tres")
+	generator.template = load("res://resources/maps/prebuilt/default_arena.tres")
 	Session.start_round()
 	assert(Session.phase == "loading" and received.size() == 1 and Session.round_seed == 987)
 	Session.round_loaded(Session.round_id - 1, received[-1].fingerprint())

@@ -1,9 +1,9 @@
 extends Node2D
-## Repeatable CPU workload, not a frame-rate claim: eight live bots, PCG geometry,
+## Repeatable CPU workload, not a frame-rate claim: eight live bots, prebuilt geometry,
 ## all sound contacts retained, physics and one extra world rollback per tick.
 
 func _ready() -> void:
-	var generator: CaveArenaGenerator = load("res://resources/maps/default_generator.tres").duplicate(true)
+	var library: MapLibraryGenerator = load("res://resources/maps/map_library_generator.tres").duplicate(true)
 	var layout: ArenaLayout
 	var fixture := ""
 	for argument in OS.get_cmdline_user_args():
@@ -12,7 +12,7 @@ func _ready() -> void:
 	if not fixture.is_empty() and FileAccess.file_exists(fixture):
 		layout = ArenaLayout.from_data(bytes_to_var(FileAccess.get_file_as_bytes(fixture)))
 	else:
-		layout = generator.generate(ArenaGenerationContext.new(20261030, 1, 8, Session.DEFAULT_SETTINGS))
+		layout = library.generate(ArenaGenerationContext.new(20261030, 1, 8, Session.DEFAULT_SETTINGS))
 		if not fixture.is_empty() and layout != null:
 			var file := FileAccess.open(fixture, FileAccess.WRITE)
 			file.store_buffer(var_to_bytes(layout.to_data()))

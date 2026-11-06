@@ -14,14 +14,13 @@ func _ready() -> void:
 	assert(library != null, "Map library resource failed to load")
 	var map_count: int = library.map_paths.size()
 	assert(map_count >= 1 and library.labels.size() == map_count, "Map library labels do not match its candidates")
-	var verifier := CaveArenaGenerator.new()
 	for path in library.map_paths:
 		var source := load(path) as ArenaLayout
 		assert(source != null, "Candidate failed to load: " + path)
 		assert(source.validation_error(8).is_empty(), "Candidate is invalid for eight players: " + path)
 		var grid := ArenaGrid.new(source, 14.0)
 		grid.flood(source.player_spawns[0])
-		for point in verifier._required_points(source):
+		for point in _required_points(source):
 			assert(grid.is_reached(point), "Candidate has an unreachable gameplay point: " + path)
 
 	var selected: Dictionary = {}
@@ -56,3 +55,16 @@ func _ready() -> void:
 		file.store_string(JSON.stringify(report, "  ", true))
 	print("MAP LIBRARY PASS: valid candidates, complete selection coverage, room settings applied")
 	get_tree().quit()
+
+func _required_points(layout: ArenaLayout) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	points.append_array(layout.player_spawns)
+	points.append_array(layout.monster_spawns)
+	points.append_array(layout.monster_patrol_points)
+	points.append_array(layout.traps)
+	points.append(layout.bounds.get_center())
+	for index in layout.platforms.size():
+		points.append_array(layout.landing_positions(index, 0))
+		for side in 2:
+			points.append(layout.ladder_position(index, side))
+	return points

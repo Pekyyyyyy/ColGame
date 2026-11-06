@@ -1,5 +1,13 @@
 # 验证记录
 
+## 预生成地图整理（2026-11-06）
+
+- Godot 项目内的动态洞穴生成算法、生成参数、批量构建工具和 PCG 专属探针已移除。
+- `MapLibraryGenerator`、`ArenaGenerator` 接口、`ArenaLayout`、导航网格与几何查询保留为地图读取和运行时消费层。
+- 可运行地图统一移动到 `resources/maps/prebuilt/`；MapGenerate 的 `manual-01` JSON、PNG、SVG 已复制到同目录，等待后续读取器接入。
+- `map_library_probe`、`map_probe`、`wander_probe`、`performance_probe` 和完整离线 `solo_probe` 通过。
+- 表现层 `echo_probe`、`visibility_probe`、`presentation_probe` 和 `props_probe` 通过。
+
 ## 道具与陷阱美术增量检查（2026-11-05）
 
 - `items_probe`、`item_lab_probe`、`gameplay_probe` 通过。道具探针共 58 项检查，新增确认铃铛破坏事件携带 `item_kind`，供表现层选择损坏素材。

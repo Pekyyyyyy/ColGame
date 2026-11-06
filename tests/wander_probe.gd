@@ -147,23 +147,23 @@ func _check_sampling() -> void:
 		var goal := AIWander.update(state, arena, arena.center, rules, 210 * 60, 0, seed, 14)
 		verify(goal.distance_to(arena.center) <= rules.safe_radius(210 * 60 + AIWander.LEG_TICKS), "A wander goal crosses the predicted shrinking circle")
 	rules.zone_enabled = false
-	var generator: CaveArenaGenerator = load("res://resources/maps/default_generator.tres").duplicate(true)
+	var library: MapLibraryGenerator = load("res://resources/maps/map_library_generator.tres")
 	var routes := 0
-	for seed in range(20261030, 20261035):
-		layout = generator.generate(ArenaGenerationContext.new(seed, 1, 8, Session.DEFAULT_SETTINGS))
-		verify(layout != null, "Wander map fixture failed generation")
+	for map_index in library.map_paths.size():
+		layout = load(library.map_paths[map_index]) as ArenaLayout
+		verify(layout != null and layout.validation_error(8).is_empty(), "Wander map fixture is invalid")
 		arena.configure(layout, true)
 		arena.prepare_navigation(14)
 		for index in layout.player_spawns.size():
 			origin = layout.player_spawns[index]
 			var state := AIWander.initial(origin)
-			var goal := AIWander.update(state, arena, origin, rules, 0, 0, seed + index * 8191, 14)
-			verify(not state.waiting, "PCG spawn failed to find any wander route")
+			var goal := AIWander.update(state, arena, origin, rules, 0, 0, map_index * 104729 + index * 8191, 14)
+			verify(not state.waiting, "Prebuilt map spawn failed to find any wander route")
 			var path := PackedVector2Array([origin, goal]) if arena.has_clear_path(origin, goal, 16) else arena.find_path(origin, goal)
 			var from := origin
 			for point in path:
 				verify(arena.has_clear_path(from, point, 16), "Wander route cuts through a rock, wall or platform")
 				from = point
 			routes += 1
-	print("WANDER MAPS: ", routes, " routes over 5 PCG seeds")
+	print("WANDER MAPS: ", routes, " routes over ", library.map_paths.size(), " prebuilt maps")
 	arena.free()

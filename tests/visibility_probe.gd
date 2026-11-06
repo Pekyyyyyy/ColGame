@@ -7,7 +7,7 @@ func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
 	game = ColGameMatch.new()
 	add_child(game)
-	var layout: ArenaLayout = preload("res://resources/maps/default_arena.tres").duplicate(true)
+	var layout: ArenaLayout = preload("res://resources/maps/prebuilt/default_arena.tres").duplicate(true)
 	var trap := Vector2(833, 320)
 	layout.traps.assign([trap])
 	game.build([1, 2, 3, 4, 5, 6], 1, false, layout)

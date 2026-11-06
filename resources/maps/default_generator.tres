@@ -1,8 +1,0 @@
-[gd_resource type="Resource" script_class="CaveArenaGenerator" load_steps=3 format=3]
-
-[ext_resource type="Script" path="res://scripts/map/cave_arena_generator.gd" id="1"]
-[ext_resource type="Resource" path="res://resources/maps/cave_parameters.tres" id="2"]
-
-[resource]
-script = ExtResource("1")
-parameters = ExtResource("2")

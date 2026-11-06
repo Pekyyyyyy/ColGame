@@ -1,10 +1,8 @@
 [gd_resource type="Resource" script_class="MapLibraryGenerator" format=3]
 
-[ext_resource type="Script" path="res://scripts/map/arena_layout.gd" id="1_gvqlq"]
 [ext_resource type="Script" path="res://scripts/map/map_library_generator.gd" id="2_nukr3"]
-[ext_resource type="Resource" path="res://resources/maps/default_arena.tres" id="3_qx4wg"]
 
 [resource]
 script = ExtResource("2_nukr3")
-map_paths = PackedStringArray("res://resources/maps/candidates/05-corner-gravel.tres")
+map_paths = PackedStringArray("res://resources/maps/prebuilt/05-corner-gravel.tres")
 labels = PackedStringArray("边角砾场")

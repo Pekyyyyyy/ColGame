@@ -19,6 +19,7 @@ var _platform_fixture := false
 var _items_fixture := false
 var _supply_attempts := 0
 var _seen_supply: Dictionary = {}
+var _saw_final_flight := false
 var _platform_seen: Dictionary = {}
 
 func _ready() -> void:
@@ -98,6 +99,7 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	super._build_round(ids, number, layout)
 	_supply_attempts = 0
 	_seen_supply.clear()
+	_saw_final_flight = false
 	for participant in game.actors:
 		if participant.actor_id > 1:
 			assert((participant.view as SpriteActorView).sprite.sprite_frames == Session.ANIMALS.frames[3], "Remote animal choice did not reach match: roster=%s selected=%s expected=%s" % [Session.roster.get(participant.actor_id, {}), (participant.view as SpriteActorView).sprite.sprite_frames.resource_path, Session.ANIMALS.frames[3].resource_path])
@@ -212,6 +214,9 @@ func _capture_game() -> void:
 	get_viewport().get_texture().get_image().save_png("res://build/game.png")
 
 func _result(result: Dictionary) -> void:
+	if expected_players == 2 and _ai_count == 0 and not _saw_final_flight:
+		_fail("duel reached the results screen before showing the final knockout")
+		return
 	var item_events: Array = []
 	var supply: Array = []
 	if _items_fixture:
@@ -297,6 +302,10 @@ func _quit() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	if is_instance_valid(game) and game.actors.size() == 2:
+		var victim := game.actors[1]
+		# A predicting client may already have shown the flight before the reliable result arrives.
+		_saw_final_flight = _saw_final_flight or (victim.death_tick >= 0 and victim.air_lift(NetworkTime.tick) > 0)
 	if _items_fixture and is_instance_valid(game) and not game.ended:
 		for flight in game.world.frame.airdrops:
 			if flight.owner != game.actors[1].actor_id:

@@ -8,6 +8,7 @@ var world: Node
 var synchronizer: RollbackSynchronizer
 var before_step_position: Vector2
 var behavior: BeehaveTree
+var sprite := preload("res://scripts/presentation/monster_sprite.gd").new()
 
 func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	world = owner_world
@@ -27,6 +28,7 @@ func configure(owner_world: Node, number: int, point: Vector2) -> void:
 	var collider := CollisionShape2D.new()
 	collider.shape = shape
 	add_child(collider)
+	add_child(sprite)
 	behavior = preload("res://scenes/ai/monster_tree.tscn").instantiate()
 	behavior.actor = self
 	add_child(behavior)
@@ -46,24 +48,35 @@ func _rollback_tick(_delta: float, _tick: int, _fresh: bool) -> void:
 
 func _physics_rollback_tick(delta: float, tick: int) -> void:
 	before_step_position = direct_state.transform.origin
-	if step_terrain(world.game.arena, delta, tick, BODY_RADIUS, world.game.rules.dash_speed, true):
+	if step_terrain(world.game.arena, delta, tick, BODY_RADIUS, true):
 		if vault_end < 0:
 			collision_layer = 2
 			collision_mask = 3 | ColGameArena.PLATFORM_BODY_LAYER
+		return
+	if step_knockback(tick, delta, world.game.rules, true):
 		return
 	var mind: Dictionary = world.frame.monsters[index]
 	var velocity: Vector2 = mind.velocity
 	apply_central_force((velocity - direct_state.linear_velocity) * mass * 12.0)
 
 func _process(_delta: float) -> void:
+	var mind: Dictionary = world.frame.monsters[index]
+	var tick: int = mind.last_tick
+	sprite.present(mind, tick, direct_state.linear_velocity, in_flight(tick), air_lift(tick), knockback_direction)
+	sprite.z_index = roundi(global_position.y)
 	queue_redraw()
 
 func _draw() -> void:
-	draw_set_transform(Vector2.UP * vault_lift(NetworkTime.tick))
-	draw_colored_polygon(PackedVector2Array([Vector2(-14, 8), Vector2(-10, -12), Vector2(0, -7), Vector2(10, -12), Vector2(14, 8)]), Color("cd727c"))
-	draw_set_transform(Vector2.ZERO)
+	if sprite.position.y < 0:
+		draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.42))
+		draw_circle(Vector2.ZERO, BODY_RADIUS, Color(0.04, 0.07, 0.08, 0.55))
+		draw_set_transform(Vector2.ZERO)
 	var mind: Dictionary = world.frame.monsters[index]
 	if mind.phase in ["warning", "attack"]:
 		var direction: Vector2 = mind.direction
 		var side := direction.orthogonal() * 12.8
-		draw_colored_polygon(PackedVector2Array([-side, side, direction * 38.4 + side, direction * 38.4 - side]), Color(1, 0.3, 0.35, 0.5))
+		var area := PackedVector2Array([-side, side, direction * 38.4 + side, direction * 38.4 - side])
+		var active: bool = mind.phase == "attack"
+		draw_colored_polygon(area, Color(1, 0.24, 0.29, 0.62 if active else 0.24))
+		area.append(area[0])
+		draw_polyline(area, Color("ff9b82") if active else Color("e18171"), 1.0, true)

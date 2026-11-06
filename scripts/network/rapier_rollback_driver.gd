@@ -11,6 +11,7 @@ var participants: Array[Node] = []
 var start_tick: int = 0
 var step_count: int = 0
 var replay_count: int = 0
+var last_gameplay_tick := -1
 var snapshots: Dictionary[int, Variant] = {}
 var space: RID
 var manager: StateManager2D
@@ -72,7 +73,17 @@ func _step_tick(tick: int) -> void:
 	if tick <= _last_tick:
 		replay_count += 1
 	_last_tick = maxi(tick, _last_tick)
-	advance_space(participants, space, NetworkTime.ticktime, tick)
+	if last_gameplay_tick >= 0 and tick > last_gameplay_tick:
+		# The result is committed. Only defeated bodies finish their existing motion.
+		var coasting: Array[Node] = []
+		for body in participants:
+			if body is PlayerActor and body.death_tick >= 0:
+				coasting.append(body)
+			elif body is TerrainKnockbackBody:
+				body.direct_state.linear_velocity = Vector2.ZERO
+		advance_space(coasting, space, NetworkTime.ticktime, tick)
+	else:
+		advance_space(participants, space, NetworkTime.ticktime, tick)
 	step_count += 1
 	stepped.emit(tick)
 	snapshots[tick + 1] = manager.export_state(space, "RustBincode")

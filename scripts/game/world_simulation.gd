@@ -257,7 +257,7 @@ func _update_monster(monster: MonsterActor, tick: int) -> void:
 	board.set_value("target_id", mind.target_id)
 	board.set_value("round_age", tick - mind.round_start if mind.round_start >= 0 else 0)
 	board.set_value("pause_remaining", maxi(0, mind.pause_until - tick))
-	if mind.velocity.length_squared() > 1 and tick >= mind.next_sound:
+	if mind.velocity.length_squared() > 1 and tick >= mind.next_sound and not monster.in_flight(tick):
 		mind.next_sound = tick + 60
 		emit_sound("monster_step", tick, -100 - monster.index, monster.direct_state.transform.origin, 0.45, tick)
 

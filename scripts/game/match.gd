@@ -6,6 +6,7 @@ signal finished(data: Dictionary)
 signal sound_event(event: Dictionary)
 signal impact_event(event: Dictionary)
 
+const MAX_KNOCKOUT_VIEW_TICKS := 40
 var rules: GameRules = preload("res://resources/default_rules.tres")
 var actors: Array[PlayerActor] = []
 var arena: ColGameArena
@@ -109,6 +110,11 @@ func local_actor() -> PlayerActor:
 
 
 func _resolve_contacts(tick: int) -> void:
+	if ended and tick > driver.last_gameplay_tick:
+		for actor in actors:
+			if actor.death_tick >= 0 and tick <= actor.knockback_until:
+				_resolve_knockback_wall(actor, tick)
+		return
 	var impacts: Array = []
 	var item_dashes: Array = []
 	for attacker in actors:
@@ -116,7 +122,7 @@ func _resolve_contacts(tick: int) -> void:
 			continue
 		if attacker.charge_until == tick + rules.charge_ticks:
 			world.emit_sound("charge", tick, attacker.actor_id, attacker.direct_state.transform.origin, 1.0, attacker.applied_dash_sequence)
-		if tick >= attacker.next_sound_tick and attacker.direct_state.linear_velocity.length() > 8.0 and attacker.transit_until < 0:
+		if tick >= attacker.next_sound_tick and attacker.direct_state.linear_velocity.length() > 8.0 and attacker.transit_until < 0 and not attacker.in_flight(tick):
 			attacker.next_sound_tick = tick + rules.sound_interval_ticks
 			world.emit_sound("step", tick, attacker.actor_id, attacker.direct_state.transform.origin, 0.45, tick)
 		if tick >= attacker.dash_until:
@@ -157,7 +163,7 @@ func _resolve_contacts(tick: int) -> void:
 		cue.target = victim.actor_id if victim else 0
 		cue.height = attacker.height_layer
 		world.pending_events.append(cue)
-		if target is NetworkRigidBody2D and (not victim or victim.transit_until < 0):
+		if target is TerrainKnockbackBody and (not victim or victim.transit_until < 0):
 			knockbacks.append(impact)
 		if not victim:
 			continue
@@ -169,20 +175,14 @@ func _resolve_contacts(tick: int) -> void:
 		victims[victim.actor_id].killers.append(attacker.actor_id)
 	# Finish every dash first, so a simultaneous recoil cannot overwrite a received push.
 	for impact in knockbacks:
-		var body: NetworkRigidBody2D = impact.target
+		var body: TerrainKnockbackBody = impact.target
 		var attacker: PlayerActor = impact.attacker
 		var direction: Vector2 = -impact.normal
 		var speed := rules.dash_speed * rules.dash_knockback * attacker.dash_direction.dot(direction) * minf(1.0, attacker.mass / body.mass)
-		# Rapier has already transferred momentum. Supply only the missing outward speed.
-		if speed > 0.0:
-			var missing := maxf(0.0, speed - body.direct_state.linear_velocity.dot(direction))
-			body.direct_state.apply_central_impulse(direction * missing * body.mass)
-			if body is TerrainKnockbackBody and body.vault_end < 0 and (body is MonsterActor or body.height_layer == 0):
-				body.knockback_until = tick + maxi(PlayerActor.IMPACT_POSE_TICKS, rules.impact_recovery_ticks)
-				body.knockback_direction = direction
+		body.begin_knockback(tick, direction, speed, rules)
 	for actor in actors + monsters:
 		if tick <= actor.knockback_until:
-			_resolve_high_contact(actor, tick)
+			_resolve_knockback_wall(actor, tick)
 	for death in world.collect_deaths(tick):
 		if not victims.has(death.victim):
 			victims[death.victim] = death
@@ -199,11 +199,11 @@ func _resolve_contacts(tick: int) -> void:
 	world.items.resolve(tick, item_dashes, death_times)
 	events[tick] = world.pending_events.duplicate(true)
 
-func _resolve_high_contact(actor: TerrainKnockbackBody, tick: int) -> void:
+func _resolve_knockback_wall(actor: TerrainKnockbackBody, tick: int) -> void:
 	var state: PhysicsDirectBodyState2D = actor.direct_state
 	for index in state.get_contact_count():
 		var collider := state.get_contact_collider_object(index)
-		if not collider is StaticBody2D or collider.get_meta(&"obstacle_kind", -1) != ArenaLayout.ObstacleKind.HIGH:
+		if not collider is StaticBody2D or collider.get_meta(&"obstacle_kind", -1) == ArenaLayout.ObstacleKind.LOW:
 			continue
 		var normal := state.get_contact_local_normal(index).normalized()
 		var strength := -normal.dot(actor.knockback_direction)
@@ -387,10 +387,20 @@ func _finish(result: Dictionary, final_states: Dictionary) -> void:
 	if ended:
 		return
 	ended = true
+	driver.last_gameplay_tick = result.tick
 	# Deferred: never disconnect rollback callbacks while the loop is emitting.
 	_complete_round.call_deferred(result, final_states)
 
 func _complete_round(result: Dictionary, final_states: Dictionary) -> void:
+	# Let the last knockout read on screen while preserving the winning tick and scores.
+	var landing_tick: int = result.tick
+	for actor in actors:
+		if actor.confirmed_death_tick == result.tick and death_records[actor.actor_id].cause == "玩家冲撞":
+			var state: Dictionary = final_states[actor.name]
+			landing_tick = maxi(landing_tick, maxi(state.get(":knockback_until", -1), state.get(":vault_end", -1)))
+	var hold := mini(landing_tick, result.tick + MAX_KNOCKOUT_VIEW_TICKS) - NetworkTime.tick
+	if hold > 0:
+		await get_tree().create_timer(hold / 60.0).timeout
 	_stop_simulation()
 	# End on the committed tick. Clients may otherwise freeze different future
 	# predictions while a moving monster is still pushing a participant.

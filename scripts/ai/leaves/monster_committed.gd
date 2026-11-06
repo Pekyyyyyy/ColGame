@@ -6,10 +6,10 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var now: int = blackboard.get_value("tick")
 	if mind.phase == "warning" and now >= mind.until:
 		mind.phase = "attack"
-		mind.until = now + 12
+		mind.until = now + MonsterStrategy.ATTACK_TICKS
 	elif mind.phase == "attack" and now >= mind.until:
 		mind.phase = "recover"
-		mind.until = now + 48
+		mind.until = now + MonsterStrategy.RECOVER_TICKS
 	elif mind.phase == "recover" and now >= mind.until:
 		mind.gap_until = now + 60
 		mind.gap_origin = blackboard.get_value("monster").direct_state.transform.origin

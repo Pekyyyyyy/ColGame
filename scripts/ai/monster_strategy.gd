@@ -1,6 +1,9 @@
 extends RefCounted
 class_name MonsterStrategy
 ## Gameplay data and queries only. Beehave selects actions; frame owns all memory.
+const WARNING_TICKS := 48
+const ATTACK_TICKS := 12
+const RECOVER_TICKS := 48
 static func initial(point: Vector2) -> Dictionary:
 	return {"phase": "alert", "until": -1, "goal": point, "direction": Vector2.RIGHT,
 		"velocity": Vector2.ZERO, "heard_tick": -1, "next_sound": 0,

@@ -48,6 +48,11 @@ func reset() -> void:
 	game.rules.rear_hit_required = false
 	game.events.clear()
 	game.world.frame.waves.clear()
+	for body in game.actors + game.monsters:
+		body.knockback_start = -1
+		body.knockback_until = -1
+		body.vault_start = -1
+		body.vault_end = -1
 	for pad in game.world.frame.pads:
 		pad.end = -1
 		pad.cooldown = -1

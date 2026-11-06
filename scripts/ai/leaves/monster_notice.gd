@@ -17,7 +17,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	mind.last_target = evidence.id
 	mind.phase = "warning"
 	mind.direction = monster.direct_state.transform.origin.direction_to(evidence.position)
-	mind.until = now + 48
+	mind.until = now + MonsterStrategy.WARNING_TICKS
 	mind.request_tick = -1
 	mind.decision = "warning"
 	world.frame.last_monster_attacker = monster.index

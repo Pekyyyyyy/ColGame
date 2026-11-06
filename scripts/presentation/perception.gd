@@ -66,7 +66,10 @@ func initialize(game: ColGameMatch) -> void:
 		_tones[kind] = make_tone(kind)
 
 func _process(delta: float) -> void:
-	if match_node.ended:
+	var following_launch := (is_instance_valid(observer) and observer.confirmed_dead
+			and observer.death_cause == "玩家冲撞" and observer.in_flight(NetworkTime.tick)
+			and NetworkTime.tick - observer.confirmed_death_tick < ColGameMatch.MAX_KNOCKOUT_VIEW_TICKS)
+	if match_node.ended and not following_launch:
 		camera.offset = Vector2.ZERO
 		waves.clear()
 		enemy_marks.clear()
@@ -75,7 +78,10 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	if match_node.spectating():
-		if station_index < 0 and collision_feedback.focus_remaining() > 0:
+		if station_index < 0 and (following_launch or collision_feedback.focus_remaining() > 0):
+			camera.global_position = observer.view.global_position
+			light.global_position = camera.global_position
+			listener.global_position = camera.global_position
 			return
 		if station_index != match_node.spectator_index:
 			_select_station(match_node.spectator_index)

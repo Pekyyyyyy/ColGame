@@ -11,7 +11,9 @@ func _ready() -> void:
 	await monster_case(ArenaLayout.ObstacleKind.LOW)
 	await monster_case(ArenaLayout.ObstacleKind.HIGH)
 	await check_ordinary_contact()
-	await replay_vault()
+	await replay_flight(true)
+	await replay_flight(false)
+	await check_launch_tuning()
 	if failures.is_empty():
 		print("TERRAIN PASS: solid walking/dash, player and monster knockback, blocked far side, airborne restore/replay")
 	for detail in failures:
@@ -56,6 +58,45 @@ func step(tick: int) -> void:
 	bodies.append_array(game.monsters)
 	ColGamePhysicsDriver.advance_space(bodies, get_world_2d().space, 1.0 / 60, tick)
 	game._resolve_contacts(tick)
+
+func check_launch_tuning() -> void:
+	var normal := await flat_launch(1.6, 40, 32, false)
+	var mild := await flat_launch(1.0, 40, 32, false)
+	var braking := await flat_launch(1.6, 80, 32, false)
+	var level := await flat_launch(1.6, 40, 0, false)
+	var lethal := await flat_launch(1.6, 40, 32, true)
+	if normal.x < mild.x * 1.5 or braking.x > normal.x * 0.65:
+		failures.append("Transfer and braking did not independently change the flight distance")
+	if absf(normal.y - 32) > 0.5 or level.y != 0 or absf(level.x - normal.x) > 0.05 or normal.distance_to(lethal) > 0.1:
+		failures.append("Cosmetic height changed physics or a lethal hit lost its launch")
+
+# Returns actual horizontal displacement and maximum artwork height, in world units.
+func flat_launch(transfer: float, braking: float, height: float, lethal: bool) -> Vector2:
+	await setup(ArenaLayout.ObstacleKind.HIGH, lethal, false)
+	game.rules.dash_knockback = transfer
+	game.rules.knockback_braking = braking
+	game.rules.knockback_height = height
+	var victim := game.actors[1]
+	for actor in [game.actors[0], victim]:
+		actor.direct_state.transform = Transform2D(0, actor.direct_state.transform.origin + Vector2(0, 290))
+	game.actors[0].command.aim = Vector2.RIGHT
+	game.actors[0].command.dash_sequence = 1
+	var origin := Vector2.INF
+	var peak := 0.0
+	for tick in 150:
+		step(tick)
+		if victim.knockback_start == tick:
+			origin = victim.direct_state.transform.origin
+			victim.command.movement = Vector2.LEFT
+		peak = maxf(peak, victim.air_lift(tick))
+		if origin.is_finite() and tick == victim.knockback_until:
+			var dx: float = victim.direct_state.transform.origin.x - origin.x
+			if victim.direct_state.linear_velocity.length() > 1 or victim.air_lift(tick) > 0 or (victim.death_tick >= 0) != lethal:
+				failures.append("Flight did not land and stop on its scheduled tick")
+			print("LAUNCH transfer=", transfer, " braking=", braking, " height=", height, " lethal=", lethal, " distance=", dx, " peak=", peak, " ticks=", tick - victim.knockback_start)
+			return Vector2(dx, peak)
+	failures.append("Flat-ground fixture missed its launch or landing")
+	return Vector2.ZERO
 
 func run_case(kind: int, lethal: bool, blocked_exit: bool) -> void:
 	await setup(kind, lethal, blocked_exit)
@@ -112,24 +153,30 @@ func check_ordinary_contact() -> void:
 	if walker.vault_start >= 0 or walker.direct_state.transform.origin.x > 274 or walker.impact_tick < 42:
 		failures.append("Walking or initiating a dash bypassed low ground collision")
 
-func replay_vault() -> void:
+func replay_flight(over_obstacle: bool) -> void:
 	await setup(ArenaLayout.ObstacleKind.LOW, false, false)
 	game.actors[0].command.dash_sequence = 1
 	game.actors[0].command.aim = Vector2.RIGHT
 	var victim := game.actors[1]
+	if not over_obstacle:
+		for actor in [game.actors[0], victim]:
+			actor.direct_state.transform = Transform2D(0, actor.direct_state.transform.origin + Vector2(0, 290))
 	var space := get_world_2d().space
 	var manager := StateManager2D.new()
 	manager.root_node = game
 	game.add_child(manager)
 	for tick in 120:
 		step(tick)
-		if victim.vault_end < 0 or tick != victim.vault_start + 2:
+		var checkpoint := tick == victim.knockback_start
+		if over_obstacle:
+			checkpoint = victim.vault_end >= 0 and tick == victim.vault_start + 2
+		if not checkpoint:
 			continue
 		var snapshot: Variant = manager.export_state(space, "RustBincode")
 		var airborne := {}
 		for path in victim.TERRAIN_STATE:
 			airborne[path] = victim.get_indexed(NodePath(path))
-		var end := victim.vault_end + 2
+		var end := victim.vault_end + 2 if over_obstacle else tick + 8
 		var reference := _continue_flight(victim, tick + 1, end)
 		manager.import_state(space, snapshot)
 		for path in airborne:
@@ -137,7 +184,7 @@ func replay_vault() -> void:
 		var replay := _continue_flight(victim, tick + 1, end)
 		for i in reference.size():
 			if reference[i].distance_to(replay[i]) > 0.001:
-				failures.append("Restoring an airborne tick changed the flight or landing")
+				failures.append("Restoring airborne step %d (vault=%s) changed %s to %s" % [i, over_obstacle, reference[i], replay[i]])
 				break
 		return
 	failures.append("No airborne checkpoint for replay")
@@ -149,5 +196,5 @@ func _continue_flight(victim: PlayerActor, first: int, end: int) -> PackedVector
 		RapierPhysicsServer2D.space_step(get_world_2d().space, 1.0 / 60)
 		RapierPhysicsServer2D.space_flush_queries(get_world_2d().space)
 		var point: Vector2 = victim.direct_state.transform.origin
-		trace.append(Vector3(point.x, point.y, victim.vault_lift(tick)))
+		trace.append(Vector3(point.x, point.y, victim.air_lift(tick)))
 	return trace

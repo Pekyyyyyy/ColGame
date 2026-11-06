@@ -34,7 +34,11 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 ## 冲撞结束时沿接触面保留的速度比例。越大，擦墙后滑得越远。
 @export_range(0, 1, 0.05) var dash_slide := 0.65
 ## 等质量目标正面受击时的最低推出速度，占冲撞速度的比例。斜撞和较重的目标获得较小的速度。
-@export_range(0, 1, 0.05) var dash_knockback := 1.0
+@export_range(0, 3, 0.05) var dash_knockback := 1.6
+## 被撞目标每秒减少的滑行速度，单位为米/秒²。数值越小，飞得越远。仅作用于受击后的滑行。
+@export_range(12.0, 96.0, 1.0) var knockback_braking := 40.0
+## 等质量目标正面受击时的抛物线峰值，单位为世界单位，32 相当于 1 米。设为 0 可关闭平地腾空，擦碰和重目标按比例降低。
+@export_range(0.0, 80.0, 1.0) var knockback_height := 32.0
 ## 正面碰撞后恢复完整移动驱动力所需的时间步。60 步为 1 秒，0 表示立即恢复。期间可瞄准和转向。
 @export_range(0, 30) var impact_recovery_ticks := 12
 ## 仅背部命中可淘汰。开启后，玩家冲撞必须命中目标背部才可淘汰。正常开局时由房间中的同名开关覆盖。

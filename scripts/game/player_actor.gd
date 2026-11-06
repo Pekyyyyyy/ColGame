@@ -129,8 +129,8 @@ func _rollback_tick(_delta: float, _tick: int, _fresh: bool) -> void:
 func _physics_rollback_tick(delta: float, tick: int) -> void:
 	before_step_position = direct_state.transform.origin
 	var alive := death_tick < 0
-	var grounded := transit_until < 0 and height_layer == 0 and (alive or death_cause == "玩家冲撞")
-	if step_terrain(get_parent().arena, delta, tick, rules.body_radius, rules.dash_speed, grounded):
+	var grounded := transit_until < 0 and height_layer == 0
+	if step_terrain(get_parent().arena, delta, tick, rules.body_radius, grounded):
 		_discard_action_requests()
 		charge_until = -1
 		if tick < dash_until:
@@ -140,15 +140,14 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 			_set_collision(alive)
 		return
 	# A knocked-out body can slide against scenery, but immediately stops interacting with actors.
-	var coasting: bool = (not alive and transit_until < 0 and impact_tick == death_tick
-			and death_cause == "玩家冲撞" and tick - death_tick <= IMPACT_POSE_TICKS
-			and not direct_state.linear_velocity.is_zero_approx())
-	_set_collision(alive, coasting)
+	var sliding := step_knockback(tick, delta, rules, transit_until < 0)
+	_set_collision(alive, sliding and not alive)
 	if not alive:
 		transit_until = -1
 		platform_index = -1
 		_transition(ActorState.Action.DEAD, tick)
-		direct_state.linear_velocity = direct_state.linear_velocity * 0.84 if coasting else Vector2.ZERO
+		if not sliding:
+			direct_state.linear_velocity = Vector2.ZERO
 		return
 	if transit_until >= 0:
 		_discard_action_requests()
@@ -172,6 +171,13 @@ func _physics_rollback_tick(delta: float, tick: int) -> void:
 		direction = Vector2.ZERO
 	if command.aim.is_finite() and command.aim.length_squared() > 0.01 and tick >= dash_until:
 		facing = command.aim.normalized()
+	if sliding:
+		_discard_action_requests()
+		charge_until = -1
+		if tick < dash_until:
+			finish_dash(tick, direct_state.linear_velocity)
+		_transition(ActorState.Action.MOVE, tick)
+		return
 	var control := 1.0 - impact_feedback(tick, rules.impact_recovery_ticks).length()
 	if command.drop_sequence > applied_drop_sequence:
 		applied_drop_sequence = command.drop_sequence
@@ -248,6 +254,7 @@ func impact_feedback(tick: int, duration: int = IMPACT_POSE_TICKS) -> Vector2:
 	return impact_vector * (1.0 - float(age) / duration)
 
 func begin_transit(target: Vector2, target_height: int, tick: int) -> void:
+	knockback_until = -1
 	transit_from = direct_state.transform.origin
 	transit_to = target
 	transit_source_height = height_layer
@@ -280,7 +287,8 @@ func snapshot() -> ActorState:
 	result.position = direct_state.transform.origin
 	result.velocity = direct_state.linear_velocity
 	result.impact = impact_feedback(NetworkTime.tick)
-	result.vault_lift = vault_lift(NetworkTime.tick)
+	result.air_lift = air_lift(NetworkTime.tick)
+	result.vault_lift = result.air_lift if vault_end >= 0 else 0.0
 	result.facing = facing
 	result.alive = not confirmed_dead
 	result.color = PALETTE[slot % PALETTE.size()]

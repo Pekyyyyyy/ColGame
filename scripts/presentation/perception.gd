@@ -66,7 +66,6 @@ func initialize(game: ColGameMatch) -> void:
 
 func _process(delta: float) -> void:
 	if match_node.ended:
-		collision_feedback.clear()
 		camera.offset = Vector2.ZERO
 		waves.clear()
 		enemy_marks.clear()
@@ -76,6 +75,9 @@ func _process(delta: float) -> void:
 		return
 	var next_observer := match_node.observed_actor()
 	if next_observer != observer and is_instance_valid(next_observer):
+		# Hold the last viewpoint for the first beat of the hit that eliminated it.
+		if is_instance_valid(observer) and observer.confirmed_dead and collision_feedback.focus_remaining() > 0:
+			return
 		collision_feedback.clear()
 		if is_instance_valid(observer):
 			observer.view.material = null
@@ -198,6 +200,8 @@ func _play_audio(event: Dictionary) -> void:
 	if _played.has(event.id):
 		return
 	_played[event.id] = true
+	if collision_feedback.heard_knockout(event):
+		return
 	var player := AudioStreamPlayer2D.new()
 	player.stream = _tones.get(event.type, _tones.step)
 	player.position = event.position

@@ -159,6 +159,7 @@ func _resolve_contacts(tick: int) -> void:
 		var cue := _event("impact", tick, attacker, attacker.applied_dash_sequence)
 		cue.position = attacker.before_step_position.lerp(attacker.direct_state.transform.origin, impact.time) - normal * (rules.body_radius - 2.0)
 		cue.normal = normal
+		cue.slide = attacker.dash_direction.slide(normal)
 		cue.intensity = strength
 		cue.surface = "body" if target is NetworkRigidBody2D else "wall"
 		cue.target = victim.actor_id if victim else 0

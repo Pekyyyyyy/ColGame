@@ -2,6 +2,7 @@ extends Node2D
 class_name CollisionFeedback
 ## Confirmed, local-only feedback. Never emits gameplay sound waves or changes time scale.
 
+const Burst := preload("res://scripts/presentation/impact_burst.gd")
 const WALL_SOUNDS := [
 	preload("res://assets/feedback/audio/wall_01.ogg"),
 	preload("res://assets/feedback/audio/wall_02.ogg"),
@@ -12,148 +13,127 @@ const BODY_SOUNDS := [
 	preload("res://assets/feedback/audio/body_02.ogg"),
 	preload("res://assets/feedback/audio/body_03.ogg"),
 ]
-const SPARK := preload("res://assets/feedback/particles/spark.png")
-const DUST := preload("res://assets/feedback/particles/dust.png")
+const GRAZE_SOUNDS := [
+	preload("res://assets/feedback/audio/graze_01.ogg"),
+	preload("res://assets/feedback/audio/graze_02.ogg"),
+]
 const MAX_BURSTS := 12
 const MAX_VOICES := 6
-const LIFETIME := 0.42
 const NEARBY_DISTANCE := 64.0
+const CONTACT_FOCUS := 0.20
 
 var perception: LocalPerception
-var bursts: Array[Dictionary] = []
+var bursts: Array[Burst] = []
 var voices: Array[AudioStreamPlayer2D] = []
-var seen: Dictionary = {}
-var elapsed := 0.0
+var _seen: Dictionary = {}
+var _heard_body_tick: Dictionary = {}
 
 func initialize(owner_perception: LocalPerception) -> void:
 	perception = owner_perception
-	# Gate the whole effect by sight and shade each fragment against walls as well.
-	material = CanvasItemMaterial.new()
 	for index in MAX_VOICES:
 		var voice := AudioStreamPlayer2D.new()
 		add_child(voice)
 		voices.append(voice)
 
 func play_event(event: Dictionary) -> void:
-	if perception.match_node.ended or seen.has(event.id):
-		return
-	seen[event.id] = elapsed
 	var observer := perception.observer
-	if not is_instance_valid(observer):
+	if perception.match_node.ended or not is_instance_valid(observer) or _seen.has(event.id):
 		return
+	_seen[event.id] = true
 	var involved: bool = event.actor == observer.actor_id or event.get("target", 0) == observer.actor_id
-	var visible_now := _visible(event)
 	var point: Vector2 = event.position
-	var nearby: bool = observer.view.global_position.distance_to(point) <= NEARBY_DISTANCE and observer.height_layer == event.get("height", 0) and perception.match_node.arena.has_clear_sight(observer.view.global_position, point)
-	if not involved and not visible_now and not nearby:
+	var visible_now := _visible(point)
+	if not involved and not visible_now:
+		var listener := observer.view.global_position
+		if listener.distance_to(point) > NEARBY_DISTANCE or observer.height_layer != event.get("height", 0):
+			return
+		if not perception.match_node.arena.has_clear_sight(listener, point):
+			return
+	_play_sound(event)
+	var size := perception.match_node.rules.impact_effect_scale
+	if size <= 0 or (not involved and not visible_now):
 		return
-	var strength := clampf(float(event.intensity), 0.0, 1.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = str(event.id).hash()
-	_play_sound(event, strength, rng)
-	if (not involved and not visible_now) or perception.match_node.rules.impact_effect_scale <= 0.0:
-		return
-	var burst := event.duplicate()
-	burst.age = 0.0
-	burst.strength = strength
-	burst.involved = involved
-	burst.particles = []
-	var normal: Vector2 = event.normal
-	for index in int(lerpf(4, 11, strength)):
-		var direction := normal.rotated(rng.randf_range(-1.3, 1.3))
-		if event.surface == "body":
-			direction = Vector2.RIGHT.rotated(rng.randf_range(0, TAU))
-		burst.particles.append({"velocity": direction * rng.randf_range(35, 95) * lerpf(0.45, 1.0, strength), "size": rng.randf_range(2.5, 5.5), "rotation": rng.randf_range(-PI, PI), "dust": index % 3 == 0})
+	var burst := Burst.new()
+	burst.setup(event, involved, size)
+	# A participant feels contact even behind their sight cone. Other sparks obey
+	# per-pixel world lighting as well as the direct-sight check on their origin.
+	if involved:
+		burst.material = perception.material
 	if bursts.size() >= MAX_BURSTS:
-		bursts.pop_front()
+		_retire(0)
+	add_child(burst)
 	bursts.append(burst)
-	queue_redraw()
 
-func _play_sound(event: Dictionary, strength: float, rng: RandomNumberGenerator) -> void:
+func _play_sound(event: Dictionary) -> void:
 	var rules := perception.match_node.rules
 	if rules.impact_sound_db <= -60.0:
 		return
-	var voice: AudioStreamPlayer2D
-	for candidate in voices:
-		if not candidate.playing:
-			voice = candidate
-			break
-	# Dense simultaneous collisions keep the louder contacts; never stack unlimited voices.
+	var strength := clampf(event.intensity, 0, 1)
 	var volume := rules.impact_sound_db + linear_to_db(lerpf(0.22, 1.0, strength))
+	var voice := _available_voice(volume)
 	if voice == null:
-		voice = voices[0]
-		for candidate in voices:
-			if candidate.volume_db < voice.volume_db:
-				voice = candidate
-		if voice.volume_db > volume:
-			return
-		voice.stop()
-	var sounds := BODY_SOUNDS if event.surface == "body" else WALL_SOUNDS
-	voice.stream = sounds[rng.randi_range(0, sounds.size() - 1)]
+		return
+	var bank := WALL_SOUNDS
+	if event.surface == "body":
+		bank = BODY_SOUNDS
+	elif strength < Burst.GRAZE_LIMIT:
+		bank = GRAZE_SOUNDS
+	var rng := RandomNumberGenerator.new()
+	rng.seed = str(event.id).hash()
+	voice.stream = bank[rng.randi_range(0, bank.size() - 1)]
 	voice.global_position = event.position
 	voice.max_distance = rules.hearing_distance
 	voice.attenuation = 1.3
 	voice.volume_db = volume
-	voice.pitch_scale = rng.randf_range(0.94, 1.06) * lerpf(1.14, 0.96, strength)
+	voice.pitch_scale = rng.randf_range(0.95, 1.05) * lerpf(1.06, 0.97, strength)
 	voice.play()
+	if event.surface == "body" and event.get("target", 0) != 0 and voice.global_position.distance_to(perception.observer.view.global_position) < voice.max_distance:
+		_heard_body_tick[event.target] = event.tick
 
-func _visible(event: Dictionary) -> bool:
-	return BotPerception.can_see(perception.observer, perception.match_node.arena, event.position, NetworkTime.tick)
+func heard_knockout(event: Dictionary) -> bool:
+	return event.type == "death" and event.get("cause") == "玩家冲撞" and _heard_body_tick.get(event.actor, -1) == event.tick
+
+func _available_voice(volume: float) -> AudioStreamPlayer2D:
+	var quietest := voices[0]
+	for voice in voices:
+		if not voice.playing:
+			return voice
+		if voice.volume_db < quietest.volume_db:
+			quietest = voice
+	if quietest.volume_db > volume:
+		return null
+	quietest.stop()
+	return quietest
+
+func _visible(point: Vector2) -> bool:
+	return BotPerception.can_see(perception.observer, perception.match_node.arena, point, NetworkTime.tick)
+
+func focus_remaining() -> float:
+	var time := 0.0
+	for burst in bursts:
+		if burst.involved:
+			time = maxf(time, CONTACT_FOCUS - burst.age)
+	return time
+
+func _retire(index: int) -> void:
+	var burst := bursts[index]
+	bursts.remove_at(index)
+	burst.hide()
+	burst.queue_free()
 
 func clear() -> void:
-	bursts.clear()
+	_heard_body_tick.clear()
+	while not bursts.is_empty():
+		_retire(bursts.size() - 1)
 	for voice in voices:
 		voice.stop()
-	queue_redraw()
 
 func _process(delta: float) -> void:
-	elapsed += delta
-	for id in seen.keys():
-		if elapsed - float(seen[id]) > 8.0:
-			seen.erase(id)
-	if not is_instance_valid(perception) or not is_instance_valid(perception.observer):
-		return
-	if perception.match_node.ended:
-		clear()
-		return
-	var had_bursts := not bursts.is_empty()
-	for burst in bursts:
+	for i in range(bursts.size() - 1, -1, -1):
+		var burst := bursts[i]
 		burst.age += delta
-	bursts = bursts.filter(func(burst): return burst.age < LIFETIME)
-	if had_bursts:
-		queue_redraw()
-
-func _draw() -> void:
-	if not is_instance_valid(perception) or not is_instance_valid(perception.observer):
-		return
-	for burst in bursts:
-		if not burst.involved and not _visible(burst):
+		if burst.age >= Burst.LIFETIME or not is_instance_valid(perception.observer):
+			_retire(i)
 			continue
-		_draw_burst(burst)
-	draw_set_transform(Vector2.ZERO)
-
-func _draw_burst(burst: Dictionary) -> void:
-	var age: float = burst.age
-	var progress := age / LIFETIME
-	var strength: float = burst.strength
-	var size := perception.match_node.rules.impact_effect_scale * lerpf(0.55, 1.0, strength)
-	if size <= 0.0:
-		return
-	var tint := Color("ffd68a") if burst.surface == "wall" else Color("b9eeff")
-	var origin: Vector2 = burst.position
-	var angle: float = burst.normal.angle()
-	# A crisp flash, then an expanding contact arc and directional flecks.
-	draw_set_transform(origin, angle, Vector2.ONE * size)
-	if age < 0.10:
-		var flash_size := lerpf(27, 8, age / 0.10)
-		draw_texture_rect(SPARK, Rect2(Vector2.ONE * -flash_size * 0.5, Vector2.ONE * flash_size), false, Color(1, 0.96, 0.83, (1.0 - age / 0.10) * 0.9))
-	if age < 0.24:
-		var ring := age / 0.24
-		var arc := PI * 0.62 if burst.surface == "wall" else PI
-		draw_arc(Vector2.ZERO, lerpf(5, 25, ring), -arc, arc, 24, Color(tint, (1.0 - ring) * 0.85), lerpf(2.4, 0.7, ring), true)
-	for particle in burst.particles:
-		var offset: Vector2 = particle.velocity * age * (1.0 - progress * 0.45)
-		var diameter: float = particle.size * (lerpf(1.5, 4.0, progress) if particle.dust else 1.0 - progress * 0.65)
-		var alpha := (1.0 - progress) ** 2 * (0.35 if particle.dust else 0.95)
-		draw_set_transform(origin + offset * size, particle.rotation + age * 2.0, Vector2.ONE * size)
-		draw_texture_rect(DUST if particle.dust else SPARK, Rect2(Vector2.ONE * -diameter * 0.5, Vector2.ONE * diameter), false, Color(tint, alpha))
+		burst.visible = burst.involved or _visible(burst.contact)
+		burst.queue_redraw()

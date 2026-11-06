@@ -124,6 +124,7 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 	cue.intensity = 0.25
 	feedback.play_event(cue)
 	assert(feedback.voices[0].volume_db < heavy_volume - 5.0 and feedback.bursts[0].particles.size() < 8, "Glancing contact was not softened")
+	assert(feedback.voices[0].stream in CollisionFeedback.GRAZE_SOUNDS, "Skimming a wall played a full knock")
 	feedback.clear()
 	cue.actor = 2
 	cue.id = "impact:behind-wall"
@@ -139,8 +140,25 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 	cue.target = 1
 	cue.surface = "body"
 	cue.intensity = 1.0
+	await _settle_layout()
+	var before := get_viewport().get_texture().get_image()
 	feedback.play_event(cue)
 	assert(feedback.bursts.size() == 1 and feedback.voices[0].stream in CollisionFeedback.BODY_SOUNDS, "Victim missed body feedback")
+	var death := {"id": "death:received", "type": "death", "actor": 1, "tick": cue.tick, "cause": "玩家冲撞", "position": cue.position, "intensity": 1.0}
+	var children := perception.get_child_count()
+	var waves := perception.waves.size()
+	perception.play_event(death)
+	assert(perception.waves.size() == waves + 1 and perception.get_child_count() == children, "Knockout must keep its wave without doubling the impact sound")
+	feedback._process(0.07)
+	await _settle_layout()
+	var after := get_viewport().get_texture().get_image()
+	var center := Vector2i(get_viewport().get_canvas_transform() * Vector2(cue.position))
+	var bright := 0
+	for y in range(center.y - 48, center.y + 48):
+		for x in range(center.x - 48, center.x + 48):
+			if after.get_pixel(x, y).get_luminance() > before.get_pixel(x, y).get_luminance() + 0.18:
+				bright += 1
+	assert(bright >= 100, "Own rear impact disappeared in the dark: %d lit pixels" % bright)
 	feedback.clear()
 	cue.target = 0
 	cue.position = Vector2(824, 300)
@@ -174,10 +192,19 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 		await _settle_layout()
 		get_viewport().get_texture().get_image().save_png("res://build/impact-%s.png" % surface)
 	feedback.clear()
+	cue.id = "impact:finisher"
+	feedback.play_event(cue)
 	game.ended = true
+	perception._process(0)
 	cue.id = "impact:after-round"
 	feedback.play_event(cue)
-	assert(feedback.bursts.is_empty() and feedback.voices.all(func(voice): return not voice.playing), "Finished round replayed a late impact")
+	assert(feedback.bursts.size() == 1 and feedback.focus_remaining() > 0 and feedback.voices[0].playing, "Final contact was cut off or a late event replayed")
+	_show_impact_result({"survivors": [1], "scores": {}, "elapsed": 1.0, "deaths": {}}, game, feedback)
+	assert(ui.page != "result", "Result panel covered the first frame of the finishing hit")
+	await get_tree().create_timer(CollisionFeedback.CONTACT_FOCUS + 0.05).timeout
+	assert(ui.page == "result", "Result panel did not open after the finishing hit")
+	feedback._process(0.5)
+	assert(feedback.bursts.is_empty(), "Final contact failed to expire")
 	game.ended = false
 	print("COLLISION FEEDBACK PASS: confirmation/deduplication/materials/strength/occlusion/budgets/expiry/disabled/end")
 

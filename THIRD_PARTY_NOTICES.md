@@ -2,7 +2,7 @@
 
 本项目使用以下组件；版本及下载包 SHA-256 见 `dependencies.lock.json`。
 
-碰撞素材另见 [资源清单与 SHA-256](assets/feedback/README.md)：[Kenney Impact Sounds 1.0](https://kenney.nl/assets/impact-sounds) 和 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack)，均为 CC0。保留 6 个音效及 2 张粒子贴图，仅重命名；原始许可位于 `assets/feedback/audio/License.txt` 和 `assets/feedback/particles/License.txt`。Windows 导出附带 `licenses/kenney-impact-sounds.txt` 和 `licenses/kenney-particle-pack.txt`。
+碰撞素材使用 [Kenney Impact Sounds 1.0](https://kenney.nl/assets/impact-sounds) 和 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack)，均为 CC0。8 个音效由原始录音剪辑和混音而成，另使用 2 张粒子贴图。原始许可位于 `assets/feedback/audio/License.txt` 和 `assets/feedback/particles/License.txt`。Windows 导出附带 `licenses/kenney-impact-sounds.txt` 和 `licenses/kenney-particle-pack.txt`。[资源清单与 SHA-256](assets/feedback/README.md)
 
 - Godot 4.7.2，MIT。引擎及其内置第三方库的许可信息由 `Engine.get_license_text()`、`Engine.get_copyright_info()` 和 `Engine.get_license_info()` 导出到发行包的 `licenses/GODOT_COPYRIGHT.txt`。
 - Godot State Charts 0.22.5，Copyright (c) 2023 Jan Thomä，MIT。项目使用 GDScript 插件，许可位于 `addons/godot_state_charts/LICENSE`，Windows 导出脚本将其复制到 `licenses/godot-state-charts.txt`。[上游发行版](https://github.com/derkork/godot-statecharts/releases/tag/v0.22.5)

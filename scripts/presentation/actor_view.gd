@@ -59,4 +59,11 @@ func _draw_action_cues() -> void:
 	if state.action == ActorState.Action.CLIMB:
 		draw_arc(Vector2.ZERO, radius + 6, -PI / 2, -PI / 2 + TAU * state.action_progress, 24, Color("a8d8e7"), 2, true)
 	if state.action == ActorState.Action.DASH:
+		var side := forward.orthogonal()
+		var extension := clampf(state.action_age_ticks / 3.0, 0.2, 1.0)
+		for i in 3:
+			var head := Vector2.UP * 7 - forward * radius + side * (i - 1) * 6.0
+			var tail := head - forward * (27.0 if i == 1 else 18.0) * extension
+			draw_colored_polygon(PackedVector2Array([head + side * 1.6, tail, head - side * 1.6]),
+				Color(state.color.lerp(Color.WHITE, 0.6), 0.72))
 		draw_arc(Vector2(0, -8), 24, forward.angle() - 0.7, forward.angle() + 0.7, 14, Color.WHITE, 2.0, true)

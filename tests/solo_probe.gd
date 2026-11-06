@@ -7,7 +7,6 @@ var _distances: Dictionary = {}
 var _previous: Dictionary = {}
 var _reports: Array = []
 var _screenshot := false
-const SLOT_ANIMALS := ["pig", "dog", "rabbit", "monkey"]
 const LobbyMember := preload("res://scripts/ui/lobby_member.gd")
 
 
@@ -88,9 +87,8 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	_previous.clear()
 	for actor in game.actors:
 		var sprite := (actor.view as SpriteActorView).sprite
-		var index := 2 if actor.actor_id == 1 else 0 if actor.actor_id == -1 else actor.slot % SLOT_ANIMALS.size()
-		var animal: String = SLOT_ANIMALS[index]
-		assert(sprite.sprite_frames.resource_path == "res://assets/Arts/Animations/%s_sprite_frames.tres" % animal, "Wrong animal in slot %d" % actor.slot)
+		var index := 2 if actor.actor_id == 1 else 0 if actor.actor_id == -1 else actor.slot % Session.ANIMALS.frames.size()
+		assert(sprite.sprite_frames == Session.ANIMALS.frames[index], "Wrong animal in slot %d" % actor.slot)
 		if actor.actor_id == 1:
 			actor.position = game.arena.center + Vector2(50, 0)
 			actor.facing = Vector2.RIGHT

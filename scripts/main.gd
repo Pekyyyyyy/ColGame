@@ -64,11 +64,13 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.rules.zone_enabled = Session.settings.zone
 	game.build(ids, round_id, bot_mode, layout, Session.roster)
 	game.status_changed.connect(ui.show_status)
-	game.finished.connect(ui.show_result)
 	if DisplayServer.get_name() != "headless":
 		var perception := LocalPerception.new()
 		game.add_child(perception)
 		perception.initialize(game)
+		game.finished.connect(_show_impact_result.bind(building_game, perception.collision_feedback))
+	else:
+		game.finished.connect(ui.show_result)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if is_instance_valid(building_game) and building_game == game:
@@ -82,6 +84,13 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 		await get_tree().process_frame
 		if is_instance_valid(building_game) and building_game == game:
 			Session.round_loaded(round_id, game.arena.layout.fingerprint())
+
+func _show_impact_result(result: Dictionary, round_node: ColGameMatch, feedback: CollisionFeedback) -> void:
+	var hold := feedback.focus_remaining()
+	if hold > 0:
+		await get_tree().create_timer(hold).timeout
+	if is_instance_valid(round_node) and round_node == game:
+		ui.show_result(result)
 
 func _begin_round(tick: int) -> void:
 	game.begin(tick)

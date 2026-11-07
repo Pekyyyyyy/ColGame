@@ -132,7 +132,7 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 	feedback.play_event(cue)
 	assert(feedback.bursts.is_empty() and feedback.voices.all(func(voice): return not voice.playing), "Occluded impact leaked position or sound")
 	cue.id = "impact:nearby-rear"
-	cue.position = Vector2(775, 300)
+	cue.position = Vector2(760, 300)
 	feedback.play_event(cue)
 	assert(feedback.bursts.is_empty() and feedback.voices.any(func(voice): return voice.playing), "Nearby rear impact should be heard without revealing particles")
 	feedback.clear()
@@ -221,6 +221,10 @@ func _check_impact_view(perception: LocalPerception) -> void:
 	actor.command.game_start_tick = tick
 	actor.command._gather(0, tick)
 	var aim := actor.command.aim
+	var cursor := actor.get_global_mouse_position() - perception.camera.offset
+	var model_center := actor.view.global_position + actor.view.state.aim_offset
+	if model_center.distance_squared_to(cursor) > 1:
+		assert(aim.is_equal_approx(model_center.direction_to(cursor)), "Mouse aim missed the rendered model center")
 	actor.mark_impact(tick, Vector2.LEFT)
 	perception._update_impact_camera(tick)
 	var peak := game.rules.impact_camera_offset
@@ -239,6 +243,9 @@ func _check_impact_view(perception: LocalPerception) -> void:
 	assert(is_equal_approx(perception.camera.offset.x, backswing), "Resampling an impact changed camera shake")
 	actor.view.present(actor.snapshot())
 	assert(sprite.animation == &"launched" and sprite.position.y < rest.y, "Impact pose did not lift the artwork")
+	perception._update_player_light(actor.view.global_position)
+	var impact_center := actor.view.global_position + actor.view.aim_offset + sprite.position - rest
+	assert((impact_center - perception.light.global_position).is_equal_approx(actor.facing * actor.rules.view_origin_setback), "Impact displaced the sprite away from its sight axis")
 	actor.mark_impact(tick + 1, Vector2.LEFT * 0.5)
 	perception._update_impact_camera(tick + 1)
 	assert(is_equal_approx(perception.camera.offset.length(), peak * 0.25), "Glancing contact did not soften the shake")

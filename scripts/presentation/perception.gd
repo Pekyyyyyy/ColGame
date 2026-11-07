@@ -5,6 +5,7 @@ var match_node: ColGameMatch
 var observer: PlayerActor
 var station_index := -1
 var light: PointLight2D
+var near_light: PointLight2D
 var listener: AudioListener2D
 var camera: Camera2D
 var collision_feedback: CollisionFeedback
@@ -20,6 +21,7 @@ var _next_enemy_mark: Dictionary = {}
 var _elapsed := 0.0
 var _cone: ImageTexture
 var _circle: ImageTexture
+var _sight := preload("res://scripts/game/player_sight.gd").new()
 var _played: Dictionary = {}
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
 const IMPACT_SHAKE_SECONDS := 0.25
@@ -39,16 +41,14 @@ func initialize(game: ColGameMatch) -> void:
 	var darkness := CanvasModulate.new()
 	darkness.color = Color.BLACK
 	add_child(darkness)
-	light = PointLight2D.new()
-	_cone = _cone_texture(game.rules.view_cone_degrees)
+	_cone = _cone_texture(game.rules.view_cone_degrees, game.rules.view_edge_softness)
 	_circle = _cone_texture(360.0)
-	light.texture = _cone
-	light.texture_scale = game.rules.view_distance / 256.0
-	light.shadow_enabled = true
-	light.shadow_filter = Light2D.SHADOW_FILTER_PCF5
-	light.range_z_min = -1024
-	light.range_z_max = 4096
-	add_child(light)
+	light = _create_light()
+	near_light = _create_light()
+	near_light.texture = _circle
+	near_light.color = Color(0.94, 0.97, 1.0)
+	near_light.energy = 0.65
+	_update_player_light(observer.global_position)
 	listener = AudioListener2D.new()
 	add_child(listener)
 	listener.make_current()
@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 	if match_node.spectating():
 		if station_index < 0 and (following_launch or collision_feedback.focus_remaining() > 0):
 			camera.global_position = observer.view.global_position
-			light.global_position = camera.global_position
+			_update_player_light(camera.global_position)
 			listener.global_position = camera.global_position
 			return
 		if station_index != match_node.spectator_index:
@@ -89,20 +89,38 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(observer):
 		return
-	light.global_position = observer.view.global_position
-	light.global_rotation = observer.facing.angle()
-	var elevated := observer.has_elevated_vision(NetworkTime.tick)
-	light.texture = _circle if elevated else _cone
-	light.texture_scale = (match_node.rules.elevated_view_distance if elevated else match_node.rules.view_distance) / 256.0
-	light.shadow_item_cull_mask = 2 if elevated else 1
+	_update_player_light(observer.view.global_position)
 	camera.position = observer.view.global_position
 	# Rollback has simulated through tick - 1. Sample between ticks at render time.
 	_update_impact_camera(NetworkTime.tick - 1 + NetworkTime.tick_factor)
-	listener.global_position = light.global_position
+	listener.global_position = observer.view.global_position
 	if observer == match_node.local_actor() and observer.charge_count > _predicted_dash:
 		_predicted_dash = observer.charge_count
 		play_event({"id": "%d:charge:%d:%d" % [match_node.round_id, observer.actor_id, observer.applied_dash_sequence], "type": "charge", "actor": observer.actor_id, "position": observer.view.global_position, "intensity": 1.0, "tick": NetworkTime.tick})
 	_advance_echoes(delta)
+
+func _update_player_light(feet: Vector2) -> void:
+	_sight.sample(observer, match_node.arena, feet, NetworkTime.tick)
+	light.global_position = _sight.origin
+	light.global_rotation = _sight.direction.angle()
+	light.texture = _circle if _sight.elevated else _cone
+	light.texture_scale = _sight.radius / 256.0
+	light.shadow_item_cull_mask = 2 if _sight.elevated else 1
+	light.color = Color.WHITE if _sight.elevated else Color(1.0, 0.96, 0.86)
+	near_light.visible = _sight.near_radius > 0
+	near_light.global_position = _sight.near_origin
+	near_light.texture_scale = maxf(0.001, _sight.near_radius / 256.0)
+
+func _create_light() -> PointLight2D:
+	var source := PointLight2D.new()
+	source.shadow_enabled = true
+	source.shadow_filter = Light2D.SHADOW_FILTER_PCF13
+	source.shadow_filter_smooth = 1.5
+	source.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	source.range_z_min = -1024
+	source.range_z_max = 4096
+	add_child(source)
+	return source
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not match_node or not match_node.spectating() or event.is_echo():
@@ -122,6 +140,7 @@ func _select_station(index: int) -> void:
 		observer.view.material = null
 	observer = null
 	station_index = index
+	near_light.hide()
 	collision_feedback.clear()
 	for child in get_children():
 		if child is AudioStreamPlayer2D:
@@ -137,6 +156,7 @@ func _select_station(index: int) -> void:
 	camera.offset = Vector2.ZERO
 	light.global_position = origin
 	light.global_rotation = 0
+	light.color = Color.WHITE
 	light.texture = _circle
 	light.texture_scale = station.z / 256.0
 	light.shadow_enabled = match_node.arena.layout.camera_shadows
@@ -148,7 +168,7 @@ func _select_station(index: int) -> void:
 func visible_from_view(point: Vector2) -> bool:
 	if station_index >= 0:
 		return match_node.arena.camera_sees(station_index, point)
-	return is_instance_valid(observer) and BotPerception.can_see(observer, match_node.arena, point, NetworkTime.tick)
+	return is_instance_valid(observer) and _sight.sees(match_node.arena, point)
 
 func _update_impact_camera(render_tick: float) -> void:
 	var progress := (render_tick - observer.impact_tick) * NetworkTime.ticktime / IMPACT_SHAKE_SECONDS
@@ -315,7 +335,7 @@ func _draw() -> void:
 func _sees_marked_can(mark: Dictionary) -> bool:
 	for device in match_node.world.frame.devices:
 		if device.id == mark.id and device.position.distance_to(mark.position) <= 16:
-			return BotPerception.can_see(observer, match_node.arena, device.position, NetworkTime.tick)
+			return visible_from_view(device.position)
 	return false
 
 func displayed_waves() -> Array:
@@ -333,16 +353,21 @@ func displayed_waves() -> Array:
 			steps += 1
 	return selected
 
-func _cone_texture(degrees: float) -> ImageTexture:
+func _cone_texture(degrees: float, feather_degrees: float = 24.0) -> ImageTexture:
 	var image := Image.create(512, 512, false, Image.FORMAT_RGBA8)
 	var half_angle := deg_to_rad(degrees * 0.5)
+	var feather := minf(deg_to_rad(feather_degrees), half_angle)
 	for y in 512:
 		for x in 512:
-			var p := Vector2(x - 256, y - 256)
+			var p := Vector2(x - 256, y - 256) / 256.0
 			var radius := p.length()
-			var angle := absf(p.angle())
-			var angular := 1.0 if degrees >= 360.0 else clampf((half_angle - angle) / 0.04, 0.0, 1.0)
-			var intensity := clampf((256.0 - radius) / 40.0, 0.0, 1.0) * angular
+			# Broad cubic falloff gives a bright core and a soft pool of light.
+			var intensity := 1.0 - smoothstep(0.12, 1.0, radius)
+			if degrees < 360.0:
+				var angular := 1.0 - smoothstep(half_angle - feather, half_angle, absf(p.angle()))
+				# Fade in from the virtual apex; the body light fills this area
+				# so the source never looks like a bright triangle behind the sprite.
+				intensity *= angular * smoothstep(0.0, 0.18, radius)
 			image.set_pixel(x, y, Color(intensity, intensity, intensity, 1.0))
 	return ImageTexture.create_from_image(image)
 

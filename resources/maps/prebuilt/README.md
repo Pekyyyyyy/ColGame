@@ -1,11 +1,11 @@
 # 预生成地图
 
-运行时地图池登记在上一级的 `map_library_generator.tres`。
+正式对局固定使用「手工场地 01」，入口位于上一级的 `map_library_generator.tres`。
 
 | 文件 | 用途 |
 | --- | --- |
-| `05-corner-gravel.tres` | 地图池中的「边角砾场」 |
-| `manual-01.json` | 地图池中的「手工场地 01」，保留绿色低障碍和黄色高障碍 |
+| `05-corner-gravel.tres` | 旧图「边角砾场」，不参与正式对局 |
+| `manual-01.json` | 当前固定地图，保留绿色低障碍和黄色高障碍 |
 | `manual-01.png`、`manual-01.svg` | 编辑器预览 |
 | `default_arena.tres` | 固定测试布局 |
 

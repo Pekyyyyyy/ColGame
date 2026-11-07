@@ -53,8 +53,7 @@ func present(next_state: ActorState) -> void:
 	var impact := state.impact.length()
 	if (impact > 0.3 or state.air_lift > 0) and frames.has_animation(&"launched"):
 		animation = &"launched"
-	# Only the artwork lifts. The collider, sight cone and echo origin stay on the ground.
-	sprite.position = _rest_position + state.impact * 4.0 + Vector2.UP * maxf(8.0 * impact, state.air_lift)
+	sprite.position = _rest_position + pose_translation(state.impact, state.air_lift)
 	sprite.scale = _rest_scale * pose_scale * Vector2(1.0 + impact * 0.18, 1.0 - impact * 0.18)
 	var faces_right := sprite.flip_h if art_faces_left else not sprite.flip_h
 	sprite.rotation = tilt if faces_right else -tilt
@@ -69,6 +68,8 @@ func present(next_state: ActorState) -> void:
 		var loops := frames.get_animation_loop(animation) and animation != &"dead"
 		sprite.frame = frame % count if loops else mini(frame, count - 1)
 
+func pose_translation(impact: Vector2, air_lift: float) -> Vector2:
+	return impact * 4.0 + Vector2.UP * maxf(8.0 * impact.length(), air_lift)
 
 func _draw() -> void:
 	if state == null:
@@ -80,7 +81,7 @@ func _draw() -> void:
 	if not state.alive:
 		return
 	var forward := state.facing.normalized()
-	var tip := Vector2(0, -6) + forward * (state.radius + 7.0)
+	var tip := state.aim_offset + forward * (state.radius + 7.0)
 	var back := tip - forward * 4.5
 	var side := forward.orthogonal() * 3.0
 	draw_polyline(PackedVector2Array([back - side, tip, back + side]), state.color.lerp(Color.WHITE, _flash), 1.8, true)

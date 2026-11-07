@@ -13,6 +13,9 @@ const FIELDS := {
 		"lineup": ["房间角色列表"],
 		"art_faces_left": ["原画朝左"],
 	},
+	"res://scripts/presentation/actor_view.gd": {
+		"aim_offset": ["身体瞄准点偏移"],
+	},
 	"res://scripts/items/field_item_rules.gd": {
 		"supply_cooldown": ["观战空投冷却"], "supply_scatter": ["空投散布半径"], "supply_flight": ["空投下落时间"],
 		"prepare_ticks": ["使用准备步数"], "drops_per_player": ["每名角色对应投放数"], "pickup_reach": ["拾取距离"],
@@ -56,6 +59,9 @@ const FIELDS := {
 		"rear_cone_degrees": ["背部判定角度"],
 		"view_cone_degrees": ["地面视野角度"],
 		"view_distance": ["地面视野距离"],
+		"view_origin_setback": ["视野起点后移距离"],
+		"view_near_distance": ["近身弱光半径"],
+		"view_edge_softness": ["光束边缘柔和角度"],
 		"elevated_view_distance": ["高点视野距离"],
 		"hearing_distance": ["音频最大播放距离"],
 		"sound_interval_ticks": ["玩家脚步发波间隔"],

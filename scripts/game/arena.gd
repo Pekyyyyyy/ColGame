@@ -200,6 +200,25 @@ func has_clear_sight(from: Vector2, to: Vector2, margin: float = 0.0, elevated: 
 		return true
 	return _clear_polygons(from, to, margin, true)
 
+func clamp_sight_offset(start: Vector2, offset: Vector2) -> Vector2:
+	# Clip the entire segment: even an endpoint in open space can lie beyond a thin wall.
+	if offset.is_zero_approx():
+		return start
+	var interior := bounds.grow(-1.0)
+	var desired := start + offset
+	if interior.has_point(desired) and has_clear_sight(start, desired, 1.0):
+		return desired
+	var lo := 0.0
+	var hi := 1.0
+	for i in 8:
+		var mid := (lo + hi) * 0.5
+		var point := start + offset * mid
+		if interior.has_point(point) and has_clear_sight(start, point, 1.0):
+			lo = mid
+		else:
+			hi = mid
+	return start + offset * lo
+
 func _clear_polygons(from: Vector2, to: Vector2, margin: float, sight_only: bool, skip_low := false) -> bool:
 	var segment_box := Rect2(from, Vector2.ZERO).expand(to).grow(margin + 0.01)
 	for index in _polygons.size():

@@ -21,6 +21,7 @@ var _last_target := 0
 var _selected_at := -1
 var _next_selection := -1
 var reaction_override := -1 # Test seam; normal play always uses the difficulty profile.
+var _sight := preload("res://scripts/game/player_sight.gd").new()
 
 func hear(event: Dictionary, _self_id: int) -> void:
 	if event.type in ["item_break", "item_kick"]:
@@ -37,14 +38,15 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 	var frame := {"ready": tick + delay, "tick": tick, "visible": [], "dead": [], "traps": {}, "pads": {}, "monsters": [], "threats": [], "cans": []}
 	var game = actor.get_parent()
 	game.bot_acoustics.capture(game, tick)
+	_sight.sample(actor, arena, actor.direct_state.transform.origin, tick)
 	for item in game.world.frame.devices:
-		if item.kind == FieldItemRules.Kind.CAN and can_see(actor, arena, item.position, tick):
+		if item.kind == FieldItemRules.Kind.CAN and _sight.sees(arena, item.position):
 			frame.cans.append({"id": item.id, "kind": "can", "position": item.position, "tick": tick})
 	for other in actors:
 		var location: Vector2 = other.direct_state.transform.origin
 		if other == actor:
 			continue
-		var seen_now := can_see(actor, arena, location, tick)
+		var seen_now := _sight.sees(arena, other.aim_center(location, tick))
 		if other.confirmed_dead or (seen_now and other.death_tick >= 0):
 			frame.dead.append(other.actor_id)
 			continue
@@ -56,11 +58,11 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 	if actor.rules.environment_enabled:
 		for index in arena.traps.size():
 			var location: Vector2 = arena.traps[index]
-			if can_see(actor, arena, location, tick):
+			if _sight.sees(arena, location):
 				frame.traps[index] = {"position": location, "phase": game.world.frame.traps[index].phase, "tick": tick}
 		for monster in game.monsters:
 			var location: Vector2 = monster.direct_state.transform.origin
-			if not can_see(actor, arena, location, tick):
+			if not _sight.sees(arena, location):
 				continue
 			frame.monsters.append(location)
 			var mind: Dictionary = game.world.frame.monsters[monster.index]
@@ -200,13 +202,6 @@ func hazards(tick: int) -> PackedVector2Array:
 		if tick - int(mark.tick) <= 90:
 			result.append(mark.position)
 	return result
-
-static func can_see(actor: PlayerActor, arena: ColGameArena, location: Vector2, tick: int) -> bool:
-	var enhanced := actor.has_elevated_vision(tick)
-	var offset: Vector2 = location - actor.direct_state.transform.origin
-	var distance := actor.rules.elevated_view_distance if enhanced else actor.rules.view_distance
-	var view_cos := -1.0 if enhanced else cos(deg_to_rad(actor.rules.view_cone_degrees * 0.5))
-	return offset.length() <= distance and (offset.is_zero_approx() or actor.facing.dot(offset.normalized()) >= view_cos) and arena.has_clear_sight(location - offset, location, 0, enhanced)
 
 func _listen(actor: PlayerActor, tick: int, delay: int) -> void:
 	var pending: Array[Dictionary] = []

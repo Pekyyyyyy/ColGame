@@ -69,8 +69,9 @@ func _gather(_delta: float, tick: int) -> void:
 		aim = movement.normalized() if not movement.is_zero_approx() else aim
 	else:
 		movement = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO
-		var body := get_parent() as Node2D
-		var offset := body.get_global_mouse_position() - body.global_position
+		var body := get_parent() as PlayerActor
+		var pivot := body.view.state.aim_offset if body.view.state else body.view.aim_offset
+		var offset := body.get_global_mouse_position() - (body.view.global_position + pivot)
 		var camera := body.get_viewport().get_camera_2d()
 		if camera:
 			# A stationary mouse must keep the same aim during the cosmetic camera kick.

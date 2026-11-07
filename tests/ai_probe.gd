@@ -304,6 +304,9 @@ func _check_visual_trap_discovery() -> void:
 	game.world.frame.traps[0].phase = "warning"
 	brain.gather(16)
 	verify(brain.perception.known_traps[0].phase == "idle", "An unseen trap updated the bot's last visual observation")
+	place(listener, trap + Vector2(14, 11))
+	brain.gather(17)
+	verify(brain.perception.known_traps[0].phase == "warning", "Bot missed a nearby trap inside the rear-shifted cone")
 
 func _check_v13_contracts() -> void:
 	_check_reaction_and_evidence()

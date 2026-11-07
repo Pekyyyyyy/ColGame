@@ -44,6 +44,7 @@ func _ready() -> void:
 	view._process(0)
 	assert(game.spectating() and game.spectator_index == 2, "Death should choose the nearest map camera")
 	assert(view.observer == null and view.enemy_marks.is_empty() and local.view.material == null)
+	assert(not view.near_light.visible, "Spectating left the player's body light on")
 	assert(view.camera.global_position == Vector2(600, 780) and view.listener.global_position == view.camera.global_position)
 	_tab()
 	assert(game.spectator_index == 0, "Tab should wrap to the first station")

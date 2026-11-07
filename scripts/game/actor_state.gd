@@ -6,6 +6,7 @@ enum Action { IDLE, MOVE, DASH, DEAD, CHARGE, CLIMB }
 
 var actor_id: int
 var position: Vector2
+var aim_offset: Vector2
 var velocity: Vector2
 var impact := Vector2.ZERO
 ## Height for views that specifically display a low-obstacle vault.

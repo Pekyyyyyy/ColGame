@@ -80,7 +80,7 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 			# This fixture validates combat integration; the AI probe owns match-time pacing.
 			actor.command.brain.profile.early_conflict_chance = 1.0
 			actor.command.brain.profile.late_conflict_chance = 1.0
-	assert(not game.arena.layout.obstacle_polygons.is_empty(), "Solo entry did not use PCG")
+	assert(game.arena.layout.fingerprint() == Session.map_generator.layout_at(0).fingerprint(), "Solo entry did not use the fixed manual map")
 	if _rounds >= 2:
 		return
 	assert(multiplayer.multiplayer_peer is OfflineMultiplayerPeer)

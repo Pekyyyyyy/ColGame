@@ -236,6 +236,11 @@ func _set_collision(alive: bool, coasting := false) -> void:
 func has_elevated_vision(tick: int) -> bool:
 	return height_layer == 1 and transit_until < 0 and platform_index >= 0 and get_parent().world.frame.pads[platform_index].end > tick
 
+func aim_center(feet: Vector2, tick: int) -> Vector2:
+	var arena: ColGameArena = get_parent().arena
+	var offset := view.aim_offset + view.pose_translation(impact_feedback(tick), air_lift(tick))
+	return arena.clamp_sight_offset(feet, offset)
+
 func finish_dash(tick: int, exit_velocity := Vector2.ZERO) -> void:
 	dash_until = tick
 	cooldown_until = tick + rules.dash_cooldown_ticks
@@ -285,6 +290,8 @@ func snapshot() -> ActorState:
 	var result := ActorState.new()
 	result.actor_id = actor_id
 	result.position = direct_state.transform.origin
+	var display_feet := result.position if actor_id == multiplayer.get_unique_id() else _view_position
+	result.aim_offset = aim_center(display_feet, NetworkTime.tick) - display_feet
 	result.velocity = direct_state.linear_velocity
 	result.impact = impact_feedback(NetworkTime.tick)
 	result.air_lift = air_lift(NetworkTime.tick)

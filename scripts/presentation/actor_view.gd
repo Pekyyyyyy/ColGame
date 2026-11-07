@@ -3,11 +3,15 @@ class_name ActorView
 ## Replace this scene/script to use sprites, Skeleton2D, or AnimationTree.
 ## All animation code consumes snapshots; it never drives simulation.
 
+## 身体中心相对脚点的偏移（世界单位）。地面视野、鼠标瞄准和方向箭头共用此点。
+@export var aim_offset := Vector2(0, -8)
 var slot: int
 var state: ActorState
 var _flash: float = 0.0
 var _seen_events: Dictionary[String, bool] = {}
 
+func pose_translation(_impact: Vector2, _air_lift: float) -> Vector2:
+	return Vector2.ZERO
 
 func present(next_state: ActorState) -> void:
 	state = next_state
@@ -55,7 +59,7 @@ func _draw_action_cues() -> void:
 	var forward := state.facing.normalized()
 	if state.action == ActorState.Action.CHARGE:
 		draw_arc(Vector2.ZERO, radius + 8, -PI / 2, -PI / 2 + TAU * state.action_progress, 32, Color("ffd17a"), 2, true)
-		draw_line(Vector2.ZERO, forward * 45, Color("ffd17a"), 2)
+		draw_line(state.aim_offset, state.aim_offset + forward * 45, Color("ffd17a"), 2)
 	if state.action == ActorState.Action.CLIMB:
 		draw_arc(Vector2.ZERO, radius + 6, -PI / 2, -PI / 2 + TAU * state.action_progress, 24, Color("a8d8e7"), 2, true)
 	if state.action == ActorState.Action.DASH:

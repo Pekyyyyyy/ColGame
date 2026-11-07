@@ -48,8 +48,14 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 @export_group("直接视野")
 ## 地面视野角度。单位：度。默认 120，表示前方完整扇区角度；影响玩家直接视野和陪练感知。高点视野固定为全向。
 @export_range(1.0, 360.0) var view_cone_degrees: float = 120.0
-## 地面视野距离。单位：世界单位。默认 256，即 8 米；影响玩家与陪练的直接视野，仍受墙体遮挡，不改变镜头缩放。
+## 从角色身体中心沿正前方量到视野末端的距离。单位：世界单位。
 @export var view_distance: float = 256.0
+## 地面视野起点从身体中心沿瞄准反方向后移的距离。单位：世界单位。默认 24，即 0.75 米。设为 0 时从身体中心起算。靠近遮挡或地图边界时自动缩短。
+@export_range(0.0, 128.0, 1.0) var view_origin_setback: float = 24.0
+## 身体周围的全向弱光半径。单位：世界单位。默认 36，受遮挡约束，玩家和陪练均能发现范围内的目标。设为 0 可关闭。
+@export_range(0.0, 64.0, 1.0) var view_near_distance: float = 36.0
+## 扇区两侧向内渐暗的角度。单位：度。默认 24，数值越大，光束边缘越柔和。
+@export_range(1.0, 45.0, 1.0) var view_edge_softness: float = 24.0
 ## 高点视野距离。单位：世界单位。默认 320，即 10 米；有效高点期间使用全向视野，可越过薄板，仍受高墙遮挡。
 @export var elevated_view_distance: float = 320.0
 @export_group("听声与发波")

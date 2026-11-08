@@ -11,6 +11,7 @@ var game: ColGameMatch
 var bot_mode := false
 
 func _ready() -> void:
+	CrayonStyle.set_mode(CrayonStyle.DEFAULT_MODE)
 	Session.map_generator = map_generator
 	Session.map_seed = map_seed
 	_install_inputs()

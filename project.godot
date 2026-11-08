@@ -65,3 +65,10 @@ events/enabled=false
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[shader_globals]
+
+crayon_amount={
+"type": "float",
+"value": 0.65
+}

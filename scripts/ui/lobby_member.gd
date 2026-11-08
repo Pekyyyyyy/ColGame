@@ -13,6 +13,7 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	focus_mode = Control.FOCUS_ALL
 	animal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	animal.material = CrayonStyle.make_material(0.15, 1.0, true)
 	add_child(animal)
 	for caption: Label in [_title, _detail]:
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE

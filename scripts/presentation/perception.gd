@@ -56,6 +56,8 @@ func initialize(game: ColGameMatch) -> void:
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	material = unshaded
 	observer.view.material = unshaded
+	if observer.view is SpriteActorView:
+		observer.view.sprite.material = CrayonStyle.make_material(observer.view.sprite.scale.x, 1.0, true)
 	z_index = 2000
 	game.sound_event.connect(play_event)
 	collision_feedback = CollisionFeedback.new()

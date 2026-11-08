@@ -36,6 +36,9 @@ func configure(map_layout: ArenaLayout, enable_high_points: bool) -> void:
 	high_points_enabled = enable_high_points
 
 func _ready() -> void:
+	var art := preload("res://scripts/presentation/arena_tiles.gd").new()
+	add_child(art)
+	art.build(self)
 	var origin := bounds.position
 	var end := bounds.end
 	for rectangle in [Rect2(origin - Vector2(16, 16), Vector2(bounds.size.x + 32, 16)), Rect2(Vector2(origin.x - 16, end.y), Vector2(bounds.size.x + 32, 16)), Rect2(origin - Vector2(16, 0), Vector2(16, bounds.size.y)), Rect2(Vector2(end.x, origin.y), Vector2(16, bounds.size.y))]:
@@ -277,40 +280,3 @@ static func segment_rect_fraction(from: Vector2, to: Vector2, rectangle: Rect2) 
 		if hit != null:
 			earliest = minf(earliest, from.distance_to(hit) / maxf(from.distance_to(to), 0.001))
 	return earliest if earliest != INF else -1.0
-
-func _draw() -> void:
-	draw_rect(bounds, Color("17242e"))
-	for x in range(int(bounds.position.x), int(bounds.end.x) + 1, 32):
-		draw_line(Vector2(x, bounds.position.y), Vector2(x, bounds.end.y), Color("20313a"))
-	for y in range(int(bounds.position.y), int(bounds.end.y) + 1, 32):
-		draw_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color("20313a"))
-	for rectangle in obstacle_rects:
-		draw_rect(rectangle, Color("67828b"))
-	for index in layout.obstacle_polygons.size():
-		var polygon := layout.obstacle_polygons[index]
-		var kind := layout.obstacle_kind(index)
-		var color := Color("67828b")
-		if kind == ArenaLayout.ObstacleKind.LOW:
-			color = Color("598764")
-		elif kind == ArenaLayout.ObstacleKind.HIGH:
-			color = Color("b59652")
-		draw_colored_polygon(polygon, color)
-		if kind != ArenaLayout.ObstacleKind.ROCK:
-			var outline := polygon.duplicate()
-			outline.append(polygon[0])
-			draw_polyline(outline, color.lightened(0.32), 2.0, true)
-	if high_points_enabled:
-		for index in platforms.size():
-			var platform := platforms[index]
-			draw_rect(platform, Color("20303e"))
-			draw_rect(Rect2(platform.position, platform.size - Vector2(0, 10)), Color("405d70"))
-			draw_rect(platform, Color("91b2bc"), false, 2)
-			draw_line(platform.position + Vector2(0, platform.size.y - 10), platform.end - Vector2(0, 10), Color("91b2bc"), 2)
-			for side in 2:
-				var foot := ladder_position(index, side)
-				var top := ladder_position(index, side, true)
-				for x in [-10, 10]:
-					draw_line(foot + Vector2(x, 0), top + Vector2(x, 0), Color("d7c192"), 2)
-				for rung in 9:
-					var point := foot.lerp(top, float(rung) / 8.0)
-					draw_line(point - Vector2(10, 0), point + Vector2(10, 0), Color("d7c192"), 2)

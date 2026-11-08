@@ -127,7 +127,7 @@ func _build_header() -> void:
 	_tab("备战大厅", 208, Drawer.CLOSED)
 	_tab("成员管理", 326, Drawer.MEMBERS)
 	_tab("房间规则", 444, Drawer.RULES)
-	var count := _label(_hud, "●  离线房间     %02d / 08" % _ids.size(), Rect2(927, 13, 313, 38), 17)
+	var count := _label(_hud, "●  离线房间     %02d / 04" % _ids.size(), Rect2(927, 13, 313, 38), 17)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bar(_hud, Rect2(40, 61, 1200, 1), Color("d3a66d5c"))
 	_label(_hud, "RALLY POINT     /     01", Rect2(42, 87, 330, 21), 13, Color("e0c6aa"))
@@ -142,7 +142,7 @@ func _build_commands() -> void:
 		return
 	_label(_hud, "点选角色或名牌，更换该席位的动物", Rect2(42, 618, 540, 30), 17)
 	_button(_hud, "退出房间", Rect2(42, 659, 99, 40), func(): leave_requested.emit())
-	_button(_hud, "＋ 添加 AI", Rect2(151, 659, 110, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= 8
+	_button(_hud, "＋ 添加 AI", Rect2(151, 659, 110, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= Session.MAX_PLAYERS
 	if _ids.size() > 4:
 		var pager := _button(_hud, "席位 %s   ›" % ("01–04" if _page == 0 else "05–%02d" % _ids.size()),
 			Rect2(543, 659, 160, 40), _next_page)
@@ -270,7 +270,7 @@ func _build_members(sheet: Control) -> void:
 		var row := _button(sheet, caption, Rect2(25, 117 + index * 52, 348, 43), _edit.bind(id))
 		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_button(sheet, "− 减少 AI", Rect2(25, 601, 166, 40), func(): ai_requested.emit(-1)).disabled = _ids.size() <= 2
-	_button(sheet, "＋ 添加 AI", Rect2(206, 601, 167, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= 8
+	_button(sheet, "＋ 添加 AI", Rect2(206, 601, 167, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= Session.MAX_PLAYERS
 
 func _build_rules(sheet: Control) -> void:
 	_label(sheet, "MATCH RULES", Rect2(25, 21, 290, 24), 13, accent)

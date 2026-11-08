@@ -89,7 +89,7 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		return
 	assert(multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	assert(Session._peer == null and Session.human_count() == 1)
-	assert(ids.size() == (4 if _rounds == 0 else 8))
+	assert(ids.size() == 4)
 	game.rules.round_ticks = 360
 	game.finished.connect(_result)
 	_distances.clear()
@@ -167,16 +167,14 @@ func _result(result: Dictionary) -> void:
 		# Capacity and editing the roster must not create fake connection barriers.
 		for index in 5:
 			Session.change_ai_count(1)
-		assert(Session.roster.size() == 8)
+		assert(Session.roster.size() == 4)
 		Session.change_ai_count(-1)
-		assert(Session.roster.size() == 7)
+		assert(Session.roster.size() == 3)
 		Session.change_ai_count(1)
-		_press("MemberPager")
-		assert(_slot(-7) != null and _slot(1) == null)
-		_click(_slot(-7))
+		assert(_slot(-3) != null and _slot(1) != null)
+		_click(_slot(-3))
 		_press("Animal_3")
 		_press("Apply")
-		_press("MemberPager")
 		assert(_slot(1).animal.sprite_frames == Session.ANIMALS.frames[2])
 		if _screenshot:
 			await RenderingServer.frame_post_draw
@@ -194,5 +192,5 @@ func _result(result: Dictionary) -> void:
 		var file := FileAccess.open("res://build/solo.json", FileAccess.WRITE)
 		file.store_string(JSON.stringify({"passed": true, "reports": _reports}))
 		file.close()
-		print("SOLO PASS: offline port-independent play, real AI charged kill, 4/8 actors, restart and cleanup")
+		print("SOLO PASS: offline port-independent play, real AI charged kill, 4 actors, restart and cleanup")
 		get_tree().quit()

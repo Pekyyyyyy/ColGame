@@ -518,7 +518,7 @@ func show_setup() -> void:
 	columns.add_child(left)
 	_label("连接方式", 16, left)
 	var mode := OptionButton.new()
-	for option in ["离线 · 与 AI 游玩", "局域网 · 创建房间", "局域网 · 加入房间"]:
+	for option in ["离线 · 与 AI 游玩", "局域网 · 创建房间", "联机 · 加入房间 / DS"]:
 		mode.add_item(option)
 	mode.select(_mode)
 	mode.item_selected.connect(func(index): _mode = index; show_setup())
@@ -531,9 +531,9 @@ func show_setup() -> void:
 	name_edit.text_changed.connect(func(value): _name = value)
 	left.add_child(name_edit)
 	if _mode == 2:
-		_label("房主地址", 16, left)
+		_label("房主或服务器地址", 16, left)
 		var address := LineEdit.new()
-		address.placeholder_text = "房主的局域网 IPv4"
+		address.placeholder_text = "IPv4 或主机名，端口 24870"
 		address.text = _address
 		address.text_changed.connect(func(value): _address = value)
 		left.add_child(address)

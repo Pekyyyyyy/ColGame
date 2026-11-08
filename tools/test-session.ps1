@@ -1,4 +1,4 @@
-param([string]$Godot = '', [ValidateRange(0,6)][int]$AI = 0)
+param([string]$Godot = '', [ValidateRange(0,2)][int]$AI = 0)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot

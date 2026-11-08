@@ -1,7 +1,7 @@
 extends "res://scripts/ui/room_controls.gd"
 
 const MemberSlot := preload("res://scripts/ui/lobby_member.gd")
-const BACKDROP := preload("res://assets/ui/canyon_outpost.webp")
+const BACKDROP := preload("res://assets/ui/备战室 背景图.jpg")
 const DESIGN_SIZE := Vector2(1280, 720)
 # x, ground y, animation cell size. The player's larger foreground slot is drawn last.
 const FORMATION := [Vector3(507, 575, 365), Vector3(218, 531, 271), Vector3(796, 536, 283), Vector3(1035, 519, 240)]
@@ -25,6 +25,7 @@ func _ready() -> void:
 	accent = MemberSlot.MINT
 	var backdrop := TextureRect.new()
 	backdrop.texture = BACKDROP
+	backdrop.material = CrayonStyle.make_material(1.0, 0.3, true)
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -38,6 +38,7 @@ func _fill(label: String, points: PackedVector2Array, source: int) -> Polygon2D:
 	var layer := TileMapLayer.new()
 	layer.name = "Tiles"
 	layer.tile_set = TILES
+	layer.material = CrayonStyle.make_material(1.0, 0.5, false, true)
 	layer.collision_enabled = false
 	layer.navigation_enabled = false
 	mask.add_child(layer)

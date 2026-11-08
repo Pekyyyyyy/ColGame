@@ -84,6 +84,9 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = preload("res://resources/ui_theme.tres")
 	add_child(root)
+	var crayon_ui := preload("res://scripts/presentation/crayon_ui.gd").new()
+	add_child(crayon_ui)
+	crayon_ui.watch(root)
 	page_art = TextureRect.new()
 	page_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -100,6 +103,7 @@ func _ready() -> void:
 	menu_buttons.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	menu_buttons.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	menu_buttons.texture = MENU_BUTTONS
+	menu_buttons.material = CrayonStyle.make_material(1.0, 0.4, true)
 	menu_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu_layout.add_child(menu_buttons)
 	menu_hotspots = Control.new()
@@ -189,6 +193,7 @@ func _ready() -> void:
 	battle_status_frame = TextureRect.new()
 	battle_status_frame.name = "BattleStatusArt"
 	battle_status_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_STATUS_REGION)
+	battle_status_frame.material = CrayonStyle.make_material(1.0, 0.8, true)
 	battle_status_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	battle_status_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	battle_status_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -199,6 +204,7 @@ func _ready() -> void:
 	battle_frame = TextureRect.new()
 	battle_frame.name = "BattleHUDArt"
 	battle_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_ACTION_REGION)
+	battle_frame.material = CrayonStyle.make_material(1.0, 0.8, true)
 	battle_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	battle_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	battle_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE

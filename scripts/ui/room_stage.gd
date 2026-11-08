@@ -7,6 +7,7 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	animal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	animal.material = CrayonStyle.make_material(0.13, 1.0, true)
 	add_child(animal)
 	resized.connect(_place_animal)
 	_place_animal()

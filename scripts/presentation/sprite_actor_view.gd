@@ -17,6 +17,8 @@ var character_index := -1
 
 
 func _ready() -> void:
+	sprite.use_parent_material = false
+	sprite.material = CrayonStyle.make_material(_rest_scale.x)
 	var choices := lineup.frames if lineup else slot_frames
 	if not choices.is_empty():
 		var index := character_index if character_index >= 0 and character_index < choices.size() else slot % choices.size()

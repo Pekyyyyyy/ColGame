@@ -5,6 +5,7 @@ const ART_SCALE := 0.14
 const FEET := Vector2(213, 425)
 
 func _init() -> void:
+	material = CrayonStyle.make_material(ART_SCALE)
 	sprite_frames = preload("res://assets/Arts/Animations/monster.tres")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	centered = false

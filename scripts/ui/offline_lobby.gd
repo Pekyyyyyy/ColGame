@@ -60,6 +60,17 @@ func update_room(snapshot: Dictionary) -> void:
 func _assigned(id: int) -> int:
 	return room.players[id].get("character", _ids.find(id) % ANIMALS.frames.size())
 
+func _editable(id: int) -> bool:
+	return room.players.has(id) and (id == room.local_id or (room.host and room.players[id].get("is_ai", false)))
+
+func _role(id: int) -> String:
+	if room.players[id].get("is_ai", false): return "陪练 AI"
+	if id == room.get("owner_id", 1): return "本人 · 房主" if id == room.local_id else "房主"
+	return "本人" if id == room.local_id else "玩家"
+
+func _bot_count() -> int:
+	return room.players.values().filter(func(p): return p.get("is_ai", false)).size()
+
 func _refresh() -> void:
 	_place_members()
 	for child in _hud.get_children():
@@ -90,7 +101,7 @@ func _place_members() -> void:
 		var pose: Vector3 = formation[index]
 		var preview := _drawer == Drawer.CHARACTER and id == _target
 		var character := _candidate if preview else _assigned(id)
-		var detail := "本人 · 房主" if id == room.local_id else "陪练 · 已就绪"
+		var detail := "%s · %s" % [_role(id), "已就绪" if room.players[id].ready else "未准备"]
 		if preview and character != _assigned(id):
 			detail = "预览中 · " + ANIMALS.animal_name(character)
 		slot.arrange(Vector2(pose.x, pose.y), pose.z, index <= 1)
@@ -119,17 +130,14 @@ func _tab(text: String, x: int, view: Drawer) -> void:
 		_bar(_hud, Rect2(x + 13, 57, 74, 3), accent)
 
 func _build_header() -> void:
-	for i in 4:
-		var h: int = [12, 23, 30, 18][i]
-		_bar(_hud, Rect2(38 + 6 * i, 32 - h / 2.0, 3, h), accent)
-	_label(_hud, "COLGAME", Rect2(70, 10, 137, 45), 25)
-	_tab("备战大厅", 208, Drawer.CLOSED)
-	_tab("成员管理", 326, Drawer.MEMBERS)
-	_tab("房间规则", 444, Drawer.RULES)
-	var count := _label(_hud, "●  离线房间     %02d / 08" % _ids.size(), Rect2(927, 13, 313, 38), 17)
+	_brand(_hud)
+	_tab("备战大厅", 286, Drawer.CLOSED)
+	_tab("成员管理", 404, Drawer.MEMBERS)
+	_tab("房间规则", 522, Drawer.RULES)
+	var network := "单机房间" if room.get("offline", false) else "联机房间"
+	var count := _label(_hud, "●  %s     %02d / %02d" % [network, _ids.size(), Session.MAX_PLAYERS], Rect2(927, 13, 313, 38), 17)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bar(_hud, Rect2(40, 61, 1200, 1), Color("d3a66d5c"))
-	_label(_hud, "RALLY POINT     /     01", Rect2(42, 87, 330, 21), 13, Color("e0c6aa"))
 	_label(_hud, "峡谷前哨", Rect2(40, 109, 450, 54), 39)
 	_label(_hud, "个人对抗   |   最后一名存活者获胜", Rect2(43, 162, 530, 29), 17)
 
@@ -139,9 +147,12 @@ func _build_commands() -> void:
 	if not expanded:
 		_label(_hud, "按 Esc 返回大厅", Rect2(42, 640, 340, 40), 18)
 		return
-	_label(_hud, "点选角色或名牌，更换该席位的动物", Rect2(42, 618, 540, 30), 17)
+	_label(_hud, "点选自己的角色更换动物 · 房主可配置 AI" if room.host else "点选自己的角色更换动物 · 换角后需重新准备", Rect2(42, 618, 720, 30), 17)
 	_button(_hud, "退出房间", Rect2(42, 659, 99, 40), func(): leave_requested.emit())
-	_button(_hud, "＋ 添加 AI", Rect2(151, 659, 110, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= 8
+	if room.host:
+		_button(_hud, "＋ 添加 AI", Rect2(151, 659, 110, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= Session.MAX_PLAYERS
+		if _ids.size() == 1:
+			_label(_hud, "单人开局将补入 3 个 AI", Rect2(285, 659, 320, 40), 16, MUTED)
 	if _ids.size() > 4:
 		var pager := _button(_hud, "席位 %s   ›" % ("01–04" if _page == 0 else "05–%02d" % _ids.size()),
 			Rect2(543, 659, 160, 40), _next_page)
@@ -149,9 +160,15 @@ func _build_commands() -> void:
 	var ready_count: int = room.players.values().filter(func(p): return p.ready).size()
 	var ready := _label(_hud, "已就绪  %d / %d" % [ready_count, _ids.size()], Rect2(970, 615, 270, 32), 17)
 	ready.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var deploy := _button(_hud, "进入对局     →", Rect2(994, 649, 246, 50), func(): start_requested.emit(), false, true)
-	deploy.name = "Deploy"
-	deploy.disabled = ready_count != _ids.size()
+	if room.host:
+		var deploy := _button(_hud, "进入对局     →" if ready_count == _ids.size() else "等待成员准备", Rect2(994, 649, 246, 50), func(): start_requested.emit(), false, true)
+		deploy.name = "Deploy"
+		deploy.disabled = _ids.is_empty() or ready_count != _ids.size()
+	else:
+		var ready_now: bool = room.players.get(room.local_id, {}).get("ready", false)
+		var prepare := _button(_hud, "取消准备" if ready_now else "准备就绪     →", Rect2(994, 649, 246, 50), func(): ready_requested.emit(not ready_now), false, true)
+		prepare.name = "Ready"
+		prepare.disabled = not room.players.has(room.local_id)
 
 func _next_page() -> void:
 	_page = 1 - _page
@@ -214,9 +231,9 @@ func _build_drawer() -> void:
 
 func _build_editor(sheet: Control) -> void:
 	var assigned := _assigned(_target)
+	var editable := _editable(_target)
 	var who := str(room.players[_target].name)
-	_label(sheet, "MEMBER SETUP     /     %02d" % (_ids.find(_target) + 1), Rect2(25, 21, 290, 24), 13, accent)
-	_label(sheet, "配置 " + who, Rect2(24, 52, 347, 53), 31)
+	_label(sheet, ("配置 " if editable else "查看 ") + who, Rect2(24, 52, 347, 53), 31)
 	_label(sheet, "%02d 号席位   ·   当前角色  %s" % [_ids.find(_target) + 1, ANIMALS.animal_name(assigned)], Rect2(25, 105, 345, 31), 16, MUTED)
 	_bar(sheet, Rect2(25, 142, 348, 1), EDGE)
 	_label(sheet, "选择动物", Rect2(25, 152, 290, 30), 20)
@@ -224,6 +241,7 @@ func _build_editor(sheet: Control) -> void:
 		var rect := Rect2(25 + index % 2 * 178, 192 + floori(index / 2.0) * 118, 169, 110)
 		var card := _button(sheet, "", rect, _preview.bind(index), index == _candidate)
 		card.name = "Animal_%d" % index
+		card.disabled = not editable
 		card.tooltip_text = ANIMALS.animal_name(index)
 		_portrait(card, index, Rect2(37, -3, 94, 85))
 		_label(card, "%02d" % (index + 1), Rect2(9, 3, 30, 19), 12, MUTED)
@@ -241,9 +259,12 @@ func _build_editor(sheet: Control) -> void:
 	_button(sheet, "取消", Rect2(25, 601, 84, 40), _close_drawer)
 	var apply := _button(sheet, "应用到 " + who, Rect2(120, 601, 253, 40), _apply, false, true)
 	apply.name = "Apply"
+	apply.disabled = not editable or _committing
+	if not editable: apply.text = "该席位由其他玩家管理"
 	apply.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _preview(index: int) -> void:
+	if not _editable(_target): return
 	_candidate = index
 	_refresh()
 	_focus_button("Animal_%d" % index)
@@ -254,6 +275,7 @@ func _preview_motion(action: StringName) -> void:
 	_focus_button("Preview_" + str(action))
 
 func _apply() -> void:
+	if not _editable(_target) or _committing: return
 	if _candidate == _assigned(_target):
 		_close_drawer()
 		return
@@ -261,24 +283,24 @@ func _apply() -> void:
 	character_requested.emit(_target, _candidate)
 
 func _build_members(sheet: Control) -> void:
-	_label(sheet, "ROOM MEMBERS     /     %02d" % _ids.size(), Rect2(25, 21, 290, 24), 13, accent)
 	_label(sheet, "成员管理", Rect2(24, 52, 340, 52), 31)
 	for index in _ids.size():
 		var id: int = _ids[index]
-		var caption := "%02d    %s    ·    %s" % [index + 1, room.players[id].name, ANIMALS.animal_name(_assigned(id))]
+		var caption := "%02d  %s · %s · %s" % [index + 1, room.players[id].name, _role(id), "就绪" if room.players[id].ready else "未准备"]
 		var row := _button(sheet, caption, Rect2(25, 117 + index * 52, 348, 43), _edit.bind(id))
 		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_button(sheet, "− 减少 AI", Rect2(25, 601, 166, 40), func(): ai_requested.emit(-1)).disabled = _ids.size() <= 2
-	_button(sheet, "＋ 添加 AI", Rect2(206, 601, 167, 40), func(): ai_requested.emit(1)).disabled = _ids.size() >= 8
+	_button(sheet, "− 减少 AI", Rect2(25, 601, 166, 40), func(): ai_requested.emit(-1)).disabled = not room.host or _bot_count() <= (1 if room.get("offline", false) else 0)
+	_button(sheet, "＋ 添加 AI", Rect2(206, 601, 167, 40), func(): ai_requested.emit(1)).disabled = not room.host or _ids.size() >= Session.MAX_PLAYERS
 
 func _build_rules(sheet: Control) -> void:
-	_label(sheet, "MATCH RULES", Rect2(25, 21, 290, 24), 13, accent)
 	_label(sheet, "房间规则", Rect2(24, 52, 340, 52), 31)
+	_label(sheet, "房主设置 · 对所有成员生效" if room.host else "由房主设置 · 当前仅可查看", Rect2(25, 94, 348, 26), 15, MUTED)
 	var y := 126
 	for key: String in RULES:
 		var check := CheckButton.new()
 		check.text = RULES[key]
 		check.button_pressed = room.settings[key]
+		check.disabled = not room.host
 		check.toggled.connect(func(value: bool): settings_requested.emit({key: value}))
 		sheet.add_child(check)
 		check.position = Vector2(25, y)

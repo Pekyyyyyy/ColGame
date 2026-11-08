@@ -54,6 +54,7 @@ const CREDITS_BUTTON_REGION := Rect2(1486, 1216, 666, 160)
 const CREDITS_BUTTON_RECT := Rect2(743, 608, 333, 80)
 const HUD_TEXT := Color("fff2df")
 const HUD_OUTLINE := Color("2b1913")
+var connection_setup: Control
 var board: RoomControls
 var root: Control
 var panel: PanelContainer
@@ -459,6 +460,10 @@ func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> 
 	return label
 
 func _clear() -> void:
+	if is_instance_valid(connection_setup):
+		root.remove_child(connection_setup)
+		connection_setup.queue_free()
+		connection_setup = null
 	if board and board.get_parent() == root:
 		root.remove_child(board)
 		board.queue_free()
@@ -521,60 +526,21 @@ func show_menu() -> void:
 func show_setup() -> void:
 	page = "setup"
 	_clear()
-	page_art.texture = MENU_BACKGROUND
-	page_art.modulate = Color(0.44, 0.44, 0.44, 1.0)
-	page_art.show()
-	panel.custom_minimum_size = UI_DESIGN_SIZE
-	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("1a120eeb"), RoomBoard.EDGE))
-	_label("COLGAME     /     CONNECTION", 14).add_theme_color_override("font_color", RoomBoard.LIME)
-	_label("连接设置", 34)
-	_label("进入备战室后可以选择角色、配置陪练和调整规则。", 17)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 32)
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(columns)
-	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 320
-	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	columns.add_child(left)
-	_label("连接方式", 16, left)
-	var mode := OptionButton.new()
-	for option in ["离线 · 与 AI 游玩", "局域网 · 创建房间", "局域网 · 加入房间"]:
-		mode.add_item(option)
-	mode.select(_mode)
-	mode.item_selected.connect(func(index): _mode = index; show_setup())
-	left.add_child(mode)
-	_label("玩家名字", 16, left)
-	var name_edit := LineEdit.new()
-	name_edit.placeholder_text = "玩家名字"
-	name_edit.text = _name
-	name_edit.max_length = 24
-	name_edit.text_changed.connect(func(value): _name = value)
-	left.add_child(name_edit)
-	if _mode == 2:
-		_label("房主地址", 16, left)
-		var address := LineEdit.new()
-		address.placeholder_text = "房主的局域网 IPv4"
-		address.text = _address
-		address.text_changed.connect(func(value): _address = value)
-		left.add_child(address)
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.alignment = BoxContainer.ALIGNMENT_CENTER
-	columns.add_child(right)
-	_label("可用角色  /  04", 16, right)
-	var portraits := GridContainer.new()
-	portraits.columns = 2
-	portraits.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	portraits.add_theme_constant_override("h_separation", 14)
-	portraits.add_theme_constant_override("v_separation", 14)
-	right.add_child(portraits)
-	for index in Session.ANIMALS.portraits.size():
-		portraits.add_child(_character_preview_card(index))
-	var enter := _button("连接房间" if _mode == 2 else "进入备战室   →", func(): setup_requested.emit(_mode, _address, _name, _ai_count, _options.duplicate()))
-	enter.add_theme_stylebox_override("normal", RoomBoard.box(RoomBoard.LIME, RoomBoard.LIME))
-	enter.add_theme_color_override("font_color", RoomBoard.INK)
-	_button("返回主界面", show_menu)
+	panel.hide()
+	var setup := preload("res://scripts/ui/connection_setup.gd").new()
+	setup.mode = _mode
+	setup.address = _address
+	setup.player_name = _name
+	connection_setup = setup
+	root.add_child(setup)
+	root.move_child(setup, notice_label.get_index())
+	setup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	setup.draft_changed.connect(func(value, address, player_name):
+		_mode = value
+		_address = address
+		_name = player_name)
+	setup.submitted.connect(func(value, address, player_name): setup_requested.emit(value, address, player_name, _ai_count if value == 0 else 0, _options.duplicate()))
+	setup.back_requested.connect(show_menu)
 
 func _character_preview_card(index: int) -> PanelContainer:
 	var card := PanelContainer.new()
@@ -608,10 +574,10 @@ func show_credits() -> void:
 	page_art.show()
 	panel.custom_minimum_size = Vector2(760, 500)
 	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("1a120eeb"), RoomBoard.EDGE))
-	_label("COLGAME     /     CREDITS", 14).add_theme_color_override("font_color", RoomBoard.LIME)
+	_label("HEY，BUMP     /     CREDITS", 14).add_theme_color_override("font_color", RoomBoard.LIME)
 	_label("制作人员", 36)
 	_label("策划、程序、美术与测试", 20)
-	_label("ColGame 团队", 18, null).add_theme_color_override("font_color", RoomBoard.MUTED)
+	_label("HEY，BUMP 团队", 18, null).add_theme_color_override("font_color", RoomBoard.MUTED)
 	_button("返回主界面", show_menu)
 
 func show_room(snapshot: Dictionary) -> void:
@@ -622,21 +588,21 @@ func show_room(snapshot: Dictionary) -> void:
 		"connecting", "loading", "settling":
 			page = "loading"
 			_clear()
+			page_art.texture = OfflineLobby.BACKDROP
+			page_art.modulate = Color(0.65, 0.65, 0.65, 1.0)
+			page_art.show()
+			panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("1b100cef"), RoomBoard.EDGE))
+			_label("HEY，BUMP     /     峡谷前哨", 20)
 			_label("正在连接…" if snapshot.phase == "connecting" else "正在返回房间设置…" if snapshot.phase == "settling" else "正在载入地图…", 28)
 			_button("返回主界面", func(): leave_requested.emit())
 		"lobby":
 			if page != "room" or board == null:
 				_clear()
-				if snapshot.get("offline", false):
-					panel.hide()
-					board = OfflineLobby.new()
-					root.add_child(board)
-					root.move_child(board, notice_label.get_index())
-					board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-				else:
-					panel.add_theme_stylebox_override("panel", RoomBoard.box(RoomBoard.INK, RoomBoard.EDGE))
-					board = RoomBoard.new()
-					content.add_child(board)
+				panel.hide()
+				board = OfflineLobby.new()
+				root.add_child(board)
+				root.move_child(board, notice_label.get_index())
+				board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 				board.character_requested.connect(character_requested.emit)
 				board.ai_requested.connect(ai_count_requested.emit)
 				board.settings_requested.connect(settings_requested.emit)
@@ -647,6 +613,7 @@ func show_room(snapshot: Dictionary) -> void:
 			board.update_room(snapshot)
 		"playing":
 			if page != "playing":
+				_clear()
 				_elimination_shown = false
 				elimination_overlay.hide()
 			page = "playing"

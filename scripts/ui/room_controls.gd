@@ -28,6 +28,20 @@ var accent := LIME
 func dismiss_overlay() -> bool:
 	return false
 
+func _brand(parent: Control) -> Label:
+	for i in 4:
+		var height: int = [12, 23, 30, 18][i]
+		var bar := ColorRect.new()
+		bar.name = "BrandBar_%d" % i
+		bar.color = LIME
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(bar)
+		bar.position = Vector2(38 + 6 * i, 32 - height / 2.0)
+		bar.size = Vector2(3, height)
+	var logo := _label(parent, "HEY，BUMP", Rect2(70, 10, 205, 45), 25, WHITE)
+	logo.name = "BrandLogo"
+	return logo
+
 static func box(fill: Color, border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill

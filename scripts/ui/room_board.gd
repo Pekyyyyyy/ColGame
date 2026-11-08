@@ -22,7 +22,7 @@ func update_room(snapshot: Dictionary) -> void:
 		remove_child(child)
 		child.queue_free()
 	var ids := Session.ordered_ids(players)
-	_label(self, "COLGAME     /     FIELD OPERATIONS", Rect2(0, 0, 430, 19), 13, LIME)
+	_label(self, "HEY，BUMP     /     FIELD OPERATIONS", Rect2(0, 0, 430, 19), 13, LIME)
 	_label(self, "行动备战室", Rect2(0, 18, 520, 48), 34)
 	var network := "单机训练" if room.get("offline", false) else "局域网房间"
 	var mode_label := _label(self, "%s    /    %02d 席已占用" % [network, ids.size()], Rect2(710, 24, 330, 34), 17, MUTED)

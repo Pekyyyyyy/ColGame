@@ -4,6 +4,8 @@ class_name ColGameArena
 const NAV_CELL_SIZE := ArenaGrid.CELL_SIZE
 const PLATFORM_BODY_LAYER := 32
 const PLATFORM_RIM_LAYER := 16
+const PLATFORM_ART := preload("res://assets/Arts/场景/攀爬高台.png")
+const PLATFORM_ART_REGION := Rect2(413, 118, 1825, 2308)
 var layout: ArenaLayout
 var bounds: Rect2:
 	get: return layout.bounds
@@ -300,17 +302,10 @@ func _draw() -> void:
 			outline.append(polygon[0])
 			draw_polyline(outline, color.lightened(0.32), 2.0, true)
 	if high_points_enabled:
-		for index in platforms.size():
-			var platform := platforms[index]
-			draw_rect(platform, Color("20303e"))
-			draw_rect(Rect2(platform.position, platform.size - Vector2(0, 10)), Color("405d70"))
-			draw_rect(platform, Color("91b2bc"), false, 2)
-			draw_line(platform.position + Vector2(0, platform.size.y - 10), platform.end - Vector2(0, 10), Color("91b2bc"), 2)
-			for side in 2:
-				var foot := ladder_position(index, side)
-				var top := ladder_position(index, side, true)
-				for x in [-10, 10]:
-					draw_line(foot + Vector2(x, 0), top + Vector2(x, 0), Color("d7c192"), 2)
-				for rung in 9:
-					var point := foot.lerp(top, float(rung) / 8.0)
-					draw_line(point - Vector2(10, 0), point + Vector2(10, 0), Color("d7c192"), 2)
+		for platform in platforms:
+			draw_texture_rect_region(PLATFORM_ART, platform_art_rect(platform), PLATFORM_ART_REGION)
+
+static func platform_art_rect(platform: Rect2) -> Rect2:
+	var height := platform.size.y * 1.5
+	var width := height * PLATFORM_ART_REGION.size.x / PLATFORM_ART_REGION.size.y
+	return Rect2(Vector2(platform.get_center().x - width * 0.5, platform.position.y - height * 0.2), Vector2(width, height))

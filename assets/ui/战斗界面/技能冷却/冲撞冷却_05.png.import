@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://44m5ln42ah0t"
-path="res://.godot/imported/开始游戏1.png-06d4b0d0e3e90779957006ccae7c15cd.ctex"
+uid="uid://b32hgkp4u78a6"
+path="res://.godot/imported/冲撞冷却_05.png-cf55d49b870f902656e7cc38f7db6b84.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/封面图/封面按钮拆分/开始游戏1.png"
-dest_files=["res://.godot/imported/开始游戏1.png-06d4b0d0e3e90779957006ccae7c15cd.ctex"]
+source_file="res://assets/ui/战斗界面/技能冷却/冲撞冷却_05.png"
+dest_files=["res://.godot/imported/冲撞冷却_05.png-cf55d49b870f902656e7cc38f7db6b84.ctex"]
 
 [params]
 

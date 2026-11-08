@@ -1,7 +1,7 @@
 extends "res://scripts/ui/room_controls.gd"
 
 const MemberSlot := preload("res://scripts/ui/lobby_member.gd")
-const BACKDROP := preload("res://assets/ui/canyon_outpost.webp")
+const BACKDROP := preload("res://assets/ui/备战室背景.jpg")
 const DESIGN_SIZE := Vector2(1280, 720)
 # x, ground y, animation cell size. The player's larger foreground slot is drawn last.
 const FORMATION := [Vector3(507, 575, 365), Vector3(218, 531, 271), Vector3(796, 536, 283), Vector3(1035, 519, 240)]

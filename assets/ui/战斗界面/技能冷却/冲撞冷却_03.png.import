@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b32hgkp4u78a6"
-path="res://.godot/imported/5.png-d27e4ef1cc4e1405919241ae64b942fb.ctex"
+uid="uid://dmpubovorso8w"
+path="res://.godot/imported/冲撞冷却_03.png-b95ef68bf7f08bee600d482c6e15176b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/技能蓄力/5.png"
-dest_files=["res://.godot/imported/5.png-d27e4ef1cc4e1405919241ae64b942fb.ctex"]
+source_file="res://assets/ui/战斗界面/技能冷却/冲撞冷却_03.png"
+dest_files=["res://.godot/imported/冲撞冷却_03.png-b95ef68bf7f08bee600d482c6e15176b.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbtghuk743yhb"
-path="res://.godot/imported/猪 头像.png-07d42ed2f52b1f16f8c1f5ba736f4e46.ctex"
+uid="uid://bxoqwsutny0ce"
+path="res://.godot/imported/备战室背景.jpg-fc984e834ac374780abda6a1a4d7bdbe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/头像/猪 头像.png"
-dest_files=["res://.godot/imported/猪 头像.png-07d42ed2f52b1f16f8c1f5ba736f4e46.ctex"]
+source_file="res://assets/ui/备战室背景.jpg"
+dest_files=["res://.godot/imported/备战室背景.jpg-fc984e834ac374780abda6a1a4d7bdbe.ctex"]
 
 [params]
 

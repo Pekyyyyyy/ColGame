@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5tgyxuaslpfu"
-path="res://.godot/imported/兔子 头像.png-e261fa91a4ce39fe1516724c7467b1eb.ctex"
+uid="uid://bo5edps52sitq"
+path="res://.godot/imported/观战横幅.png-386f87c31241c1487535d334af7a9a83.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/头像 放置在战斗界面左下角/兔子 头像.png"
-dest_files=["res://.godot/imported/兔子 头像.png-e261fa91a4ce39fe1516724c7467b1eb.ctex"]
+source_file="res://assets/ui/观战/观战横幅.png"
+dest_files=["res://.godot/imported/观战横幅.png-386f87c31241c1487535d334af7a9a83.ctex"]
 
 [params]
 

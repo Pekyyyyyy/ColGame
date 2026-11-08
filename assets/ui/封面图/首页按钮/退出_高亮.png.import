@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc1wl6sr3qinf"
-path="res://.godot/imported/高塔地板.png-78b82ead71b9a2f992357d79a54c0897.ctex"
+uid="uid://lutsdyxyvj34"
+path="res://.godot/imported/退出_高亮.png-3e67de4de3df9557ca35f8a40c8feffb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/场景/高塔地板.png"
-dest_files=["res://.godot/imported/高塔地板.png-78b82ead71b9a2f992357d79a54c0897.ctex"]
+source_file="res://assets/ui/封面图/首页按钮/退出_高亮.png"
+dest_files=["res://.godot/imported/退出_高亮.png-3e67de4de3df9557ca35f8a40c8feffb.ctex"]
 
 [params]
 

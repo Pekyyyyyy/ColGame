@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqkalfmd8twds"
-path="res://.godot/imported/开始游戏2.png-20c6361a7d67ef0333a80b4cdcc5191c.ctex"
+uid="uid://diwouyt7ukx7n"
+path="res://.godot/imported/结算背景.jpg-e8200bb18868496ee09539a8992050e1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/封面图/封面按钮拆分/开始游戏2.png"
-dest_files=["res://.godot/imported/开始游戏2.png-20c6361a7d67ef0333a80b4cdcc5191c.ctex"]
+source_file="res://assets/ui/结算/结算背景.jpg"
+dest_files=["res://.godot/imported/结算背景.jpg-e8200bb18868496ee09539a8992050e1.ctex"]
 
 [params]
 

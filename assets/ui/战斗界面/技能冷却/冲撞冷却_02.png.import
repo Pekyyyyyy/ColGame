@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diwouyt7ukx7n"
-path="res://.godot/imported/结算.jpg-060491ff075502edc3e58d8a7b49e20d.ctex"
+uid="uid://dhllhuag4knuu"
+path="res://.godot/imported/冲撞冷却_02.png-1524f1c2cdbdc1ef1bb70636af593b95.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/结算/结算.jpg"
-dest_files=["res://.godot/imported/结算.jpg-060491ff075502edc3e58d8a7b49e20d.ctex"]
+source_file="res://assets/ui/战斗界面/技能冷却/冲撞冷却_02.png"
+dest_files=["res://.godot/imported/冲撞冷却_02.png-1524f1c2cdbdc1ef1bb70636af593b95.ctex"]
 
 [params]
 

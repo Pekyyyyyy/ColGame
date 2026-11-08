@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmpubovorso8w"
-path="res://.godot/imported/3.png-e629e658793bbb426d10357c3a29ffa8.ctex"
+uid="uid://bptg02rilsr6s"
+path="res://.godot/imported/猴子_头像.png-d1658c858c37361b24b25e2ab4f08c16.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/技能蓄力/3.png"
-dest_files=["res://.godot/imported/3.png-e629e658793bbb426d10357c3a29ffa8.ctex"]
+source_file="res://assets/ui/战斗界面/头像/猴子_头像.png"
+dest_files=["res://.godot/imported/猴子_头像.png-d1658c858c37361b24b25e2ab4f08c16.ctex"]
 
 [params]
 

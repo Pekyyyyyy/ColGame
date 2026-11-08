@@ -20,6 +20,23 @@ func _ready() -> void:
 				"room": ui.show_room(room)
 				"result": ui.show_result({"survivors": [1], "scores": scores, "elapsed": 60.0, "deaths": {}})
 			await _settle_layout()
+			if page_name == "result":
+				assert(ui.result_background.texture.resource_path.ends_with("结算背景.jpg"), "Result background was not shown")
+				assert(ui.result_layout.visible and not ui.panel.visible, "Result still uses the legacy centered panel")
+				assert(is_equal_approx(ui.result_layout.get_global_rect().size.x / ui.result_layout.get_global_rect().size.y, 16.0 / 9.0), "Result layout is not authored at 16:9")
+				assert(ui.result_layout.get_node_or_null("ResultPanel") == null, "Legacy result panel still exists")
+				assert(_has_label_text(ui.result_layout, "Player 1"), "Result winner data was not moved into the champion banner")
+				assert(_has_label_text(ui.result_layout, "01  Player 1") and _has_label_text(ui.result_layout, "04  Player 4"), "First result page does not fill the four authored rows")
+				var champion := ui.result_layout.find_child("ChampionName", true, false) as Label
+				assert(champion != null and champion.position.is_equal_approx(Vector2(617, 143)) and champion.size.is_equal_approx(Vector2(270, 121)) and champion.get_theme_font_size("font_size") >= 48, "Champion name is not large or centered in the authored banner slot")
+				assert(not _has_label_text(ui.result_layout, "05  Player 5"), "Fifth player leaked onto the first result page")
+				assert(_has_label_text(ui.result_layout, "第 1 / 2 页"), "Result page indicator was not shown")
+				ui._change_result_page(1)
+				assert(_has_label_text(ui.result_layout, "05  Player 5") and _has_label_text(ui.result_layout, "08  Player 8"), "Second result page does not show players five through eight")
+				assert(not _has_label_text(ui.result_layout, "01  Player 1"), "First-page players remained after paging forward")
+				ui._change_result_page(-1)
+			if page_name == "room" and ui.board != null:
+				assert(ui.board.find_children("*", "TextureRect", true, false).any(func(node): return node.texture != null and node.texture.resource_path.ends_with("备战室背景.jpg")), "New lobby background was not applied")
 			if ui.panel.visible:
 				var bounds := ui.panel.get_global_rect()
 				assert(ui.root.get_global_rect().encloses(bounds), "Page clipped: " + page_name)
@@ -28,9 +45,16 @@ func _ready() -> void:
 				assert(ui.page_art.visible and ui.menu_buttons.visible, "Menu art was not shown full screen: art=%s buttons=%s page=%s" % [ui.page_art.visible, ui.menu_buttons.visible, ui.page])
 				assert(ui.root.get_global_rect().encloses(ui.menu_layout.get_global_rect()), "Menu controls left the viewport")
 				assert(is_equal_approx(ui.menu_layout.get_global_rect().size.x / ui.menu_layout.get_global_rect().size.y, 16.0 / 9.0), "Menu buttons no longer follow their authored 16:9 layout")
-				for hotspot in ui.menu_hotspots.get_children():
+				assert(ui.menu_buttons.get_child_count() == 3, "Homepage split buttons were not installed")
+				for hotspot in ui.menu_buttons.get_children():
+					assert(hotspot is TextureButton and hotspot.texture_normal is AtlasTexture and hotspot.texture_hover is AtlasTexture, "Homepage button is missing its authored states")
 					assert(ui.menu_layout.get_global_rect().encloses(hotspot.get_global_rect()), "Menu hotspot detached from the button art")
 			get_viewport().get_texture().get_image().save_png("res://build/%s-%dx%d.png" % [page_name, size.x, size.y])
+	var short_scores := {1: 2, 2: 1, 3: 0}
+	ui.show_result({"survivors": [1], "scores": short_scores, "elapsed": 60.0, "deaths": {}})
+	await _settle_layout()
+	assert(_has_label_text(ui.result_layout, "03  Player 3") and not _has_label_text(ui.result_layout, "04  Player 4"), "Short result did not fit on one page")
+	assert(not _has_label_text(ui.result_layout, "第 1 / 2 页"), "Short result showed an unnecessary pager")
 	assert(Session.ANIMALS.portrait(0) is AtlasTexture and Session.ANIMALS.portrait(0).get_width() < Session.ANIMALS.portraits[0].get_width(), "Portrait transparent margins were not cropped")
 	game = ColGameMatch.new()
 	# Exercise the baseline zero outline cooldown and four visible steps.
@@ -39,6 +63,8 @@ func _ready() -> void:
 	game.name = "Match"
 	add_child(game)
 	game.build([1, 2], 1)
+	for platform in game.arena.platforms:
+		assert(game.arena.platform_art_rect(platform).encloses(platform), "Climbable platform art does not cover its gameplay footprint")
 	_check_animal_poses(game.actors[0].view, game.actors[1].view)
 	game.actors[0].position = Vector2(800, 300)
 	game.actors[0]._view_position = Vector2(800, 300)
@@ -75,8 +101,8 @@ func _ready() -> void:
 		assert(ui.countdown_number.get_global_rect().size.x > 100.0, "Opening countdown text has no drawable width")
 		assert(absf(ui.countdown_number.get_global_rect().get_center().x - ui.root.size.x * 0.5) < 2.0, "Opening countdown is not horizontally centered")
 		assert(ui.root.get_global_rect().encloses(ui.battle_status_frame.get_global_rect()), "Top HUD art left the viewport")
-		assert(ui.root.get_global_rect().encloses(ui.battle_frame.get_global_rect()), "Action HUD art left the viewport")
-		assert(ui.battle_frame.get_global_rect().encloses(ui.action_bar.get_global_rect()), "Action readouts detached from their artwork")
+		assert(ui.root.get_global_rect().encloses(ui.action_hud_art.get_global_rect()), "Action HUD art left the viewport")
+		assert(ui.action_hud_art.get_global_rect().encloses(ui.action_bar.get_global_rect()), "Action readouts detached from their artwork")
 		get_viewport().get_texture().get_image().save_png("res://build/countdown-%dx%d.png" % [size.x, size.y])
 		ui.show_status({"alive": 2, "total": 2, "seconds": 243, "dead": false, "cooldown": 1.0, "zone": "安全区稳定"})
 		perception.queue_redraw()
@@ -85,11 +111,12 @@ func _ready() -> void:
 		assert(ui.notice_label.get_global_rect().end.y <= ui.root.size.y, "HUD clipped")
 		assert(ui.alive_label.text == "2/2 存活" and ui.timer_label.text == "04:03" and ui.zone_label.text == "安全区稳定", "Top HUD boxes did not show the requested status")
 		assert(_label_fits(ui.alive_label) and _label_fits(ui.timer_label) and _label_fits(ui.zone_label), "Top HUD text left its authored box")
-		assert(ui.skill_fill.size.y >= ui.skill_fill_clip.size.y - 1.0, "Ready dash did not fill the skill box")
-		assert(ui.skill_fill.color.is_equal_approx(Color("c8ef73d4")), "Ready dash did not use the highlighted fill color")
+		var ready_stage := ui.action_hud_art.texture as AtlasTexture
+		assert(ui._cooldown_stage == 5 and ready_stage.atlas.resource_path.ends_with("冲撞冷却_05.png"), "Ready dash did not use its final authored stage")
+		assert(ui.action_hud_art.modulate.is_equal_approx(Color.WHITE), "Ready dash was incorrectly tinted instead of using the authored final frame")
 		assert(ui.item_caption.text == "道具栏" and ui.item_caption.visible, "Empty item frame lost its center caption")
 		assert(ui.skill_caption.text == "冲撞冷却" and ui.skill_caption.visible, "Dash frame lost its center caption")
-		assert(ui.skill_caption.get_index() > ui.skill_fill_clip.get_index(), "Cooldown fill covered the dash caption")
+		assert(ui.action_bar.get_index() > ui.action_hud_art.get_index(), "Cooldown artwork covered the dash caption")
 		var center := game.get_viewport().get_canvas_transform() * Vector2(800, 300)
 		assert(center.distance_to(game.get_viewport_rect().size * 0.5) < 2.0, "Camera must follow the observed player")
 		get_viewport().get_texture().get_image().save_png("res://build/echo-%dx%d.png" % [size.x, size.y])
@@ -100,8 +127,8 @@ func _ready() -> void:
 		assert(ui.zone_label.text == "圈外 2.4 秒" and _label_fits(ui.zone_label), "Outside-zone text did not fit its box")
 		for label in [ui.alive_label, ui.timer_label, ui.zone_label]:
 			assert("怪物" not in label.text and "梯口" not in label.text, "Non-survival information leaked into the top HUD")
-		assert(ui.skill_fill.position.y + ui.skill_fill.size.y >= ui.skill_fill_clip.size.y - 1.0, "Dash fill did not rise from the bottom")
-		assert(absf(ui.skill_fill.size.y / ui.skill_fill_clip.size.y - 0.5) < 0.02, "Dash fill height did not follow cooldown progress")
+		var middle_stage := ui.action_hud_art.texture as AtlasTexture
+		assert(ui._cooldown_stage == 3 and middle_stage.atlas.resource_path.ends_with("冲撞冷却_03.png"), "Half cooldown did not use the middle authored stage")
 		get_viewport().get_texture().get_image().save_png("res://build/zone-warning-%dx%d.png" % [size.x, size.y])
 		ui.show_status({"alive": 1, "total": 2, "seconds": 242, "dead": true, "death_cause": "陷阱", "cooldown": 0.0, "observer": 2})
 		await _settle_layout()
@@ -113,12 +140,13 @@ func _ready() -> void:
 		ui.elimination_reason.text = "玩家冲撞"
 		assert(_label_fits(ui.elimination_reason), "Long elimination cause does not fit the authored blank slot")
 		ui.elimination_reason.text = "陷阱"
-		assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_portrait.visible and not ui.battle_status_frame.visible and not ui.battle_frame.visible, "Living HUD remained during the elimination notice")
+		assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_portrait.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Living HUD remained during the elimination notice")
 		get_viewport().get_texture().get_image().save_png("res://build/elimination-%dx%d.png" % [size.x, size.y])
 		ui._finish_elimination()
 		await _settle_layout()
-		assert(not ui.elimination_overlay.visible and not ui.hud.visible and not ui.action_bar.visible and not ui.battle_frame.visible and not ui.battle_status_frame.visible, "Living HUD returned after elimination")
-		assert("淘汰观战" in ui.notice_label.text and "Tab 切换机位" in ui.notice_label.text, "Post-elimination spectator controls were not shown")
+		assert(not ui.elimination_overlay.visible and not ui.hud.visible and not ui.action_bar.visible and not ui.action_hud_art.visible and not ui.battle_status_frame.visible, "Living HUD returned after elimination")
+		assert(ui.spectator_banner.visible, "Dedicated spectator banner was not shown")
+		assert("淘汰观战" in ui.notice_label.text and "左键投放补给" in ui.notice_label.text and "Tab 切换机位" not in ui.notice_label.text, "Post-elimination spectator controls were not shown correctly")
 	game.actors[1].view.position += Vector2(50, 0)
 	assert(perception.enemy_marks[2].position == contact_position, "Contact snapshot tracked hidden movement")
 	game.actors[1].view.position -= Vector2(50, 0)
@@ -149,6 +177,9 @@ func _label_fits(label: Label) -> bool:
 	var font := label.get_theme_font("font")
 	var font_size := label.get_theme_font_size("font_size")
 	return font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= label.size.x - 3.0
+
+func _has_label_text(root: Node, text: String) -> bool:
+	return root.find_children("*", "Label", true, false).any(func(node): return node.text == text)
 
 func _check_collision_feedback(perception: LocalPerception) -> void:
 	var feedback := perception.collision_feedback

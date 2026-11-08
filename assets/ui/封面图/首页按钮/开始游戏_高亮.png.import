@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8h0bfv3rkonq"
-path="res://.godot/imported/1.png-af6ea50656638a6672098e3e0f229137.ctex"
+uid="uid://bqkalfmd8twds"
+path="res://.godot/imported/开始游戏_高亮.png-2aa7db2611d647bff32d57510eac8fc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/技能蓄力/1.png"
-dest_files=["res://.godot/imported/1.png-af6ea50656638a6672098e3e0f229137.ctex"]
+source_file="res://assets/ui/封面图/首页按钮/开始游戏_高亮.png"
+dest_files=["res://.godot/imported/开始游戏_高亮.png-2aa7db2611d647bff32d57510eac8fc9.ctex"]
 
 [params]
 

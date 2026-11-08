@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo5edps52sitq"
-path="res://.godot/imported/观战中.png-991ee4ecf66cff8dd21b5721520a078d.ctex"
+uid="uid://bc1wl6sr3qinf"
+path="res://.godot/imported/攀爬高台_地板.png-303f9fe925136d9a0d69fb9c8bea11e1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/观战/观战中.png"
-dest_files=["res://.godot/imported/观战中.png-991ee4ecf66cff8dd21b5721520a078d.ctex"]
+source_file="res://assets/Arts/场景/攀爬高台_地板.png"
+dest_files=["res://.godot/imported/攀爬高台_地板.png-303f9fe925136d9a0d69fb9c8bea11e1.ctex"]
 
 [params]
 

@@ -17,11 +17,25 @@ const RoomControls := preload("res://scripts/ui/room_controls.gd")
 const RoomBoard := preload("res://scripts/ui/room_board.gd")
 const OfflineLobby := preload("res://scripts/ui/offline_lobby.gd")
 const MENU_BACKGROUND := preload("res://assets/ui/封面图/封面.jpg")
-const MENU_BUTTONS := preload("res://assets/ui/封面图/封面按钮.png")
+const START_NORMAL := preload("res://assets/ui/封面图/首页按钮/开始游戏_普通.png")
+const START_HIGHLIGHT := preload("res://assets/ui/封面图/首页按钮/开始游戏_高亮.png")
+const EXIT_NORMAL := preload("res://assets/ui/封面图/首页按钮/退出_普通.png")
+const EXIT_HIGHLIGHT := preload("res://assets/ui/封面图/首页按钮/退出_高亮.png")
+const CREDITS_NORMAL := preload("res://assets/ui/封面图/首页按钮/制作人员_普通.png")
+const CREDITS_HIGHLIGHT := preload("res://assets/ui/封面图/首页按钮/制作人员_高亮.png")
 const BATTLE_FRAME := preload("res://assets/ui/战斗界面/技能和基础.png")
+const SKILL_COOLDOWN_FRAMES := [
+	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_01.png"),
+	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_02.png"),
+	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_03.png"),
+	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_04.png"),
+	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_05.png"),
+]
 const ZONE_WARNING := preload("res://assets/ui/战斗界面/警告在安全区外.png")
 const SAFE_DIRECTION := preload("res://assets/ui/战斗界面/指向安全区.png")
+const SPECTATE_BANNER := preload("res://assets/ui/观战/观战横幅.png")
 const ELIMINATION_ART := preload("res://assets/ui/淘汰页/淘汰艺术字＋死因.png")
+const RESULT_BACKGROUND := preload("res://assets/ui/结算/结算背景.jpg")
 const DEATH_ICONS := {
 	"玩家冲撞": preload("res://assets/ui/淘汰页/死于玩家冲撞图标.png"),
 	"陷阱": preload("res://assets/ui/淘汰页/死于陷阱图标.png"),
@@ -32,10 +46,14 @@ const UI_DESIGN_SIZE := Vector2(1280, 720)
 const BATTLE_STATUS_REGION := Rect2(0, 0, 900, 180)
 const BATTLE_ACTION_REGION := Rect2(1680, 1000, 880, 440)
 const SAFE_ARROW_REGION := Rect2(953, 452, 640, 724)
+const START_BUTTON_REGION := Rect2(1387, 656, 866, 366)
+const START_BUTTON_RECT := Rect2(693.5, 328, 433, 183)
+const EXIT_BUTTON_REGION := Rect2(1480, 992, 678, 254)
+const EXIT_BUTTON_RECT := Rect2(740, 496, 339, 127)
+const CREDITS_BUTTON_REGION := Rect2(1486, 1216, 666, 160)
+const CREDITS_BUTTON_RECT := Rect2(743, 608, 333, 80)
 const HUD_TEXT := Color("fff2df")
 const HUD_OUTLINE := Color("2b1913")
-const COOLDOWN_FILL := Color("8f492fb0")
-const READY_FILL := Color("c8ef73d4")
 var board: RoomControls
 var root: Control
 var panel: PanelContainer
@@ -43,12 +61,15 @@ var content: VBoxContainer
 var notice_label: Label
 var page_art: TextureRect
 var menu_layout: Control
-var menu_buttons: TextureRect
-var menu_hotspots: Control
+var menu_buttons: Control
+var result_layout: Control
+var result_background: TextureRect
+var result_content: Control
 var battle_status_frame: TextureRect
-var battle_frame: TextureRect
+var action_hud_art: TextureRect
 var zone_warning_frame: TextureRect
 var zone_arrow: TextureRect
+var spectator_banner: TextureRect
 var battle_portrait: TextureRect
 var hud: Control
 var alive_label: Label
@@ -57,8 +78,6 @@ var zone_label: Label
 var action_bar: HBoxContainer
 var item_caption: Label
 var item_icon: TextureRect
-var skill_fill_clip: Control
-var skill_fill: ColorRect
 var skill_caption: Label
 var countdown_overlay: Control
 var countdown_number: Label
@@ -71,12 +90,15 @@ var _elimination_shown := false
 var _elimination_tween: Tween
 var page := "menu"
 var _room: Dictionary = {}
+var _result_data: Dictionary = {}
+var _result_page := 0
 var _name := "Player"
 var _address := "127.0.0.1"
 var _mode := 0
 var _ai_count := 3
 var _options := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
 var _cooldown_progress := 1.0
+var _cooldown_stage := 5
 
 func _ready() -> void:
 	root = Control.new()
@@ -95,23 +117,37 @@ func _ready() -> void:
 	menu_layout.size = UI_DESIGN_SIZE
 	menu_layout.mouse_filter = Control.MOUSE_FILTER_PASS
 	root.add_child(menu_layout)
-	menu_buttons = TextureRect.new()
+	menu_buttons = Control.new()
+	menu_buttons.name = "HomepageButtons"
 	menu_buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_buttons.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	menu_buttons.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	menu_buttons.texture = MENU_BUTTONS
-	menu_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_buttons.mouse_filter = Control.MOUSE_FILTER_PASS
 	menu_layout.add_child(menu_buttons)
-	menu_hotspots = Control.new()
-	menu_hotspots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_hotspots.mouse_filter = Control.MOUSE_FILTER_PASS
-	menu_layout.add_child(menu_hotspots)
-	_menu_hotspot("开始游戏", Rect2(0.553, 0.467, 0.322, 0.228), show_setup)
-	_menu_hotspot("退出", Rect2(0.585, 0.706, 0.278, 0.142), func(): get_tree().quit())
-	_menu_hotspot("制作人员", Rect2(0.588, 0.850, 0.247, 0.095), show_credits)
+	_menu_texture_button("开始游戏", START_BUTTON_RECT, START_NORMAL, START_HIGHLIGHT, START_BUTTON_REGION, show_setup)
+	_menu_texture_button("退出", EXIT_BUTTON_RECT, EXIT_NORMAL, EXIT_HIGHLIGHT, EXIT_BUTTON_REGION, func(): get_tree().quit())
+	_menu_texture_button("制作人员", CREDITS_BUTTON_RECT, CREDITS_NORMAL, CREDITS_HIGHLIGHT, CREDITS_BUTTON_REGION, show_credits)
 	root.resized.connect(_layout_menu_layer)
 	_layout_menu_layer()
 	_layout_menu_layer.call_deferred()
+	result_layout = Control.new()
+	result_layout.name = "ResultLayout"
+	result_layout.size = UI_DESIGN_SIZE
+	result_layout.mouse_filter = Control.MOUSE_FILTER_PASS
+	result_background = TextureRect.new()
+	result_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	result_background.texture = RESULT_BACKGROUND
+	result_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	result_background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	result_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result_layout.add_child(result_background)
+	result_content = Control.new()
+	result_content.name = "ResultContent"
+	result_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	result_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	result_layout.add_child(result_content)
+	result_layout.hide()
+	root.add_child(result_layout)
+	root.resized.connect(_layout_result_layer)
+	_layout_result_layer()
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,21 +177,21 @@ func _ready() -> void:
 	hud.size = BATTLE_STATUS_REGION.size * 0.5
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud)
-	alive_label = _status_box_label(hud, Rect2(28, 18, 114, 40), 17)
-	timer_label = _status_box_label(hud, Rect2(164, 18, 74, 40), 19)
-	zone_label = _status_box_label(hud, Rect2(259, 18, 149, 40), 16)
+	alive_label = _status_box_label(hud, Rect2(28, 20, 114, 40), 17)
+	timer_label = _status_box_label(hud, Rect2(164, 20, 74, 40), 19)
+	zone_label = _status_box_label(hud, Rect2(259, 20, 149, 40), 16)
 	action_bar = HBoxContainer.new()
 	action_bar.name = "ActionHUD"
 	action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	action_bar.offset_left = -314
+	action_bar.offset_left = -316
 	action_bar.offset_top = -122
-	action_bar.offset_right = -26
+	action_bar.offset_right = -28
 	action_bar.offset_bottom = -24
-	action_bar.alignment = BoxContainer.ALIGNMENT_END
-	action_bar.add_theme_constant_override("separation", 8)
+	action_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
+	action_bar.add_theme_constant_override("separation", 22)
 	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(action_bar)
-	var item_surface := _action_surface(action_bar, Vector2(132, 98))
+	var item_surface := _action_surface(action_bar, Vector2(130, 98))
 	item_caption = _action_caption(item_surface, "道具栏")
 	item_icon = TextureRect.new()
 	item_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -170,21 +206,6 @@ func _ready() -> void:
 	item_surface.add_child(item_icon)
 	item_icon.hide()
 	var skill_surface := _action_surface(action_bar, Vector2(136, 98))
-	skill_fill_clip = Control.new()
-	skill_fill_clip.name = "DashCooldownFill"
-	skill_fill_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	skill_fill_clip.offset_left = 3
-	skill_fill_clip.offset_top = 3
-	skill_fill_clip.offset_right = -3
-	skill_fill_clip.offset_bottom = -3
-	skill_fill_clip.clip_contents = true
-	skill_fill_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	skill_surface.add_child(skill_fill_clip)
-	skill_fill = ColorRect.new()
-	skill_fill.color = READY_FILL
-	skill_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	skill_fill_clip.add_child(skill_fill)
-	skill_fill_clip.resized.connect(_refresh_skill_fill)
 	skill_caption = _action_caption(skill_surface, "冲撞冷却")
 	battle_status_frame = TextureRect.new()
 	battle_status_frame.name = "BattleStatusArt"
@@ -196,19 +217,19 @@ func _ready() -> void:
 	battle_status_frame.size = BATTLE_STATUS_REGION.size * 0.5
 	battle_status_frame.hide()
 	root.add_child(battle_status_frame)
-	battle_frame = TextureRect.new()
-	battle_frame.name = "BattleHUDArt"
-	battle_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_ACTION_REGION)
-	battle_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	battle_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	battle_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	battle_frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	battle_frame.offset_left = -BATTLE_ACTION_REGION.size.x * 0.5
-	battle_frame.offset_top = -BATTLE_ACTION_REGION.size.y * 0.5
-	battle_frame.offset_right = 0
-	battle_frame.offset_bottom = 0
-	battle_frame.hide()
-	root.add_child(battle_frame)
+	action_hud_art = TextureRect.new()
+	action_hud_art.name = "ActionHUDArt"
+	action_hud_art.texture = _atlas_region(SKILL_COOLDOWN_FRAMES[4], BATTLE_ACTION_REGION)
+	action_hud_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	action_hud_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	action_hud_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_hud_art.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	action_hud_art.offset_left = -BATTLE_ACTION_REGION.size.x * 0.5
+	action_hud_art.offset_top = -BATTLE_ACTION_REGION.size.y * 0.5
+	action_hud_art.offset_right = 0
+	action_hud_art.offset_bottom = 0
+	action_hud_art.hide()
+	root.add_child(action_hud_art)
 	zone_warning_frame = TextureRect.new()
 	zone_warning_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	zone_warning_frame.texture = ZONE_WARNING
@@ -229,6 +250,15 @@ func _ready() -> void:
 	zone_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_arrow.hide()
 	root.add_child(zone_arrow)
+	spectator_banner = TextureRect.new()
+	spectator_banner.name = "SpectatorBanner"
+	spectator_banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	spectator_banner.texture = SPECTATE_BANNER
+	spectator_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spectator_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	spectator_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spectator_banner.hide()
+	root.add_child(spectator_banner)
 	battle_portrait = TextureRect.new()
 	battle_portrait.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	battle_portrait.offset_left = 24
@@ -241,7 +271,7 @@ func _ready() -> void:
 	battle_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_portrait.hide()
 	root.add_child(battle_portrait)
-	var battle_layers: Array[Control] = [battle_status_frame, battle_frame, zone_warning_frame, zone_arrow, battle_portrait]
+	var battle_layers: Array[Control] = [battle_status_frame, action_hud_art, zone_warning_frame, zone_arrow, spectator_banner, battle_portrait]
 	for layer_index in battle_layers.size():
 		root.move_child(battle_layers[layer_index], 3 + layer_index)
 	countdown_overlay = Control.new()
@@ -315,29 +345,21 @@ func _ready() -> void:
 	elimination_overlay.hide()
 	show_menu()
 
-func _menu_hotspot(label: String, normalized_rect: Rect2, callback: Callable) -> void:
-	var button := Button.new()
-	button.text = label
-	button.anchor_left = normalized_rect.position.x
-	button.anchor_top = normalized_rect.position.y
-	button.anchor_right = normalized_rect.end.x
-	button.anchor_bottom = normalized_rect.end.y
-	button.offset_left = 0
-	button.offset_top = 0
-	button.offset_right = 0
-	button.offset_bottom = 0
-	button.flat = true
+func _menu_texture_button(label: String, rect: Rect2, normal: Texture2D, highlighted: Texture2D, texture_region: Rect2, callback: Callable) -> void:
+	var button := TextureButton.new()
+	button.name = label
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.tooltip_text = label
-	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("focus", RoomBoard.box(Color(0, 0, 0, 0), RoomBoard.LIME))
-	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(key, Color.TRANSPARENT)
+	button.texture_normal = _atlas_region(normal, texture_region)
+	button.texture_hover = _atlas_region(highlighted, texture_region)
+	button.texture_pressed = _atlas_region(highlighted, texture_region)
+	button.ignore_texture_size = true
+	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	button.position = rect.position
+	button.size = rect.size
 	button.pressed.connect(callback)
-	menu_hotspots.add_child(button)
+	menu_buttons.add_child(button)
 
 func _layout_menu_layer() -> void:
 	if not is_instance_valid(menu_layout) or not is_instance_valid(root):
@@ -345,6 +367,13 @@ func _layout_menu_layer() -> void:
 	var factor := minf(root.size.x / UI_DESIGN_SIZE.x, root.size.y / UI_DESIGN_SIZE.y)
 	menu_layout.scale = Vector2.ONE * factor
 	menu_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
+
+func _layout_result_layer() -> void:
+	if not is_instance_valid(result_layout) or not is_instance_valid(root):
+		return
+	var factor := minf(root.size.x / UI_DESIGN_SIZE.x, root.size.y / UI_DESIGN_SIZE.y)
+	result_layout.scale = Vector2.ONE * factor
+	result_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
 
 func _layout_elimination_layer() -> void:
 	if not is_instance_valid(elimination_layout) or not is_instance_valid(root):
@@ -414,17 +443,11 @@ func _action_caption(parent: Control, text: String) -> Label:
 	parent.add_child(label)
 	return label
 
-func _set_cooldown_fill(progress: float) -> void:
+func _set_cooldown_progress(progress: float) -> void:
 	_cooldown_progress = clampf(progress, 0.0, 1.0)
-	_refresh_skill_fill()
-
-func _refresh_skill_fill() -> void:
-	if not is_instance_valid(skill_fill_clip) or not is_instance_valid(skill_fill):
-		return
-	var available := skill_fill_clip.size
-	skill_fill.position = Vector2(0, available.y * (1.0 - _cooldown_progress))
-	skill_fill.size = Vector2(available.x, available.y * _cooldown_progress)
-	skill_fill.color = READY_FILL if _cooldown_progress >= 0.999 else COOLDOWN_FILL
+	_cooldown_stage = clampi(ceili(_cooldown_progress * SKILL_COOLDOWN_FRAMES.size()), 1, SKILL_COOLDOWN_FRAMES.size())
+	action_hud_art.texture = _atlas_region(SKILL_COOLDOWN_FRAMES[_cooldown_stage - 1], BATTLE_ACTION_REGION)
+	action_hud_art.modulate = Color.WHITE
 
 func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> Label:
 	var label := Label.new()
@@ -445,17 +468,22 @@ func _clear() -> void:
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
+	if is_instance_valid(result_layout):
+		for child in result_content.get_children():
+			result_content.remove_child(child)
+			child.queue_free()
+		result_layout.hide()
 	panel.show()
 	hud.hide()
 	action_bar.hide()
 	page_art.hide()
 	menu_layout.hide()
 	menu_buttons.hide()
-	menu_hotspots.hide()
 	battle_status_frame.hide()
-	battle_frame.hide()
+	action_hud_art.hide()
 	zone_warning_frame.hide()
 	zone_arrow.hide()
+	spectator_banner.hide()
 	battle_portrait.hide()
 	countdown_overlay.hide()
 	elimination_overlay.hide()
@@ -489,7 +517,6 @@ func show_menu() -> void:
 	_layout_menu_layer()
 	menu_layout.show()
 	menu_buttons.show()
-	menu_hotspots.show()
 
 func show_setup() -> void:
 	page = "setup"
@@ -627,20 +654,20 @@ func show_room(snapshot: Dictionary) -> void:
 			page_art.hide()
 			menu_layout.hide()
 			menu_buttons.hide()
-			menu_hotspots.hide()
 			hud.hide()
 			action_bar.show()
 			battle_status_frame.show()
-			battle_frame.show()
+			action_hud_art.show()
 			battle_portrait.texture = Session.ANIMALS.portrait(_local_character_index())
 			battle_portrait.show()
 			zone_warning_frame.hide()
 			zone_arrow.hide()
+			spectator_banner.hide()
 			countdown_overlay.show()
 			countdown_number.text = ""
 			item_caption.show()
 			item_icon.hide()
-			_set_cooldown_fill(0.0)
+			_set_cooldown_progress(0.0)
 			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
 func show_status(data: Dictionary) -> void:
@@ -653,9 +680,10 @@ func show_status(data: Dictionary) -> void:
 		countdown_number.text = str(countdown)
 		item_caption.show()
 		item_icon.hide()
-		_set_cooldown_fill(0.0)
+		_set_cooldown_progress(0.0)
 		zone_warning_frame.hide()
 		zone_arrow.hide()
+		spectator_banner.hide()
 		return
 	countdown_overlay.hide()
 	var dead: bool = data.get("dead", false)
@@ -663,20 +691,22 @@ func show_status(data: Dictionary) -> void:
 	action_bar.visible = not dead
 	battle_portrait.visible = not dead
 	battle_status_frame.visible = not dead
-	battle_frame.visible = not dead
+	action_hud_art.visible = not dead
 	if dead:
 		var wait: float = data.get("supply_wait", 0.0)
 		item_icon.texture = null
 		item_icon.hide()
 		var supply_text := "空投就绪" if wait <= 0.0 else "空投 %.1f 秒" % wait
-		notice_label.text = "淘汰观战 · 机位 %d/%d · %s    |    Tab 切换机位 · 左键投放补给 · Esc 退出" % [data.get("station", 1), data.get("station_count", 1), supply_text]
+		notice_label.text = "淘汰观战 · 机位 %d/%d · %s    |    左键投放补给 · Esc 退出" % [data.get("station", 1), data.get("station_count", 1), supply_text]
+		spectator_banner.visible = not elimination_overlay.visible
 		_update_zone_warning(data, false)
 		if not _elimination_shown:
 			_show_elimination(data.get("death_cause", ""))
 		return
 	_update_status_boxes(data)
 	_update_zone_warning(data, true)
-	_set_cooldown_fill(float(data.get("cooldown", 0.0)))
+	spectator_banner.hide()
+	_set_cooldown_progress(float(data.get("cooldown", 0.0)))
 	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
 	item_icon.texture = WorldPropArt.texture(item_kind)
 	item_icon.visible = item_icon.texture != null
@@ -702,7 +732,8 @@ func _show_elimination(cause: String) -> void:
 	battle_status_frame.hide()
 	zone_warning_frame.hide()
 	zone_arrow.hide()
-	battle_frame.hide()
+	action_hud_art.hide()
+	spectator_banner.hide()
 	elimination_reason.text = cause if not cause.is_empty() else "未知"
 	elimination_icon.texture = DEATH_ICONS.get(cause, null)
 	elimination_overlay.modulate = Color.WHITE
@@ -724,7 +755,8 @@ func _finish_elimination() -> void:
 		action_bar.hide()
 		battle_portrait.hide()
 		battle_status_frame.hide()
-		battle_frame.hide()
+		action_hud_art.hide()
+		spectator_banner.show()
 
 func _update_zone_warning(data: Dictionary, can_show: bool) -> void:
 	var outside: float = data.get("outside", -1.0)
@@ -752,20 +784,109 @@ func _local_character_index() -> int:
 	return int(_room.get("players", {}).get(local_id, {}).get("character", 0))
 
 func show_result(result: Dictionary) -> void:
+	_result_data = result.duplicate(true)
+	_result_page = 0
 	page = "result"
 	_clear()
+	panel.hide()
+	_render_result_page()
+	result_layout.show()
+	_layout_result_layer()
+
+func _render_result_page() -> void:
+	for child in result_content.get_children():
+		result_content.remove_child(child)
+		child.queue_free()
+	var result := _result_data
 	var names: PackedStringArray = []
-	for id in result.survivors:
+	for id in result.get("survivors", []):
 		names.append(_room.players.get(id, {}).get("name", str(id)))
-	_label("胜者：" + ", ".join(names) if names.size() == 1 else "本局平局", 34)
-	for id in result.scores:
-		var record: Dictionary = result.get("deaths", {}).get(id, {})
-		_label("%s  ·  淘汰 %d  ·  存活 %.1f 秒  ·  %s" % [_room.players.get(id, {}).get("name", str(id)), result.scores[id], record.get("time", result.get("elapsed", 0.0)), record.get("cause", "存活")], 16)
-	if _room.get("host", false):
-		_button("返回房间设置", func(): lobby_requested.emit())
+	var winner_text := ", ".join(names) if names.size() == 1 else "平局"
+	var winner := _result_label(result_content, winner_text, Rect2(617, 143, 270, 121), 52, HUD_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	winner.name = "ChampionName"
+	_set_status_text(winner, winner_text, 52)
+	winner.add_theme_constant_override("outline_size", 3)
+	winner.add_theme_color_override("font_outline_color", Color("4d291d"))
+	var ids: Array = result.get("scores", {}).keys()
+	ids.sort()
+	var page_count := maxi(1, ceili(ids.size() / 4.0))
+	_result_page = clampi(_result_page, 0, page_count - 1)
+	for slot in 4:
+		var index: int = _result_page * 4 + slot
+		if index >= ids.size():
+			break
+		_result_row(result_content, ids[index], index, result, ids[index] in result.get("survivors", []))
+	if page_count > 1:
+		_result_label(result_content, "第 %d / %d 页" % [_result_page + 1, page_count], Rect2(1038, 520, 196, 24), 15, Color("6c2f20"), HORIZONTAL_ALIGNMENT_CENTER)
+		var previous := _result_button(result_content, "上一页", Rect2(1040, 550, 92, 38), _change_result_page.bind(-1))
+		previous.disabled = _result_page == 0
+		var next := _result_button(result_content, "下一页", Rect2(1140, 550, 92, 38), _change_result_page.bind(1))
+		next.disabled = _result_page >= page_count - 1
+	var host: bool = _room.get("host", false)
+	if host:
+		_result_button(result_content, "返回房间", Rect2(1038, 608, 94, 40), func(): lobby_requested.emit(), true)
+		_result_button(result_content, "主界面", Rect2(1140, 608, 92, 40), func(): leave_requested.emit())
 	else:
-		_label("等待房主返回房间设置", 16)
-	_button("返回主界面", func(): leave_requested.emit())
+		_result_label(result_content, "等待房主", Rect2(1038, 582, 196, 22), 14, Color("6c2f20"), HORIZONTAL_ALIGNMENT_CENTER)
+		_result_button(result_content, "返回主界面", Rect2(1090, 608, 142, 40), func(): leave_requested.emit())
+
+func _change_result_page(delta: int) -> void:
+	_result_page += delta
+	_render_result_page()
+
+func _result_label(parent: Control, text: String, rect: Rect2, font_size: int, tint := RoomBoard.WHITE, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := _status_label(parent, font_size, tint)
+	label.text = text
+	label.position = rect.position
+	label.size = rect.size
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.horizontal_alignment = alignment
+	return label
+
+func _result_row(parent: Control, id: int, index: int, result: Dictionary, winner: bool) -> void:
+	var slot := index % 4
+	var top: float = [381.0, 459.0, 536.0, 611.0][slot]
+	if winner:
+		var accent := ColorRect.new()
+		accent.position = Vector2(133, top + 3)
+		accent.size = Vector2(4, 58)
+		accent.color = RoomBoard.LIME
+		accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(accent)
+	var player: Dictionary = _room.players.get(id, {})
+	var character: int = int(player.get("character", index % Session.ANIMALS.frames.size()))
+	var portrait := TextureRect.new()
+	portrait.texture = Session.ANIMALS.portrait(character)
+	portrait.position = Vector2(142, top + 10)
+	portrait.size = Vector2(44, 44)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(portrait)
+	var name := _result_label(parent, "%02d  %s" % [index + 1, player.get("name", str(id))], Rect2(188, top, 142, 64), 20, HUD_TEXT)
+	_set_status_text(name, name.text, 20)
+	name.add_theme_constant_override("outline_size", 2)
+	name.add_theme_color_override("font_outline_color", Color("4d291d"))
+	var ink := Color("5a2b1f")
+	_result_label(parent, str(result.scores.get(id, 0)), Rect2(410, top, 120, 64), 26, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	var record: Dictionary = result.get("deaths", {}).get(id, {})
+	_result_label(parent, "%.1f 秒" % float(record.get("time", result.get("elapsed", 0.0))), Rect2(613, top, 190, 64), 23, ink, HORIZONTAL_ALIGNMENT_CENTER)
+	_result_label(parent, str(record.get("cause", "存活")), Rect2(875, top, 155, 64), 22, ink, HORIZONTAL_ALIGNMENT_CENTER)
+
+func _result_button(parent: Control, text: String, rect: Rect2, callback: Callable, primary := false) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.add_theme_font_size_override("font_size", 16)
+	button.add_theme_stylebox_override("normal", RoomBoard.box(RoomBoard.LIME if primary else Color("3a241c"), RoomBoard.LIME if primary else RoomBoard.EDGE))
+	button.add_theme_stylebox_override("hover", RoomBoard.box(Color("ffd27a") if primary else Color("573725"), RoomBoard.LIME))
+	button.add_theme_stylebox_override("pressed", RoomBoard.box(Color("d99c34") if primary else Color("70462c"), RoomBoard.LIME))
+	button.add_theme_color_override("font_color", RoomBoard.INK if primary else RoomBoard.WHITE)
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	button.position = rect.position
+	button.size = rect.size
+	return button
 
 func show_notice(message: String) -> void:
 	notice_label.text = message

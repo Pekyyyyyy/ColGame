@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bciwrkda8ueg1"
-path="res://.godot/imported/canyon_outpost.webp-2467a323e4d7d9366ea5bcb7ee9e0b7c.ctex"
+uid="uid://xoummgbwb1ux"
+path="res://.godot/imported/冲撞冷却_04.png-49035d9a46e0cfba9da0e1afe5302ebf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/canyon_outpost.webp"
-dest_files=["res://.godot/imported/canyon_outpost.webp-2467a323e4d7d9366ea5bcb7ee9e0b7c.ctex"]
+source_file="res://assets/ui/战斗界面/技能冷却/冲撞冷却_04.png"
+dest_files=["res://.godot/imported/冲撞冷却_04.png-49035d9a46e0cfba9da0e1afe5302ebf.ctex"]
 
 [params]
 

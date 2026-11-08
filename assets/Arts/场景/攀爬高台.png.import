@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhllhuag4knuu"
-path="res://.godot/imported/2.png-0d2293101840ddd1f746024143fabd7a.ctex"
+uid="uid://2r5vb6xwjjl1"
+path="res://.godot/imported/攀爬高台.png-630f137f3c8e38d4f678797f7d19e4a7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/战斗界面/技能蓄力/2.png"
-dest_files=["res://.godot/imported/2.png-0d2293101840ddd1f746024143fabd7a.ctex"]
+source_file="res://assets/Arts/场景/攀爬高台.png"
+dest_files=["res://.godot/imported/攀爬高台.png-630f137f3c8e38d4f678797f7d19e4a7.ctex"]
 
 [params]
 

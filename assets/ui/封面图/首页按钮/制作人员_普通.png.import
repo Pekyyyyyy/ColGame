@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2r5vb6xwjjl1"
-path="res://.godot/imported/高塔.png-b158744a3eaf6d02a331eba1f9c2f814.ctex"
+uid="uid://o101wihovcwa"
+path="res://.godot/imported/制作人员_普通.png-4092b08494544ec1fad5ca6de4bbe862.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/场景/高塔.png"
-dest_files=["res://.godot/imported/高塔.png-b158744a3eaf6d02a331eba1f9c2f814.ctex"]
+source_file="res://assets/ui/封面图/首页按钮/制作人员_普通.png"
+dest_files=["res://.godot/imported/制作人员_普通.png-4092b08494544ec1fad5ca6de4bbe862.ctex"]
 
 [params]
 

@@ -6,7 +6,7 @@ const DESIGN_SIZE := Vector2(1280, 720)
 # x, ground y, animation cell size. The player's larger foreground slot is drawn last.
 const FORMATION := [Vector3(507, 575, 365), Vector3(218, 531, 271), Vector3(796, 536, 283), Vector3(1035, 519, 240)]
 const COMPACT := [Vector3(369, 552, 287), Vector3(162, 518, 222), Vector3(602, 510, 214), Vector3(764, 485, 177)]
-const SHEET := Color("0c191ef9")
+const SHEET := Color("1b100cef")
 enum Drawer { CLOSED, CHARACTER, MEMBERS, RULES }
 
 var _canvas := Control.new()
@@ -128,14 +128,14 @@ func _build_header() -> void:
 	_tab("房间规则", 444, Drawer.RULES)
 	var count := _label(_hud, "●  离线房间     %02d / 08" % _ids.size(), Rect2(927, 13, 313, 38), 17)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_bar(_hud, Rect2(40, 61, 1200, 1), Color("a4bcb45c"))
-	_label(_hud, "RALLY POINT     /     01", Rect2(42, 87, 330, 21), 13, Color("b3d5c8"))
+	_bar(_hud, Rect2(40, 61, 1200, 1), Color("d3a66d5c"))
+	_label(_hud, "RALLY POINT     /     01", Rect2(42, 87, 330, 21), 13, Color("e0c6aa"))
 	_label(_hud, "峡谷前哨", Rect2(40, 109, 450, 54), 39)
 	_label(_hud, "个人对抗   |   最后一名存活者获胜", Rect2(43, 162, 530, 29), 17)
 
 func _build_commands() -> void:
 	var expanded := _drawer == Drawer.CLOSED
-	_bar(_hud, Rect2(40, 606, 1200 if expanded else 810, 1), Color("a4bcb45c"))
+	_bar(_hud, Rect2(40, 606, 1200 if expanded else 810, 1), Color("d3a66d5c"))
 	if not expanded:
 		_label(_hud, "按 Esc 返回大厅", Rect2(42, 640, 340, 40), 18)
 		return

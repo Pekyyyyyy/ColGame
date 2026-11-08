@@ -5,7 +5,12 @@
 [ext_resource type="SpriteFrames" uid="uid://rr6fcrqofe4j" path="res://assets/Arts/Animations/dog.tres" id="3"]
 [ext_resource type="SpriteFrames" uid="uid://cuv8uo7h7gwqb" path="res://assets/Arts/Animations/rabbit.tres" id="4"]
 [ext_resource type="SpriteFrames" uid="uid://l2lxshptwk3" path="res://assets/Arts/Animations/monkey.tres" id="5"]
+[ext_resource type="Texture2D" path="res://assets/ui/战斗界面/头像 放置在战斗界面左下角/猪 头像.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/ui/战斗界面/头像 放置在战斗界面左下角/狗 头像.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/ui/战斗界面/头像 放置在战斗界面左下角/兔子 头像.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/ui/战斗界面/头像 放置在战斗界面左下角/猴子 头像.png" id="9"]
 
 [resource]
 script = ExtResource("1")
 frames = Array[SpriteFrames]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5")])
+portraits = Array[Texture2D]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9")])

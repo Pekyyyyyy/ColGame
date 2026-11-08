@@ -20,10 +20,18 @@ func _ready() -> void:
 				"room": ui.show_room(room)
 				"result": ui.show_result({"survivors": [1], "scores": scores, "elapsed": 60.0, "deaths": {}})
 			await _settle_layout()
-			var bounds := ui.panel.get_global_rect()
-			assert(ui.root.get_global_rect().encloses(bounds), "Page clipped: " + page_name)
-			assert(bounds.get_center().distance_to(ui.root.size * 0.5) < 2.0, "Page not centered")
+			if ui.panel.visible:
+				var bounds := ui.panel.get_global_rect()
+				assert(ui.root.get_global_rect().encloses(bounds), "Page clipped: " + page_name)
+				assert(bounds.get_center().distance_to(ui.root.size * 0.5) < 2.0, "Page not centered")
+			elif page_name == "menu":
+				assert(ui.page_art.visible and ui.menu_buttons.visible, "Menu art was not shown full screen: art=%s buttons=%s page=%s" % [ui.page_art.visible, ui.menu_buttons.visible, ui.page])
+				assert(ui.root.get_global_rect().encloses(ui.menu_layout.get_global_rect()), "Menu controls left the viewport")
+				assert(is_equal_approx(ui.menu_layout.get_global_rect().size.x / ui.menu_layout.get_global_rect().size.y, 16.0 / 9.0), "Menu buttons no longer follow their authored 16:9 layout")
+				for hotspot in ui.menu_hotspots.get_children():
+					assert(ui.menu_layout.get_global_rect().encloses(hotspot.get_global_rect()), "Menu hotspot detached from the button art")
 			get_viewport().get_texture().get_image().save_png("res://build/%s-%dx%d.png" % [page_name, size.x, size.y])
+	assert(Session.ANIMALS.portrait(0) is AtlasTexture and Session.ANIMALS.portrait(0).get_width() < Session.ANIMALS.portraits[0].get_width(), "Portrait transparent margins were not cropped")
 	game = ColGameMatch.new()
 	# Exercise the baseline zero outline cooldown and four visible steps.
 	# Designers tune both independently in the playtest preset.
@@ -66,21 +74,51 @@ func _ready() -> void:
 		assert(ui.countdown_number.text == "5", "Opening countdown did not show the remaining seconds")
 		assert(ui.countdown_number.get_global_rect().size.x > 100.0, "Opening countdown text has no drawable width")
 		assert(absf(ui.countdown_number.get_global_rect().get_center().x - ui.root.size.x * 0.5) < 2.0, "Opening countdown is not horizontally centered")
+		assert(ui.root.get_global_rect().encloses(ui.battle_status_frame.get_global_rect()), "Top HUD art left the viewport")
+		assert(ui.root.get_global_rect().encloses(ui.battle_frame.get_global_rect()), "Action HUD art left the viewport")
+		assert(ui.battle_frame.get_global_rect().encloses(ui.action_bar.get_global_rect()), "Action readouts detached from their artwork")
 		get_viewport().get_texture().get_image().save_png("res://build/countdown-%dx%d.png" % [size.x, size.y])
 		ui.show_status({"alive": 2, "total": 2, "seconds": 243, "dead": false, "cooldown": 1.0, "zone": "安全区稳定"})
 		perception.queue_redraw()
 		await _settle_layout()
 		assert(not ui.countdown_overlay.visible and ui.hud.visible, "Opening countdown remained visible after the match began")
 		assert(ui.notice_label.get_global_rect().end.y <= ui.root.size.y, "HUD clipped")
+		assert(ui.alive_label.text == "2/2 存活" and ui.timer_label.text == "04:03" and ui.zone_label.text == "安全区稳定", "Top HUD boxes did not show the requested status")
+		assert(_label_fits(ui.alive_label) and _label_fits(ui.timer_label) and _label_fits(ui.zone_label), "Top HUD text left its authored box")
+		assert(ui.skill_fill.size.y >= ui.skill_fill_clip.size.y - 1.0, "Ready dash did not fill the skill box")
+		assert(ui.skill_fill.color.is_equal_approx(Color("c8ef73d4")), "Ready dash did not use the highlighted fill color")
+		assert(ui.item_caption.text == "道具栏" and ui.item_caption.visible, "Empty item frame lost its center caption")
+		assert(ui.skill_caption.text == "冲撞冷却" and ui.skill_caption.visible, "Dash frame lost its center caption")
+		assert(ui.skill_caption.get_index() > ui.skill_fill_clip.get_index(), "Cooldown fill covered the dash caption")
 		var center := game.get_viewport().get_canvas_transform() * Vector2(800, 300)
 		assert(center.distance_to(game.get_viewport_rect().size * 0.5) < 2.0, "Camera must follow the observed player")
 		get_viewport().get_texture().get_image().save_png("res://build/echo-%dx%d.png" % [size.x, size.y])
+		ui.show_status({"alive": 2, "total": 2, "seconds": 241, "dead": false, "cooldown": 0.5, "zone": "安全区收缩中", "outside": 2.4, "outside_direction": Vector2.LEFT, "pressure": "怪物高压 · 12 秒", "environment_interaction": "靠近梯口按 E", "item_name": "空手", "item_hint": "靠近道具自动拾取"})
+		await _settle_layout()
+		assert(ui.zone_warning_frame.visible and ui.zone_arrow.visible, "Outside-zone warning art was not shown")
+		assert(ui.root.get_global_rect().grow(1.0).encloses(ui.zone_arrow.get_global_rect()), "Safe-zone arrow was clipped")
+		assert(ui.zone_label.text == "圈外 2.4 秒" and _label_fits(ui.zone_label), "Outside-zone text did not fit its box")
+		for label in [ui.alive_label, ui.timer_label, ui.zone_label]:
+			assert("怪物" not in label.text and "梯口" not in label.text, "Non-survival information leaked into the top HUD")
+		assert(ui.skill_fill.position.y + ui.skill_fill.size.y >= ui.skill_fill_clip.size.y - 1.0, "Dash fill did not rise from the bottom")
+		assert(absf(ui.skill_fill.size.y / ui.skill_fill_clip.size.y - 0.5) < 0.02, "Dash fill height did not follow cooldown progress")
+		get_viewport().get_texture().get_image().save_png("res://build/zone-warning-%dx%d.png" % [size.x, size.y])
 		ui.show_status({"alive": 1, "total": 2, "seconds": 242, "dead": true, "death_cause": "陷阱", "cooldown": 0.0, "observer": 2})
 		await _settle_layout()
 		assert(ui.elimination_overlay.visible, "Elimination notice was not shown")
-		assert(ui.elimination_reason.text == "淘汰原因：陷阱", "Elimination notice did not show the death cause")
-		assert(absf(ui.elimination_reason.get_global_rect().get_center().x - ui.root.size.x * 0.5) < 2.0, "Elimination notice is not centered")
+		assert(ui.elimination_reason.text == "陷阱", "Elimination notice did not show the death cause")
+		assert(ui.elimination_reason.get_theme_font_size("font_size") >= 32 and is_zero_approx(ui.elimination_reason.rotation), "Elimination cause is not large and upright")
+		var cause_slot_center: Vector2 = ui.elimination_layout.get_global_transform() * Vector2(706, 452)
+		assert(ui.elimination_reason.get_global_rect().get_center().distance_to(cause_slot_center) < 2.0, "Elimination cause is not centered after the authored colon")
+		ui.elimination_reason.text = "玩家冲撞"
+		assert(_label_fits(ui.elimination_reason), "Long elimination cause does not fit the authored blank slot")
+		ui.elimination_reason.text = "陷阱"
+		assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_portrait.visible and not ui.battle_status_frame.visible and not ui.battle_frame.visible, "Living HUD remained during the elimination notice")
 		get_viewport().get_texture().get_image().save_png("res://build/elimination-%dx%d.png" % [size.x, size.y])
+		ui._finish_elimination()
+		await _settle_layout()
+		assert(not ui.elimination_overlay.visible and not ui.hud.visible and not ui.action_bar.visible and not ui.battle_frame.visible and not ui.battle_status_frame.visible, "Living HUD returned after elimination")
+		assert("淘汰观战" in ui.notice_label.text and "Tab 切换机位" in ui.notice_label.text, "Post-elimination spectator controls were not shown")
 	game.actors[1].view.position += Vector2(50, 0)
 	assert(perception.enemy_marks[2].position == contact_position, "Contact snapshot tracked hidden movement")
 	game.actors[1].view.position -= Vector2(50, 0)
@@ -106,6 +144,11 @@ func _ready() -> void:
 func _settle_layout() -> void:
 	for index in 4: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+func _label_fits(label: Label) -> bool:
+	var font := label.get_theme_font("font")
+	var font_size := label.get_theme_font_size("font_size")
+	return font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= label.size.x - 3.0
 
 func _check_collision_feedback(perception: LocalPerception) -> void:
 	var feedback := perception.collision_feedback
@@ -140,6 +183,7 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 	cue.target = 1
 	cue.surface = "body"
 	cue.intensity = 1.0
+	ui.hide()
 	await _settle_layout()
 	var before := get_viewport().get_texture().get_image()
 	feedback.play_event(cue)
@@ -159,6 +203,7 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 			if after.get_pixel(x, y).get_luminance() > before.get_pixel(x, y).get_luminance() + 0.18:
 				bright += 1
 	assert(bright >= 100, "Own rear impact disappeared in the dark: %d lit pixels" % bright)
+	ui.show()
 	feedback.clear()
 	cue.target = 0
 	cue.position = Vector2(824, 300)

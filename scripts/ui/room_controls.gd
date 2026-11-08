@@ -9,12 +9,15 @@ signal start_requested
 signal leave_requested
 
 const ANIMALS := preload("res://resources/animal_lineup.tres")
-const INK := Color("101817")
-const TILE := Color("1b2725")
-const EDGE := Color("354440")
-const MUTED := Color("a0b1a9")
-const WHITE := Color("eff4ea")
-const LIME := Color("cff389")
+const INK := Color("1c1411")
+const TILE := Color("34231c")
+const EDGE := Color("76513f")
+const MUTED := Color("c9b49e")
+const WHITE := Color("fff2df")
+const LIME := Color("f3b447")
+const ACTIVE := Color("513022")
+const HOVER := Color("62402c")
+const PRESSED := Color("7b5132")
 const RULES := {"environment": "怪物与陷阱", "high_points": "高点争夺", "zone": "安全区收缩", "rear_hit": "仅背部命中可淘汰"}
 
 var room: Dictionary
@@ -49,12 +52,13 @@ func _button(parent: Control, caption: String, rect: Rect2, callback: Callable, 
 	var button := Button.new()
 	button.text = caption
 	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_stylebox_override("normal", box(accent if primary else Color("29392f") if active else TILE, accent if active or primary else EDGE))
-	button.add_theme_stylebox_override("hover", box(Color("deffa4") if primary else Color("314336"), accent))
-	button.add_theme_stylebox_override("pressed", box(Color("a9cc75") if primary else Color("384b3a"), accent))
+	button.add_theme_stylebox_override("normal", box(accent if primary else ACTIVE if active else TILE, accent if active or primary else EDGE))
+	button.add_theme_stylebox_override("hover", box(Color("ffd27a") if primary else HOVER, accent))
+	button.add_theme_stylebox_override("pressed", box(Color("d99c34") if primary else PRESSED, accent))
 	button.add_theme_stylebox_override("disabled", box(TILE, EDGE))
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(key, INK if primary else WHITE)
+	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	button.position = rect.position
@@ -63,7 +67,7 @@ func _button(parent: Control, caption: String, rect: Rect2, callback: Callable, 
 
 func _portrait(parent: Control, index: int, rect: Rect2) -> void:
 	var image := TextureRect.new()
-	image.texture = ANIMALS.frames[index].get_frame_texture(&"idle", 0)
+	image.texture = ANIMALS.portrait(index)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

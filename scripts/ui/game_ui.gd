@@ -16,26 +16,57 @@ signal lobby_requested
 const RoomControls := preload("res://scripts/ui/room_controls.gd")
 const RoomBoard := preload("res://scripts/ui/room_board.gd")
 const OfflineLobby := preload("res://scripts/ui/offline_lobby.gd")
+const MENU_BACKGROUND := preload("res://assets/ui/封面图/封面.jpg")
+const MENU_BUTTONS := preload("res://assets/ui/封面图/封面按钮.png")
+const BATTLE_FRAME := preload("res://assets/ui/战斗界面/技能和基础.png")
+const ZONE_WARNING := preload("res://assets/ui/战斗界面/警告在安全区外.png")
+const SAFE_DIRECTION := preload("res://assets/ui/战斗界面/指向安全区.png")
+const ELIMINATION_ART := preload("res://assets/ui/淘汰页/淘汰艺术字＋死因.png")
+const DEATH_ICONS := {
+	"玩家冲撞": preload("res://assets/ui/淘汰页/死于玩家冲撞图标.png"),
+	"陷阱": preload("res://assets/ui/淘汰页/死于陷阱图标.png"),
+	"怪物攻击": preload("res://assets/ui/淘汰页/死于怪物攻击图标.png"),
+	"圈外超时": preload("res://assets/ui/淘汰页/死于在安全区外图标.png"),
+}
+const UI_DESIGN_SIZE := Vector2(1280, 720)
+const BATTLE_STATUS_REGION := Rect2(0, 0, 900, 180)
+const BATTLE_ACTION_REGION := Rect2(1680, 1000, 880, 440)
+const SAFE_ARROW_REGION := Rect2(953, 452, 640, 724)
+const HUD_TEXT := Color("fff2df")
+const HUD_OUTLINE := Color("2b1913")
+const COOLDOWN_FILL := Color("8f492fb0")
+const READY_FILL := Color("c8ef73d4")
 var board: RoomControls
 var root: Control
 var panel: PanelContainer
 var content: VBoxContainer
 var notice_label: Label
-var hud: Label
+var page_art: TextureRect
+var menu_layout: Control
+var menu_buttons: TextureRect
+var menu_hotspots: Control
+var battle_status_frame: TextureRect
+var battle_frame: TextureRect
+var zone_warning_frame: TextureRect
+var zone_arrow: TextureRect
+var battle_portrait: TextureRect
+var hud: Control
+var alive_label: Label
+var timer_label: Label
+var zone_label: Label
 var action_bar: HBoxContainer
-var skill_label: Label
-var skill_hint: Label
-var cooldown: ProgressBar
-var item_label: Label
+var item_caption: Label
 var item_icon: TextureRect
-var item_hint: Label
-var item_heading: Label
-var skill_heading: Label
+var skill_fill_clip: Control
+var skill_fill: ColorRect
+var skill_caption: Label
 var countdown_overlay: Control
 var countdown_number: Label
 var countdown_subtitle: Label
 var elimination_overlay: Control
+var elimination_layout: Control
 var elimination_reason: Label
+var elimination_icon: TextureRect
 var _elimination_shown := false
 var _elimination_tween: Tween
 var page := "menu"
@@ -45,6 +76,7 @@ var _address := "127.0.0.1"
 var _mode := 0
 var _ai_count := 3
 var _options := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
+var _cooldown_progress := 1.0
 
 func _ready() -> void:
 	root = Control.new()
@@ -52,6 +84,34 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = preload("res://resources/ui_theme.tres")
 	add_child(root)
+	page_art = TextureRect.new()
+	page_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	page_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	page_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(page_art)
+	menu_layout = Control.new()
+	menu_layout.name = "MenuArtLayer"
+	menu_layout.size = UI_DESIGN_SIZE
+	menu_layout.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(menu_layout)
+	menu_buttons = TextureRect.new()
+	menu_buttons.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_buttons.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	menu_buttons.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	menu_buttons.texture = MENU_BUTTONS
+	menu_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_layout.add_child(menu_buttons)
+	menu_hotspots = Control.new()
+	menu_hotspots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_hotspots.mouse_filter = Control.MOUSE_FILTER_PASS
+	menu_layout.add_child(menu_hotspots)
+	_menu_hotspot("开始游戏", Rect2(0.553, 0.467, 0.322, 0.228), show_setup)
+	_menu_hotspot("退出", Rect2(0.585, 0.706, 0.278, 0.142), func(): get_tree().quit())
+	_menu_hotspot("制作人员", Rect2(0.588, 0.850, 0.247, 0.095), show_credits)
+	root.resized.connect(_layout_menu_layer)
+	_layout_menu_layer()
+	_layout_menu_layer.call_deferred()
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,52 +136,114 @@ func _ready() -> void:
 	notice_label.add_theme_font_size_override("font_size", 16)
 	notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(notice_label)
-	hud = Label.new()
-	hud.position = Vector2(24, 18)
-	hud.add_theme_font_size_override("font_size", 18)
+	hud = Control.new()
+	hud.name = "TopStatusHUD"
+	hud.size = BATTLE_STATUS_REGION.size * 0.5
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud)
+	alive_label = _status_box_label(hud, Rect2(28, 18, 114, 40), 17)
+	timer_label = _status_box_label(hud, Rect2(164, 18, 74, 40), 19)
+	zone_label = _status_box_label(hud, Rect2(259, 18, 149, 40), 16)
 	action_bar = HBoxContainer.new()
 	action_bar.name = "ActionHUD"
 	action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	action_bar.offset_left = -474
-	action_bar.offset_top = -142
-	action_bar.offset_right = -24
-	action_bar.offset_bottom = -64
+	action_bar.offset_left = -314
+	action_bar.offset_top = -122
+	action_bar.offset_right = -26
+	action_bar.offset_bottom = -24
 	action_bar.alignment = BoxContainer.ALIGNMENT_END
 	action_bar.add_theme_constant_override("separation", 8)
 	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(action_bar)
-	var item_content := _action_panel(action_bar, Vector2(246, 78))
-	item_heading = _status_label(item_content, 11, RoomBoard.MUTED)
-	item_heading.text = "道具 / ITEM"
-	var item_row := HBoxContainer.new()
-	item_row.add_theme_constant_override("separation", 8)
-	item_content.add_child(item_row)
+	var item_surface := _action_surface(action_bar, Vector2(132, 98))
+	item_caption = _action_caption(item_surface, "道具栏")
 	item_icon = TextureRect.new()
-	item_icon.custom_minimum_size = Vector2(26, 26)
+	item_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	item_icon.offset_left = 24
+	item_icon.offset_top = 12
+	item_icon.offset_right = -24
+	item_icon.offset_bottom = -12
 	item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	item_row.add_child(item_icon)
+	item_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	item_surface.add_child(item_icon)
 	item_icon.hide()
-	item_label = _status_label(item_row, 17)
-	item_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	item_hint = _status_label(item_content, 12, RoomBoard.MUTED)
-	var skill_content := _action_panel(action_bar, Vector2(186, 78))
-	skill_heading = _status_label(skill_content, 11, RoomBoard.MUTED)
-	skill_heading.text = "冲撞 / DASH"
-	skill_label = _status_label(skill_content, 17)
-	cooldown = ProgressBar.new()
-	cooldown.custom_minimum_size = Vector2(0, 7)
-	cooldown.max_value = 1.0
-	cooldown.value = 1.0
-	cooldown.show_percentage = false
-	cooldown.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cooldown.add_theme_stylebox_override("background", _hud_box(Color("0a1519cc"), RoomBoard.EDGE))
-	cooldown.add_theme_stylebox_override("fill", _hud_box(RoomBoard.LIME, RoomBoard.LIME))
-	skill_content.add_child(cooldown)
-	skill_hint = _status_label(skill_content, 11, RoomBoard.MUTED)
-	skill_hint.text = "空格 · 冲撞"
+	var skill_surface := _action_surface(action_bar, Vector2(136, 98))
+	skill_fill_clip = Control.new()
+	skill_fill_clip.name = "DashCooldownFill"
+	skill_fill_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	skill_fill_clip.offset_left = 3
+	skill_fill_clip.offset_top = 3
+	skill_fill_clip.offset_right = -3
+	skill_fill_clip.offset_bottom = -3
+	skill_fill_clip.clip_contents = true
+	skill_fill_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_surface.add_child(skill_fill_clip)
+	skill_fill = ColorRect.new()
+	skill_fill.color = READY_FILL
+	skill_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skill_fill_clip.add_child(skill_fill)
+	skill_fill_clip.resized.connect(_refresh_skill_fill)
+	skill_caption = _action_caption(skill_surface, "冲撞冷却")
+	battle_status_frame = TextureRect.new()
+	battle_status_frame.name = "BattleStatusArt"
+	battle_status_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_STATUS_REGION)
+	battle_status_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	battle_status_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	battle_status_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_status_frame.position = Vector2.ZERO
+	battle_status_frame.size = BATTLE_STATUS_REGION.size * 0.5
+	battle_status_frame.hide()
+	root.add_child(battle_status_frame)
+	battle_frame = TextureRect.new()
+	battle_frame.name = "BattleHUDArt"
+	battle_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_ACTION_REGION)
+	battle_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	battle_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	battle_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	battle_frame.offset_left = -BATTLE_ACTION_REGION.size.x * 0.5
+	battle_frame.offset_top = -BATTLE_ACTION_REGION.size.y * 0.5
+	battle_frame.offset_right = 0
+	battle_frame.offset_bottom = 0
+	battle_frame.hide()
+	root.add_child(battle_frame)
+	zone_warning_frame = TextureRect.new()
+	zone_warning_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	zone_warning_frame.texture = ZONE_WARNING
+	zone_warning_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	zone_warning_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	zone_warning_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_warning_frame.hide()
+	root.add_child(zone_warning_frame)
+	var arrow_texture := AtlasTexture.new()
+	arrow_texture.atlas = SAFE_DIRECTION
+	arrow_texture.region = SAFE_ARROW_REGION
+	zone_arrow = TextureRect.new()
+	zone_arrow.texture = arrow_texture
+	zone_arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	zone_arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	zone_arrow.size = Vector2(104, 118)
+	zone_arrow.pivot_offset = zone_arrow.size * 0.5
+	zone_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	zone_arrow.hide()
+	root.add_child(zone_arrow)
+	battle_portrait = TextureRect.new()
+	battle_portrait.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	battle_portrait.offset_left = 24
+	battle_portrait.offset_right = 224
+	battle_portrait.offset_top = -270
+	battle_portrait.offset_bottom = -70
+	battle_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	battle_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	battle_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	battle_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	battle_portrait.hide()
+	root.add_child(battle_portrait)
+	var battle_layers: Array[Control] = [battle_status_frame, battle_frame, zone_warning_frame, zone_arrow, battle_portrait]
+	for layer_index in battle_layers.size():
+		root.move_child(battle_layers[layer_index], 3 + layer_index)
 	countdown_overlay = Control.new()
 	countdown_overlay.name = "MatchCountdown"
 	countdown_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -154,54 +276,155 @@ func _ready() -> void:
 	elimination_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	elimination_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(elimination_overlay)
-	var elimination_center := CenterContainer.new()
-	elimination_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	elimination_center.offset_top = -58
-	elimination_center.offset_bottom = -58
-	elimination_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	elimination_overlay.add_child(elimination_center)
-	var elimination_content := VBoxContainer.new()
-	elimination_content.custom_minimum_size.x = 560
-	elimination_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	elimination_content.add_theme_constant_override("separation", 10)
-	elimination_center.add_child(elimination_content)
-	var elimination_kicker := _status_label(elimination_content, 13, Color("eac47b"))
-	elimination_kicker.text = "PLAYER ELIMINATED  /  淘汰"
-	elimination_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var elimination_title := _status_label(elimination_content, 54, RoomBoard.WHITE)
-	elimination_title.text = "你被淘汰了"
-	elimination_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	elimination_title.add_theme_constant_override("outline_size", 5)
-	elimination_title.add_theme_color_override("font_outline_color", Color("071115d9"))
-	elimination_reason = _status_label(elimination_content, 22, RoomBoard.WHITE)
+	var elimination_backdrop := ColorRect.new()
+	elimination_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elimination_backdrop.color = Color("080604c9")
+	elimination_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_overlay.add_child(elimination_backdrop)
+	elimination_layout = Control.new()
+	elimination_layout.name = "EliminationCanvas"
+	elimination_layout.size = UI_DESIGN_SIZE
+	elimination_layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_overlay.add_child(elimination_layout)
+	var elimination_art := TextureRect.new()
+	elimination_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elimination_art.texture = ELIMINATION_ART
+	elimination_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	elimination_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	elimination_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_layout.add_child(elimination_art)
+	elimination_icon = TextureRect.new()
+	elimination_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	elimination_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	elimination_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	elimination_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elimination_layout.add_child(elimination_icon)
+	elimination_reason = _status_label(elimination_layout, 34, RoomBoard.WHITE)
+	# The authored death panel runs from x=462 to x=813; the colon ends at x=599.
+	elimination_reason.position = Vector2(600, 421)
+	elimination_reason.size = Vector2(212, 62)
 	elimination_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elimination_reason.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	elimination_reason.rotation = 0.0
+	elimination_reason.add_theme_color_override("font_color", Color("fff1dc"))
+	elimination_reason.add_theme_constant_override("outline_size", 3)
+	elimination_reason.add_theme_color_override("font_outline_color", Color("4d291d"))
+	root.resized.connect(_layout_elimination_layer)
+	_layout_elimination_layer()
+	_layout_elimination_layer.call_deferred()
 	elimination_overlay.hide()
 	show_menu()
 
-func _hud_box(fill: Color, border: Color) -> StyleBoxFlat:
-	var style := RoomBoard.box(fill, border)
-	style.content_margin_left = 0.0
-	style.content_margin_right = 0.0
-	style.content_margin_top = 0.0
-	style.content_margin_bottom = 0.0
-	return style
+func _menu_hotspot(label: String, normalized_rect: Rect2, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = label
+	button.anchor_left = normalized_rect.position.x
+	button.anchor_top = normalized_rect.position.y
+	button.anchor_right = normalized_rect.end.x
+	button.anchor_bottom = normalized_rect.end.y
+	button.offset_left = 0
+	button.offset_top = 0
+	button.offset_right = 0
+	button.offset_bottom = 0
+	button.flat = true
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.tooltip_text = label
+	button.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus", RoomBoard.box(Color(0, 0, 0, 0), RoomBoard.LIME))
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(key, Color.TRANSPARENT)
+	button.pressed.connect(callback)
+	menu_hotspots.add_child(button)
 
-func _action_panel(parent: Control, minimum: Vector2) -> VBoxContainer:
+func _layout_menu_layer() -> void:
+	if not is_instance_valid(menu_layout) or not is_instance_valid(root):
+		return
+	var factor := minf(root.size.x / UI_DESIGN_SIZE.x, root.size.y / UI_DESIGN_SIZE.y)
+	menu_layout.scale = Vector2.ONE * factor
+	menu_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
+
+func _layout_elimination_layer() -> void:
+	if not is_instance_valid(elimination_layout) or not is_instance_valid(root):
+		return
+	var factor := maxf(root.size.x / UI_DESIGN_SIZE.x, root.size.y / UI_DESIGN_SIZE.y)
+	elimination_layout.scale = Vector2.ONE * factor
+	elimination_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
+
+func _atlas_region(texture: Texture2D, region: Rect2) -> AtlasTexture:
+	var atlas := AtlasTexture.new()
+	atlas.atlas = texture
+	atlas.region = region
+	return atlas
+
+func _status_box_label(parent: Control, rect: Rect2, font_size: int) -> Label:
+	var label := Label.new()
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", HUD_TEXT)
+	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_color_override("font_outline_color", HUD_OUTLINE)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+func _set_status_text(label: Label, text: String, max_font_size: int) -> void:
+	label.text = text
+	var font := label.get_theme_font("font")
+	if font == null:
+		return
+	for font_size in range(max_font_size, 9, -1):
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= label.size.x - 4:
+			label.add_theme_font_size_override("font_size", font_size)
+			return
+	label.add_theme_font_size_override("font_size", 10)
+
+func _action_surface(parent: Control, minimum: Vector2) -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = minimum
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("101817e8"), RoomBoard.EDGE))
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)
 	panel.add_child(margin)
-	var content := VBoxContainer.new()
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation", 1)
-	margin.add_child(content)
-	return content
+	var surface := Control.new()
+	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(surface)
+	return surface
+
+func _action_caption(parent: Control, text: String) -> Label:
+	var label := Label.new()
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", HUD_TEXT)
+	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_color_override("font_outline_color", HUD_OUTLINE)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+func _set_cooldown_fill(progress: float) -> void:
+	_cooldown_progress = clampf(progress, 0.0, 1.0)
+	_refresh_skill_fill()
+
+func _refresh_skill_fill() -> void:
+	if not is_instance_valid(skill_fill_clip) or not is_instance_valid(skill_fill):
+		return
+	var available := skill_fill_clip.size
+	skill_fill.position = Vector2(0, available.y * (1.0 - _cooldown_progress))
+	skill_fill.size = Vector2(available.x, available.y * _cooldown_progress)
+	skill_fill.color = READY_FILL if _cooldown_progress >= 0.999 else COOLDOWN_FILL
 
 func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> Label:
 	var label := Label.new()
@@ -225,6 +448,15 @@ func _clear() -> void:
 	panel.show()
 	hud.hide()
 	action_bar.hide()
+	page_art.hide()
+	menu_layout.hide()
+	menu_buttons.hide()
+	menu_hotspots.hide()
+	battle_status_frame.hide()
+	battle_frame.hide()
+	zone_warning_frame.hide()
+	zone_arrow.hide()
+	battle_portrait.hide()
 	countdown_overlay.hide()
 	elimination_overlay.hide()
 	_elimination_shown = false
@@ -250,19 +482,23 @@ func _button(text: String, callback: Callable, parent: BoxContainer = null) -> B
 func show_menu() -> void:
 	page = "menu"
 	_clear()
-	_label("COLGAME", 52)
-	_label("循声探索，蓄力交锋。", 26)
-	var space := Control.new()
-	space.custom_minimum_size.y = 35
-	content.add_child(space)
-	_button("开始游戏", show_setup)
-	_button("退出", func(): get_tree().quit())
-	_label("WASD 移动  /  鼠标瞄准  /  空格蓄力  /  E 攀梯或使用道具  /  G 丢弃", 16)
+	panel.hide()
+	page_art.texture = MENU_BACKGROUND
+	page_art.modulate = Color.WHITE
+	page_art.show()
+	_layout_menu_layer()
+	menu_layout.show()
+	menu_buttons.show()
+	menu_hotspots.show()
 
 func show_setup() -> void:
 	page = "setup"
 	_clear()
-	panel.add_theme_stylebox_override("panel", RoomBoard.box(RoomBoard.INK, RoomBoard.EDGE))
+	page_art.texture = MENU_BACKGROUND
+	page_art.modulate = Color(0.44, 0.44, 0.44, 1.0)
+	page_art.show()
+	panel.custom_minimum_size = UI_DESIGN_SIZE
+	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("1a120eeb"), RoomBoard.EDGE))
 	_label("COLGAME     /     CONNECTION", 14).add_theme_color_override("font_color", RoomBoard.LIME)
 	_label("连接设置", 34)
 	_label("进入备战室后可以选择角色、配置陪练和调整规则。", 17)
@@ -272,6 +508,7 @@ func show_setup() -> void:
 	content.add_child(columns)
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 320
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	columns.add_child(left)
 	_label("连接方式", 16, left)
 	var mode := OptionButton.new()
@@ -295,20 +532,59 @@ func show_setup() -> void:
 		address.text_changed.connect(func(value): _address = value)
 		left.add_child(address)
 	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
 	columns.add_child(right)
 	_label("可用角色  /  04", 16, right)
-	var portraits := HBoxContainer.new()
+	var portraits := GridContainer.new()
+	portraits.columns = 2
+	portraits.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	portraits.add_theme_constant_override("h_separation", 14)
+	portraits.add_theme_constant_override("v_separation", 14)
 	right.add_child(portraits)
-	for frames: SpriteFrames in Session.ANIMALS.frames:
-		var portrait := TextureRect.new()
-		portrait.texture = frames.get_frame_texture(&"idle", 0)
-		portrait.custom_minimum_size = Vector2(72, 88)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portraits.add_child(portrait)
+	for index in Session.ANIMALS.portraits.size():
+		portraits.add_child(_character_preview_card(index))
 	var enter := _button("连接房间" if _mode == 2 else "进入备战室   →", func(): setup_requested.emit(_mode, _address, _name, _ai_count, _options.duplicate()))
 	enter.add_theme_stylebox_override("normal", RoomBoard.box(RoomBoard.LIME, RoomBoard.LIME))
 	enter.add_theme_color_override("font_color", RoomBoard.INK)
+	_button("返回主界面", show_menu)
+
+func _character_preview_card(index: int) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(220, 190)
+	card.add_theme_stylebox_override("panel", RoomBoard.box(Color("241712e8"), RoomBoard.EDGE))
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	card.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	margin.add_child(column)
+	var portrait := TextureRect.new()
+	portrait.texture = Session.ANIMALS.portrait(index)
+	portrait.custom_minimum_size = Vector2(0, 145)
+	portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	column.add_child(portrait)
+	var name := _status_label(column, 18, RoomBoard.WHITE)
+	name.text = "%02d  %s" % [index + 1, Session.ANIMALS.animal_name(index)]
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return card
+
+func show_credits() -> void:
+	page = "credits"
+	_clear()
+	page_art.texture = MENU_BACKGROUND
+	page_art.modulate = Color(0.38, 0.38, 0.38, 1.0)
+	page_art.show()
+	panel.custom_minimum_size = Vector2(760, 500)
+	panel.add_theme_stylebox_override("panel", RoomBoard.box(Color("1a120eeb"), RoomBoard.EDGE))
+	_label("COLGAME     /     CREDITS", 14).add_theme_color_override("font_color", RoomBoard.LIME)
+	_label("制作人员", 36)
+	_label("策划、程序、美术与测试", 20)
+	_label("ColGame 团队", 18, null).add_theme_color_override("font_color", RoomBoard.MUTED)
 	_button("返回主界面", show_menu)
 
 func show_room(snapshot: Dictionary) -> void:
@@ -348,17 +624,23 @@ func show_room(snapshot: Dictionary) -> void:
 				elimination_overlay.hide()
 			page = "playing"
 			panel.hide()
+			page_art.hide()
+			menu_layout.hide()
+			menu_buttons.hide()
+			menu_hotspots.hide()
 			hud.hide()
 			action_bar.show()
+			battle_status_frame.show()
+			battle_frame.show()
+			battle_portrait.texture = Session.ANIMALS.portrait(_local_character_index())
+			battle_portrait.show()
+			zone_warning_frame.hide()
+			zone_arrow.hide()
 			countdown_overlay.show()
 			countdown_number.text = ""
-			skill_label.text = "待命"
-			skill_hint.text = "准备开始"
-			item_label.text = "空手"
+			item_caption.show()
 			item_icon.hide()
-			item_hint.text = "靠近道具自动拾取"
-			item_heading.text = "道具 / ITEM"
-			skill_heading.text = "冲撞 / DASH"
+			_set_cooldown_fill(0.0)
 			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
 
 func show_status(data: Dictionary) -> void:
@@ -369,56 +651,60 @@ func show_status(data: Dictionary) -> void:
 		elimination_overlay.hide()
 		_elimination_shown = false
 		countdown_number.text = str(countdown)
-		skill_label.text = "待命"
-		skill_hint.text = "准备开始"
-		cooldown.value = 0.0
-		item_label.text = "未持有"
+		item_caption.show()
 		item_icon.hide()
-		item_hint.text = "靠近道具自动拾取"
+		_set_cooldown_fill(0.0)
+		zone_warning_frame.hide()
+		zone_arrow.hide()
 		return
-	hud.show()
 	countdown_overlay.hide()
-	hud.text = "%d / %d 存活    %02d:%02d" % [data.alive, data.total, data.seconds / 60, data.seconds % 60]
-	if data.dead:
+	var dead: bool = data.get("dead", false)
+	hud.visible = not dead
+	action_bar.visible = not dead
+	battle_portrait.visible = not dead
+	battle_status_frame.visible = not dead
+	battle_frame.visible = not dead
+	if dead:
 		var wait: float = data.get("supply_wait", 0.0)
-		hud.text += "    观战 · 摄像机 %d / %d" % [data.get("station", 1), data.get("station_count", 1)]
-		item_heading.text = "随机补给"
-		var note: String = data.get("supply_note", "")
-		item_label.text = "左键选择落点" if wait <= 0 else note
-		item_hint.text = note if wait <= 0 and not note.is_empty() else "存活玩家拾取后按 E 使用"
+		item_icon.texture = null
 		item_icon.hide()
-		skill_heading.text = "空投冷却"
-		skill_label.text = "就绪" if wait <= 0 else "剩余 %.1f 秒" % wait
-		skill_hint.text = "切换机位保留冷却"
-		cooldown.value = 1.0 - wait / maxf(0.1, data.get("supply_period", 12.0))
-		notice_label.text = "Tab 下一个机位 · Shift+Tab 上一个机位 · 左键投放随机补给 · Esc 退出"
+		var supply_text := "空投就绪" if wait <= 0.0 else "空投 %.1f 秒" % wait
+		notice_label.text = "淘汰观战 · 机位 %d/%d · %s    |    Tab 切换机位 · 左键投放补给 · Esc 退出" % [data.get("station", 1), data.get("station_count", 1), supply_text]
+		_update_zone_warning(data, false)
 		if not _elimination_shown:
 			_show_elimination(data.get("death_cause", ""))
 		return
-	item_heading.text = "道具 / ITEM"
-	skill_heading.text = "冲撞 / DASH"
-	hud.text += "    " + data.get("zone", "")
-	if not data.get("pressure", "").is_empty():
-		hud.text += "    " + data.pressure
-	if data.get("outside", -1.0) >= 0:
-		hud.text += "    圈外 %.1f 秒后淘汰" % data.outside
-	var interaction: String = data.get("environment_interaction", data.get("interaction", ""))
-	if data.get("platform", 0.0) > 0:
-		hud.text += "\n高点剩余 %.1f 秒    %s" % [data.platform, interaction]
-	elif not interaction.is_empty():
-		hud.text += "\n" + interaction
-	skill_label.text = "蓄力中" if data.get("charge", false) else "就绪" if data.cooldown >= 1.0 else "冷却"
-	skill_hint.text = "空格 · 蓄力中" if data.get("charge", false) else "空格 · 冲撞"
-	cooldown.value = data.cooldown
-	item_label.text = data.get("item_name", "空手")
+	_update_status_boxes(data)
+	_update_zone_warning(data, true)
+	_set_cooldown_fill(float(data.get("cooldown", 0.0)))
 	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
 	item_icon.texture = WorldPropArt.texture(item_kind)
 	item_icon.visible = item_icon.texture != null
-	item_hint.text = data.get("item_hint", "靠近道具自动拾取")
+	item_caption.visible = not item_icon.visible
+
+func _update_status_boxes(data: Dictionary) -> void:
+	var alive: int = int(data.get("alive", 0))
+	var total: int = int(data.get("total", 0))
+	var seconds: int = maxi(0, int(data.get("seconds", 0)))
+	var zone_text: String = str(data.get("zone", "安全区"))
+	var outside: float = float(data.get("outside", -1.0))
+	if outside >= 0.0:
+		zone_text = "圈外 %.1f 秒" % outside
+	_set_status_text(alive_label, "%d/%d 存活" % [alive, total], 17)
+	_set_status_text(timer_label, "%02d:%02d" % [seconds / 60, seconds % 60], 19)
+	_set_status_text(zone_label, zone_text if not zone_text.is_empty() else "安全区", 16)
 
 func _show_elimination(cause: String) -> void:
 	_elimination_shown = true
-	elimination_reason.text = "淘汰原因：" + (cause if not cause.is_empty() else "未知")
+	hud.hide()
+	action_bar.hide()
+	battle_portrait.hide()
+	battle_status_frame.hide()
+	zone_warning_frame.hide()
+	zone_arrow.hide()
+	battle_frame.hide()
+	elimination_reason.text = cause if not cause.is_empty() else "未知"
+	elimination_icon.texture = DEATH_ICONS.get(cause, null)
 	elimination_overlay.modulate = Color.WHITE
 	elimination_overlay.show()
 	if _elimination_tween and _elimination_tween.is_valid():
@@ -426,7 +712,44 @@ func _show_elimination(cause: String) -> void:
 	_elimination_tween = create_tween()
 	_elimination_tween.tween_interval(2.4)
 	_elimination_tween.tween_property(elimination_overlay, "modulate:a", 0.0, 0.45)
-	_elimination_tween.tween_callback(elimination_overlay.hide)
+	_elimination_tween.tween_callback(_finish_elimination)
+
+func _finish_elimination() -> void:
+	if _elimination_tween and _elimination_tween.is_valid() and _elimination_tween.is_running():
+		_elimination_tween.kill()
+	_elimination_tween = null
+	elimination_overlay.hide()
+	if page == "playing":
+		hud.hide()
+		action_bar.hide()
+		battle_portrait.hide()
+		battle_status_frame.hide()
+		battle_frame.hide()
+
+func _update_zone_warning(data: Dictionary, can_show: bool) -> void:
+	var outside: float = data.get("outside", -1.0)
+	var visible_now := can_show and outside >= 0.0
+	zone_warning_frame.visible = visible_now
+	zone_arrow.visible = visible_now
+	if not visible_now:
+		return
+	var direction: Vector2 = data.get("outside_direction", Vector2.ZERO)
+	if direction.length_squared() <= 0.001:
+		zone_arrow.hide()
+		return
+	direction = direction.normalized()
+	var center := root.size * 0.5
+	var radius := clampf(minf(root.size.x, root.size.y) * 0.2, 96.0, 145.0)
+	zone_arrow.position = center + direction * radius - zone_arrow.size * 0.5
+	var margin := Vector2(16, 16)
+	zone_arrow.position.x = clampf(zone_arrow.position.x, margin.x, root.size.x - zone_arrow.size.x - margin.x)
+	zone_arrow.position.y = clampf(zone_arrow.position.y, margin.y, root.size.y - zone_arrow.size.y - margin.y)
+	# The authored arrow points up-left before rotation.
+	zone_arrow.rotation = direction.angle() + PI * 0.75
+
+func _local_character_index() -> int:
+	var local_id: int = _room.get("local_id", 0)
+	return int(_room.get("players", {}).get(local_id, {}).get("character", 0))
 
 func show_result(result: Dictionary) -> void:
 	page = "result"

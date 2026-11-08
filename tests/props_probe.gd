@@ -60,7 +60,8 @@ func _ready() -> void:
 		assert(ui.item_icon.visible == (kind != FieldItemRules.Kind.EMPTY), "HUD retained a stale inventory icon")
 		assert(ui.item_icon.texture == Art.texture(kind), "HUD did not use the matching item artwork")
 		await settle()
-		assert(ui.item_label.size.x >= 80 and ui.item_label.text == FieldItemRules.label(kind), "HUD icon collapsed the item name")
+		assert(ui.item_icon.get_global_rect().size.y >= 40.0, "HUD item icon is too small to read")
+		assert(ui.item_caption.visible == (kind == FieldItemRules.Kind.EMPTY), "Item caption was not replaced by the held-item icon")
 		if kind == Art.BELL:
 			get_viewport().get_texture().get_image().save_png("res://build/props-hud.png")
 	print("PROPS PASS: authored artwork/state gallery, stable bell frames, confirmed destruction, cosmetic snapshot isolation, HUD inventory")

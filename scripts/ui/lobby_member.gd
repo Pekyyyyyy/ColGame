@@ -1,6 +1,6 @@
 extends BaseButton
 ## 一个可聚焦的席位。动物与头顶名牌共享同一个点击区。
-const MINT := Color("64edac")
+const MINT := Color("f3b447")
 const FRAME_CELL_SIZE := 2050.0
 var animal := AnimatedSprite2D.new()
 var _title := Label.new()
@@ -48,16 +48,16 @@ func present(frames: SpriteFrames, action: StringName, title: String, detail: St
 	_detail.text = detail
 	tooltip_text = title + " · " + detail
 	_selected = selected
-	_detail.modulate = Color("b3edd1") if selected else Color("d0dedc")
+	_detail.modulate = Color("ffdba0") if selected else Color("d8c5b3")
 	queue_redraw()
 
 func _draw() -> void:
 	var lit := _selected or is_hovered() or has_focus()
-	var edge := MINT if lit else Color("8baba8aa")
+	var edge := MINT if lit else Color("9b7158aa")
 	draw_set_transform(Vector2(size.x * 0.5, size.y), 0, Vector2(1, 0.15))
-	draw_circle(Vector2.ZERO, _foot_width, Color("05131588"))
+	draw_circle(Vector2.ZERO, _foot_width, Color("160a0788"))
 	draw_arc(Vector2.ZERO, _foot_width, 0, TAU, 80, edge, 2, true)
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(_plate, Color("0a181ee5"))
+	draw_rect(_plate, Color("1b100ce5"))
 	draw_rect(Rect2(_plate.position, Vector2(3, _plate.size.y)), edge)
 	draw_line(Vector2(size.x * 0.5, 45), Vector2(size.x * 0.5, 55), edge)

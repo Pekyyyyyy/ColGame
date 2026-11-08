@@ -34,6 +34,10 @@ func _ready() -> void:
 	_click(_slot(-1), Vector2(0.5, 0.7))
 	_press("Animal_2")
 	_press("Preview_move")
+	if _screenshot:
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/solo-character-select.png")
 	assert(_slot(-1).animal.sprite_frames == Session.ANIMALS.frames[2] and _slot(-1).animal.animation == &"move")
 	assert(_slot(-2).animal.animation == &"idle" and not Session.roster[-1].has("character"))
 	assert(ui.board.find_child("Deploy", true, false) == null)
@@ -41,7 +45,7 @@ func _ready() -> void:
 	escape.action = "ui_cancel"
 	escape.pressed = true
 	get_viewport().push_input(escape)
-	assert(ui.page == "room" and _slot(-1).animal.sprite_frames == Session.ANIMALS.frames[1])
+	assert(ui.page == "room" and _slot(-1).animal.sprite_frames == Session.ANIMALS.frames[1], "Escape did not close the character drawer: page=%s frames=%s" % [ui.page, _slot(-1).animal.sprite_frames.resource_path])
 	_click(_slot(1), Vector2(0.5, 0.06))
 	_press("Animal_2")
 	_press("Apply")

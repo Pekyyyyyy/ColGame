@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5tgyxuaslpfu"
-path="res://.godot/imported/兔子 头像.png-593712d6761319faaa639af4be93b979.ctex"
+uid="uid://bvfb8tjswy2ap"
+path="res://.godot/imported/死于怪物攻击图标.png-305e33355885b5e1d59451f1630059c4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/头像/兔子 头像.png"
-dest_files=["res://.godot/imported/兔子 头像.png-593712d6761319faaa639af4be93b979.ctex"]
+source_file="res://assets/ui/淘汰页/死于怪物攻击图标.png"
+dest_files=["res://.godot/imported/死于怪物攻击图标.png-305e33355885b5e1d59451f1630059c4.ctex"]
 
 [params]
 

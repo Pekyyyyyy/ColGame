@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bptg02rilsr6s"
-path="res://.godot/imported/猴子 头像.png-21ecad3d2049d00506d67365bf23ab75.ctex"
+uid="uid://dj0nf0ftt1cml"
+path="res://.godot/imported/死于玩家冲撞图标.png-84d93d3d8f0b6d80272a67ca6cfe90b5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/头像/猴子 头像.png"
-dest_files=["res://.godot/imported/猴子 头像.png-21ecad3d2049d00506d67365bf23ab75.ctex"]
+source_file="res://assets/ui/淘汰页/死于玩家冲撞图标.png"
+dest_files=["res://.godot/imported/死于玩家冲撞图标.png-84d93d3d8f0b6d80272a67ca6cfe90b5.ctex"]
 
 [params]
 

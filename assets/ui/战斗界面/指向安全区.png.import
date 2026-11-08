@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4l7bnv6evph4"
-path="res://.godot/imported/封面.jpg-ba008006c7a913757c623812ab9b543d.ctex"
+uid="uid://c1pw8qjlory42"
+path="res://.godot/imported/指向安全区.png-390b45702af642686e9219be97699439.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/封面/封面.jpg"
-dest_files=["res://.godot/imported/封面.jpg-ba008006c7a913757c623812ab9b543d.ctex"]
+source_file="res://assets/ui/战斗界面/指向安全区.png"
+dest_files=["res://.godot/imported/指向安全区.png-390b45702af642686e9219be97699439.ctex"]
 
 [params]
 

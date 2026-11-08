@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbtghuk743yhb"
-path="res://.godot/imported/猪 头像.png-9b2ce07aaf781b88ecffedc48ebbfe8b.ctex"
+uid="uid://cxjt6a8s8dt5g"
+path="res://.godot/imported/封面按钮.png-e0183153f87aa33d13b11ce85ba4945f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/Arts/头像/猪 头像.png"
-dest_files=["res://.godot/imported/猪 头像.png-9b2ce07aaf781b88ecffedc48ebbfe8b.ctex"]
+source_file="res://assets/ui/封面图/封面按钮.png"
+dest_files=["res://.godot/imported/封面按钮.png-e0183153f87aa33d13b11ce85ba4945f.ctex"]
 
 [params]
 

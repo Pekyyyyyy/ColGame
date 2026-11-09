@@ -114,7 +114,12 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		if multiplayer.is_server():
 			assert(_map_generator_fixture.last_context.player_count == ids.size())
 			assert(_map_generator_fixture.last_context.settings == Session.settings)
-	game.rules.round_ticks = 600 if _platform_fixture else 420
+	if multiplayer.is_server() and game.actors.size() > 2:
+		# End the fixture after its movement, item or platform assertions have run.
+		var fixture_end := 600 if _platform_fixture else 420
+		game.status_changed.connect(func(_status: Dictionary):
+			if game.committed_tick >= game.start_tick + fixture_end:
+				game._finish_round(game.committed_tick, game.actors[0].actor_id))
 	_platform_seen.clear()
 	game.finished.connect(_result)
 	if _items_fixture:

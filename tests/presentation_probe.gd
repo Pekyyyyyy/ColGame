@@ -18,7 +18,7 @@ func _ready() -> void:
 				"menu": ui.show_menu()
 				"setup": ui.show_setup()
 				"room": ui.show_room(room)
-				"result": ui.show_result({"survivors": [1], "scores": scores, "elapsed": 60.0, "deaths": {}})
+				"result": ui.show_result({"winner_id": 1, "survivors": [1], "scores": scores, "elapsed": 60.0, "deaths": {}})
 			await _settle_layout()
 			if page_name == "result":
 				assert(ui.result_background.texture.resource_path.ends_with("结算背景.jpg"), "Result background was not shown")
@@ -51,8 +51,9 @@ func _ready() -> void:
 					assert(ui.menu_layout.get_global_rect().encloses(hotspot.get_global_rect()), "Menu hotspot detached from the button art")
 			get_viewport().get_texture().get_image().save_png("res://build/%s-%dx%d.png" % [page_name, size.x, size.y])
 	var short_scores := {1: 2, 2: 1, 3: 0}
-	ui.show_result({"survivors": [1], "scores": short_scores, "elapsed": 60.0, "deaths": {}})
+	ui.show_result({"winner_id": 2, "survivors": [], "scores": short_scores, "elapsed": 60.0, "deaths": {}})
 	await _settle_layout()
+	assert(_has_label_text(ui.result_layout, "Player 2"), "Mutual elimination did not show the designated champion")
 	assert(_has_label_text(ui.result_layout, "03  Player 3") and not _has_label_text(ui.result_layout, "04  Player 4"), "Short result did not fit on one page")
 	assert(not _has_label_text(ui.result_layout, "第 1 / 2 页"), "Short result showed an unnecessary pager")
 	assert(Session.ANIMALS.portrait(0) is AtlasTexture and Session.ANIMALS.portrait(0).get_width() < Session.ANIMALS.portraits[0].get_width(), "Portrait transparent margins were not cropped")
@@ -142,7 +143,7 @@ func _ready() -> void:
 		ui.elimination_reason.text = "玩家冲撞"
 		assert(_label_fits(ui.elimination_reason), "Long elimination cause does not fit the authored blank slot")
 		ui.elimination_reason.text = "陷阱"
-		assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_portrait.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Living HUD remained during the elimination notice")
+		assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Living HUD remained during the elimination notice")
 		get_viewport().get_texture().get_image().save_png("res://build/elimination-%dx%d.png" % [size.x, size.y])
 		ui._finish_elimination()
 		await _settle_layout()
@@ -277,7 +278,7 @@ func _check_collision_feedback(perception: LocalPerception) -> void:
 	cue.id = "impact:after-round"
 	feedback.play_event(cue)
 	assert(feedback.bursts.size() == 1 and feedback.focus_remaining() > 0 and feedback.voices[0].playing, "Final contact was cut off or a late event replayed")
-	_show_impact_result({"survivors": [1], "scores": {}, "elapsed": 1.0, "deaths": {}}, game, feedback)
+	_show_impact_result({"winner_id": 1, "survivors": [1], "scores": {}, "elapsed": 1.0, "deaths": {}}, game, feedback)
 	assert(ui.page != "result", "Result panel covered the first frame of the finishing hit")
 	await get_tree().create_timer(CollisionFeedback.CONTACT_FOCUS + 0.05).timeout
 	assert(ui.page == "result", "Result panel did not open after the finishing hit")

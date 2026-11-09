@@ -33,7 +33,7 @@ const SKILL_COOLDOWN_FRAMES := [
 ]
 const ZONE_WARNING := preload("res://assets/ui/战斗界面/警告在安全区外.png")
 const SAFE_DIRECTION := preload("res://assets/ui/战斗界面/指向安全区.png")
-const SPECTATE_BANNER := preload("res://assets/ui/观战/观战横幅.png")
+const SPECTATE_ARROW := preload("res://assets/ui/观战/切换机位箭头.svg")
 const ELIMINATION_ART := preload("res://assets/ui/淘汰页/淘汰艺术字＋死因.png")
 const RESULT_BACKGROUND := preload("res://assets/ui/结算/结算背景.jpg")
 const DEATH_ICONS := {
@@ -70,8 +70,7 @@ var battle_status_frame: TextureRect
 var action_hud_art: TextureRect
 var zone_warning_frame: TextureRect
 var zone_arrow: TextureRect
-var spectator_banner: TextureRect
-var battle_portrait: TextureRect
+var spectator_banner: Control
 var hud: Control
 var alive_label: Label
 var lives_label: Label
@@ -253,28 +252,15 @@ func _ready() -> void:
 	zone_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_arrow.hide()
 	root.add_child(zone_arrow)
-	spectator_banner = TextureRect.new()
+	spectator_banner = Control.new()
 	spectator_banner.name = "SpectatorBanner"
 	spectator_banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	spectator_banner.texture = SPECTATE_BANNER
-	spectator_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	spectator_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	spectator_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spectator_banner.hide()
 	root.add_child(spectator_banner)
-	battle_portrait = TextureRect.new()
-	battle_portrait.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	battle_portrait.offset_left = 24
-	battle_portrait.offset_right = 224
-	battle_portrait.offset_top = -270
-	battle_portrait.offset_bottom = -70
-	battle_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	battle_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	battle_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	battle_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	battle_portrait.hide()
-	root.add_child(battle_portrait)
-	var battle_layers: Array[Control] = [battle_status_frame, action_hud_art, zone_warning_frame, zone_arrow, spectator_banner, battle_portrait]
+	_add_spectator_arrow("Shift+Tab", false)
+	_add_spectator_arrow("Tab", true)
+	var battle_layers: Array[Control] = [battle_status_frame, action_hud_art, zone_warning_frame, zone_arrow, spectator_banner]
 	for layer_index in battle_layers.size():
 		root.move_child(battle_layers[layer_index], 3 + layer_index)
 	countdown_overlay = Control.new()
@@ -385,6 +371,20 @@ func _layout_elimination_layer() -> void:
 	elimination_layout.scale = Vector2.ONE * factor
 	elimination_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
 
+func _add_spectator_arrow(shortcut: String, points_right: bool) -> void:
+	var arrow := TextureRect.new()
+	arrow.texture = SPECTATE_ARROW
+	arrow.flip_h = points_right
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spectator_banner.add_child(arrow)
+	arrow.set_anchors_preset(Control.PRESET_TOP_RIGHT if points_right else Control.PRESET_TOP_LEFT)
+	arrow.offset_left = -42.0 - SPECTATE_ARROW.get_width() if points_right else 42.0
+	arrow.offset_right = arrow.offset_left + SPECTATE_ARROW.get_width()
+	arrow.offset_top = 40.0
+	arrow.offset_bottom = arrow.offset_top + SPECTATE_ARROW.get_height()
+	var caption := _status_box_label(arrow, Rect2(0 if points_right else 102, 37, 208, 42), 25)
+	caption.text = shortcut
+
 func _atlas_region(texture: Texture2D, region: Rect2) -> AtlasTexture:
 	var atlas := AtlasTexture.new()
 	atlas.atlas = texture
@@ -491,7 +491,6 @@ func _clear() -> void:
 	zone_warning_frame.hide()
 	zone_arrow.hide()
 	spectator_banner.hide()
-	battle_portrait.hide()
 	countdown_overlay.hide()
 	elimination_overlay.hide()
 	_elimination_shown = false
@@ -627,8 +626,6 @@ func show_room(snapshot: Dictionary) -> void:
 			action_bar.show()
 			battle_status_frame.show()
 			action_hud_art.show()
-			battle_portrait.texture = Session.ANIMALS.portrait(_local_character_index())
-			battle_portrait.show()
 			zone_warning_frame.hide()
 			zone_arrow.hide()
 			spectator_banner.hide()
@@ -659,7 +656,6 @@ func show_status(data: Dictionary) -> void:
 	var respawning: bool = data.get("respawning", false)
 	hud.visible = not dead
 	action_bar.visible = not dead and not respawning
-	battle_portrait.visible = not dead
 	battle_status_frame.visible = not dead
 	action_hud_art.visible = not dead and not respawning
 	if dead:
@@ -701,7 +697,6 @@ func _show_elimination(cause: String) -> void:
 	_elimination_shown = true
 	hud.hide()
 	action_bar.hide()
-	battle_portrait.hide()
 	battle_status_frame.hide()
 	zone_warning_frame.hide()
 	zone_arrow.hide()
@@ -726,7 +721,6 @@ func _finish_elimination() -> void:
 	if page == "playing":
 		hud.hide()
 		action_bar.hide()
-		battle_portrait.hide()
 		battle_status_frame.hide()
 		action_hud_art.hide()
 		spectator_banner.show()
@@ -752,10 +746,6 @@ func _update_zone_warning(data: Dictionary, can_show: bool) -> void:
 	# The authored arrow points up-left before rotation.
 	zone_arrow.rotation = direction.angle() + PI * 0.75
 
-func _local_character_index() -> int:
-	var local_id: int = _room.get("local_id", 0)
-	return int(_room.get("players", {}).get(local_id, {}).get("character", 0))
-
 func show_result(result: Dictionary) -> void:
 	_result_data = result.duplicate(true)
 	_result_page = 0
@@ -771,10 +761,8 @@ func _render_result_page() -> void:
 		result_content.remove_child(child)
 		child.queue_free()
 	var result := _result_data
-	var names: PackedStringArray = []
-	for id in result.get("survivors", []):
-		names.append(_room.players.get(id, {}).get("name", str(id)))
-	var winner_text := ", ".join(names) if names.size() == 1 else "平局"
+	var winner_id: int = result.winner_id
+	var winner_text: String = _room.players.get(winner_id, {}).get("name", str(winner_id))
 	var winner := _result_label(result_content, winner_text, Rect2(617, 143, 270, 121), 52, HUD_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	winner.name = "ChampionName"
 	_set_status_text(winner, winner_text, 52)
@@ -788,7 +776,7 @@ func _render_result_page() -> void:
 		var index: int = _result_page * 4 + slot
 		if index >= ids.size():
 			break
-		_result_row(result_content, ids[index], index, result, ids[index] in result.get("survivors", []))
+		_result_row(result_content, ids[index], index, result, ids[index] == winner_id)
 	if page_count > 1:
 		_result_label(result_content, "第 %d / %d 页" % [_result_page + 1, page_count], Rect2(1038, 520, 196, 24), 15, Color("6c2f20"), HORIZONTAL_ALIGNMENT_CENTER)
 		var previous := _result_button(result_content, "上一页", Rect2(1040, 550, 92, 38), _change_result_page.bind(-1))

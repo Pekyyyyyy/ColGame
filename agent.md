@@ -2,10 +2,27 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 观战顶部快捷键
+
+- `scripts/ui/game_ui.gd` 将带固定文案的观战横幅改为左右箭头和 Godot 标签，左侧显示 `Shift+Tab`，右侧显示 `Tab`。共用 `assets/ui/观战/切换机位箭头.svg` 并镜像右箭头，移除中央标题牌。底部机位与空投状态独立显示。
+- 用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-spectator-shortcuts-20261109\project` 执行 `--headless --path <副本路径> --import`，再非无头运行 `res://tests/spectator_probe.tscn` 和 `res://tests/presentation_probe.tscn`，均通过。观战探针验证两个标签和实际 Tab 键切换，截图在 `E:\codex\生成图像_按批次归档\20261109_135621_HEY_BUMP观战快捷键核查\images\spectator-camera.png`。
+
+## 2026-11-09 移除战斗头像
+
+- `scripts/ui/game_ui.gd` 移除战斗 HUD 左下角头像及底框的显示节点。房间、角色选择与结算页继续使用各自头像。
+- 用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-remove-hud-portrait-20261109\project` 非无头运行 `res://tests/presentation_probe.tscn` 和 `res://tests/spectator_probe.tscn`，两个探针通过。仅在副本中将截图路径重定向到 `E:\codex\生成图像_按批次归档\20261109_135155_HEY_BUMP战斗头像核查\images`，并查看 `echo-1920x1080.png` 确认左下角头像和底框已消失，操作提示正常显示。
+
+## 2026-11-09 单一胜者结算
+
+- 正式对局取消时限结算。第 164 秒到达 8 米圈后继续比赛，HUD 显示已用时。房主在同一模拟帧的淘汰事件全部确认后结算，最后仍有命数的参赛者获胜。若最后几人同时耗尽命数，则比较这批参赛者的本局淘汰数，同分由本局种子、局号和帧号确定唯一胜者。
+- `scripts/game/match.gd` 的结果增加 `winner_id`，保留实际存活者与淘汰记录。结算页按胜者 ID 显示名称和高亮。联机会话增加 `winner-1` 标识。 Windows 导出包随附的 `docs/windows-readme.txt` 已同步最终圈、圈外扣命与决胜规则。多人联机与离线综合测试使用各自的测试收尾，正式规则使用真实淘汰事件结束。
+- 在 `E:\desktop\codex\.tmp\ColGame-single-winner-20261109\project` 用 Godot 4.7.2 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes rules_probe,lives_probe,winner_runtime_probe`、`tools/test-solo.ps1 -Godot <控制台程序>` 和 `tools/test-app.ps1 -Godot <控制台程序> -Players 2`。规则、复活、4／8 人离线均通过。双人联机两局均由唯一存活者获胜。加 `-AI 2` 再跑两局，两端结果一致。临时胜者探针确认 181 秒继续比赛、同帧全灭按淘汰数决胜、同分可复现以及结果页显示胜者。
+- 连续长局验证在 `E:\desktop\codex\.tmp\ColGame-overtime-playthrough-20261109\project` 以 Godot 4.7.2 运行 `--headless --path <副本路径> res://tests/overtime_playthrough.tscn`。正式离线入口使用手工场地 01，以静止陪练及关闭怪物与陷阱隔离缩圈。模拟时钟连续推进，第 164、180、181 秒均有两人存活、半径 8 米，随后按方向键出圈。连续 5 秒圈外后在第 186.58 秒结算，结果页显示唯一存活的陪练。工作目录的 `overtime_playthrough.log` 以 `OVERTIME PASS` 结束。
+
 ## 2026-11-09 缩圈跟随怪物卸压
 
 - `scripts/game/game_rules.gd` 复用 `AIRhythm.sample`。安全区从 25.5 米开始，前五次卸压分别在第 32–36、64–68、96–100、128–132、160–164 秒线性收缩，每次减 3.5 米，之后维持 8 米。高压和舒缓期间半径固定。缩圈独立于房间的怪物开关，并使用可达地图中心。联机会话增加 `zone-2` 标识。
-- 正式对局上限 180 秒，圈外连续 300 tick（5 秒）扣一命，回圈清零。阶段提示随卸压同步计算，战斗 HUD 显示圈外倒计时。8 米的最终圈可继续容纳玩家和复活点。
+- 圈外连续 300 tick（5 秒）扣一命，回圈清零。阶段提示随卸压同步计算，战斗 HUD 显示圈外倒计时。8 米的最终圈可继续容纳玩家和复活点。
 - 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-zone-rhythm-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes rules_probe,ai_probe,wander_probe,lives_probe,map_probe,zone_runtime_probe`。各探针通过，临时缩圈探针 191 项断言覆盖缩圈越线、回圈、边界、高地和默认 5 秒倒计时。另运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2`，两局结果一致。全量 `gameplay_probe` 仍触发既有撞墙断言，改动前日志可见 `E:\desktop\codex\.tmp\ColGame-lives-baseline-20261109\project\build\gameplay_probe.log`。
 
 ## 2026-11-09 地图怪物节奏
@@ -30,7 +47,7 @@
 
 ## 2026-11-09 敌人 AI 计时核查
 
-- 核对编辑器当前打开的工程。`project.godot` 使用 60 tick／秒，`resources/default_rules.tres` 将正式对局上限设为 180 秒。`scripts/ai/ai_rhythm.gd` 定义怪物公共节奏，现行参数见「地图怪物节奏」。
+- 核对编辑器当前打开的工程。`project.godot` 使用 60 tick／秒，正式对局的结束条件见「单一胜者结算」。`scripts/ai/ai_rhythm.gd` 定义怪物公共节奏，现行参数见「地图怪物节奏」。
 - 怪物预算见 `scripts/ai/monster_strategy.gd` 和 `scripts/ai/leaves/monster_*.gd`。舒缓、高压大圈、高压小圈的调查／搜索（含最后 1 秒停听）／总预算分别为 2／1／3、12／4／16、6／2／8 秒。用尽后停追至少 3 秒。攻击链为 0.8 秒预警、0.2 秒攻击、0.8 秒恢复，再留 1 秒预警空档。半径 6 米起用小圈规则，2 米起停止发起新追查或攻击。现行安全区最小 8 米，常规对局沿用高压大圈规则。
 - 陪练计时以 `scripts/ai/bot_profile.gd` 与 `resources/default_rules.tres` 为准。默认标准档每 0.1 秒决策，感知延迟 0.2–0.4 秒。近身交战概率已更新，现行参数见「陪练近身交战曲线」。默认主动脱离 2 秒，再对同目标保留 3 秒间隔。真人和陪练共用 0.5 秒蓄力、最多 20 tick 冲撞、冲撞结束后 3 秒冷却。
 - 复核在本项目根目录执行 `rg -n 'CALM|PRESSURE|RELEASE|investigate|search|total' scripts/ai/ai_rhythm.gd scripts/ai/monster_strategy.gd`，并查看 `scripts/ai/bot_profile.gd` 和 `resources/default_rules.tres`。本次结论来自源码及实际加载资源，未运行对局，未修改游戏逻辑。

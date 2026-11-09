@@ -90,7 +90,9 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	assert(multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
 	assert(Session._peer == null and Session.human_count() == 1)
 	assert(ids.size() == (4 if _rounds == 0 else 8))
-	game.rules.round_ticks = 360
+	game.status_changed.connect(func(_status: Dictionary):
+		if game.committed_tick >= game.start_tick + 360:
+			game._finish_round(game.committed_tick, -1))
 	game.finished.connect(_result)
 	_distances.clear()
 	_previous.clear()

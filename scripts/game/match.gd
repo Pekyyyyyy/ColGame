@@ -388,16 +388,11 @@ func _after_simulation() -> void:
 			for event in events.get(tick, []):
 				_confirm_event.rpc(event)
 			committed_tick = tick
-			if _alive_count() <= 1 or tick - start_tick >= rules.round_ticks:
-				var survivors: Array = []
-				for actor in actors:
-					if not actor.confirmed_dead:
-						survivors.append(actor.actor_id)
-				var final_states: Dictionary = {}
-				for participant in [world] + actors + monsters:
-					final_states[participant.name] = participant.synchronizer.snapshot_at(tick + 1)
-				_finish.rpc({"round": round_id, "survivors": survivors, "scores": scores, "tick": tick, "elapsed": (tick - start_tick) / 60.0, "deaths": death_records.duplicate(true)}, final_states)
-				break
+			if _alive_count() <= 1:
+				var winner_id := _winner_at(tick)
+				if winner_id != 0:
+					_finish_round(tick, winner_id)
+					break
 	for tick in events.keys():
 		if tick < NetworkRollback.history_start:
 			events.erase(tick)
@@ -429,13 +424,13 @@ func _after_simulation() -> void:
 				item_hint = "G 丢弃"
 			else:
 				item_hint = "E 使用 · G 丢弃"
-		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "outside_direction": observed.direct_state.transform.origin.direction_to(arena.center) if observed and observed.outside_since >= 0 else Vector2.ZERO, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else "",
+		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (NetworkTime.tick - start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "outside_direction": observed.direct_state.transform.origin.direction_to(arena.center) if observed and observed.outside_since >= 0 else Vector2.ZERO, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else "",
 			"lives_left": local.confirmed_lives_left if local else rules.player_lives, "respawning": local != null and local.death_tick >= 0 and local.lives_left > 0})
 
 
 func spectator_status(local: PlayerActor, tick: int) -> Dictionary:
 	var record: Dictionary = world.frame.supply_users.get(local.actor_id, {})
-	return {"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - tick + start_tick) / 60),
+	return {"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (tick - start_tick) / 60),
 		"dead": true, "death_cause": local.death_cause, "lives_left": 0, "station": spectator_index + 1, "station_count": arena.layout.camera_count(),
 		"zone": rules.zone_phase(tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭",
 		"supply_wait": maxf(0, (record.get("ready", 0) - tick) / 60.0),
@@ -479,6 +474,39 @@ func _alive_count() -> int:
 		if not actor.confirmed_dead:
 			count += 1
 	return count
+
+
+func _winner_at(tick: int) -> int:
+	var finalists: Array[int] = []
+	var best_score := -1
+	for actor in actors:
+		if not actor.confirmed_dead:
+			return actor.actor_id
+		if actor.confirmed_death_tick != tick:
+			continue
+		var score: int = scores[actor.actor_id]
+		if score < best_score:
+			continue
+		if score > best_score:
+			finalists.clear()
+			best_score = score
+		finalists.append(actor.actor_id)
+	if finalists.is_empty():
+		return 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = [Session.round_seed, round_id, tick].hash()
+	return finalists[rng.randi_range(0, finalists.size() - 1)]
+
+
+func _finish_round(tick: int, winner_id: int) -> void:
+	var survivors: Array[int] = []
+	for actor in actors:
+		if not actor.confirmed_dead:
+			survivors.append(actor.actor_id)
+	var final_states: Dictionary = {}
+	for participant in [world] + actors + monsters:
+		final_states[participant.name] = participant.synchronizer.snapshot_at(tick + 1)
+	_finish.rpc({"round": round_id, "winner_id": winner_id, "survivors": survivors, "scores": scores, "tick": tick, "elapsed": (tick - start_tick) / 60.0, "deaths": death_records.duplicate(true)}, final_states)
 
 
 @rpc("authority", "call_local", "reliable")

@@ -1,6 +1,10 @@
 extends Node
 ## Only room discovery/allocation uses HTTP; gameplay keeps the ENet transport.
 var endpoint := "http://127.0.0.1:8080"
+signal queue_updated(position: int)
+var _create_generation := 0
+var _creating := false
+var _queue_token := ""
 
 func _ready() -> void:
 	var config := ConfigFile.new()
@@ -23,7 +27,42 @@ func fetch_rooms() -> Dictionary:
 	return await _request("/rooms", HTTPClient.METHOD_GET, {})
 
 func create_room(display_name: String, title: String) -> Dictionary:
-	return await _request("/rooms", HTTPClient.METHOD_POST, {"name": display_name, "title": title, "build": Session.BUILD})
+	if _creating:
+		return {"error": "正在排队，请等待或取消后重试。"}
+	_creating = true
+	_create_generation += 1
+	var generation := _create_generation
+	var response := await _request("/queue", HTTPClient.METHOD_POST, {"name": display_name, "title": title, "build": Session.BUILD})
+	var token := str(response.get("queue_token", ""))
+	if generation != _create_generation:
+		if not token.is_empty():
+			await _request("/queue/cancel", HTTPClient.METHOD_POST, {"queue_token": token})
+		return {"cancelled": true}
+	_queue_token = token
+	while response.has("queue_token") and not response.has("error"):
+		queue_updated.emit(int(response.get("position", 1)))
+		response = await _request("/queue/poll", HTTPClient.METHOD_POST, {"queue_token": token})
+		if generation != _create_generation:
+			return {"cancelled": true}
+		if response.has("queue_token"):
+			await get_tree().create_timer(2.0).timeout
+			if generation != _create_generation:
+				return {"cancelled": true}
+	_creating = false
+	_queue_token = ""
+	if response.has("error") and not token.is_empty():
+		await _request("/queue/cancel", HTTPClient.METHOD_POST, {"queue_token": token})
+	if generation != _create_generation:
+		return {"cancelled": true}
+	return response
+
+func cancel_create() -> void:
+	_create_generation += 1
+	_creating = false
+	var token := _queue_token
+	_queue_token = ""
+	if not token.is_empty():
+		await _request("/queue/cancel", HTTPClient.METHOD_POST, {"queue_token": token})
 
 func join_room(display_name: String, code: String) -> Dictionary:
 	code = code.strip_edges().to_upper()

@@ -34,7 +34,7 @@ DS 导出预设改为 `export_filter="customized"`，根目录资源模式设为
 
 现有 VM 为 2 vCPU、1 GiB，最近检查系统可用内存约 608 MiB。根据修复后的 Windows 发布 DS 占用，单房间演示有明显内存余量，不需要因为原先的 2 GiB 数字就先升级到 4 GiB。
 
-下一步应在原有 VM 上验证 Linux DS 的内存、4 人真实公网负载和 CPU 积分消耗，再决定规格。Windows 测量不能直接保证 Linux 的峰值与持续 CPU 能力。本次未更改 Azure 规格或迁移托管架构。
+随后在原 VM 部署 Linux DS，4 个 Windows 客户端经公网直连完成两局。采样 DS RSS 为 128244 KiB（约 125 MiB）；大厅和 DS 的 systemd MemoryPeak 为 82296832 字节（约 78.5 MiB），不同统计口径不可直接等同。整机可用内存仍约 558 MiB。现有规格可先承载一个 4 人演示房间，未升级 VM。短测中 DS CPU 约占一个核心的 68%，持续运行的 CPU 积分消耗仍需观察。
 
 ## 复现与回归门限
 

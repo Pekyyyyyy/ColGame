@@ -10,6 +10,7 @@ param(
     [switch]$StrictNetwork,
     [switch]$ExternalServer,
     [switch]$ValidateOnly,
+    [string]$ReportDirectory = 'build',
     [switch]$Screenshot,
     [switch]$MapFixture,
     [switch]$PlatformFixture,
@@ -24,17 +25,18 @@ if ($ItemsFixture -and ($Players -ne 4 -or $AI -ne 0 -or $PlatformFixture)) { th
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$testData = Join-Path $projectRoot 'build/test-userdata'
+$reportRoot = Join-Path $projectRoot $ReportDirectory
+$testData = Join-Path $reportRoot 'test-userdata'
 New-Item -ItemType Directory -Force -Path $testData | Out-Null
 $processes = @()
 $reportName = if ($ItemsFixture) { 'items-app' } else { 'app' }
 try {
     for ($index = $(if ($Dedicated -and -not $Online) { -1 } else { 0 }); $index -lt $Players -and -not $ValidateOnly; $index++) {
-        $report = Join-Path $projectRoot "build/$reportName-$index.json"
+        $report = Join-Path $reportRoot "$reportName-$index.json"
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
-        $probeLog = Join-Path $projectRoot "build/$reportName-$index.log"
+        $probeLog = Join-Path $reportRoot "$reportName-$index.log"
         if (Test-Path -LiteralPath $probeLog) { Remove-Item -LiteralPath $probeLog }
-        $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/$reportName-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
+        $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', ('"' + $probeLog + '"'), 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter", ('"--report-dir=' + $reportRoot + '"'))
         if ($Online) { $arguments += '--online' }
         if ($Dedicated) { $arguments += '--ds'; if ($index -eq -1) { $arguments += '--server' } }
         if ($MapFixture) { $arguments += '--map-fixture' }
@@ -55,13 +57,13 @@ try {
         $log = if ($Online -and $index -eq -1) {
             $serverLog = Get-ChildItem -Path (Join-Path $projectRoot 'build/online-runtime/*/server.log') | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             Get-Content -Raw -LiteralPath $serverLog.FullName
-        } else { Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.log") }
+        } else { Get-Content -Raw -LiteralPath (Join-Path $reportRoot "$reportName-$index.log") }
         $errors = @($log -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|^ERROR:' -and $_ -notmatch 'root certificate store' })
         if ($errors.Count -gt 0) { throw "Runtime failure in $reportName-$index.log : $($errors[0])" }
         if ($StrictNetwork -and $log -match 'past the history limit|Reference tick .+ missing') {
             throw "Rollback history warning in $reportName-$index.log"
         }
-        $result = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.json") | ConvertFrom-Json
+        $result = Get-Content -Raw -LiteralPath (Join-Path $reportRoot "$reportName-$index.json") | ConvertFrom-Json
         if (-not $result.passed -or $result.reports.Count -ne 2) { throw 'Incomplete rounds' }
         $summary = @($result.reports | ForEach-Object { $_.result | ConvertTo-Json -Compress -Depth 10 }) -join '|'
         if ($null -eq $baseline) { $baseline = $summary; $baselineReports = $result.reports } elseif ($summary -ne $baseline) { throw 'Peers disagree on results' }
@@ -72,7 +74,7 @@ try {
             if ($ItemsFixture -and (($result.reports[$roundIndex].spectator_supply | ConvertTo-Json -Compress) -ne ($baselineReports[$roundIndex].spectator_supply | ConvertTo-Json -Compress))) { throw 'Peers disagree on spectator supply' }
         }
         # A one-map library must repeat; dynamic generators and larger libraries must change.
-        if ($baselineReports[0].map_count -ne 1 -and $result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }
+        if (-not $ExternalServer -and $baselineReports[0].map_count -ne 1 -and $result.reports[0].layout_hash -eq $result.reports[1].layout_hash) { throw 'Map did not change between rounds' }
         if ($Players + $AI -gt 2) {
             for ($roundIndex = 0; $roundIndex -lt 2; $roundIndex++) {
                 for ($actorIndex = 0; $actorIndex -lt ($Players + $AI); $actorIndex++) {

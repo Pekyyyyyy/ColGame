@@ -30,6 +30,7 @@ class Lobby:
         self.lock = threading.RLock()
         self.rooms = {}
         self.requests = collections.defaultdict(collections.deque)
+        self.queue = {}  # Insertion order is FIFO; tokens are cancellation capabilities.
         self.runtime = Path(config['runtime']).resolve()
         self.runtime.mkdir(parents=True, exist_ok=True)
         self.stopping = threading.Event()
@@ -61,8 +62,10 @@ class Lobby:
         return {'code': room['code'], 'host': self.config['public_host'],
                 'port': room['port'], 'ticket': token}
 
-    def create(self, name, title, build):
+    def create(self, name, title, build, queued=False):
         with self.lock:
+            if not queued and any(q['state'] in ('waiting', 'allocating') for q in self.queue.values()):
+                raise LobbyError(503, '已有玩家排队，请使用排队开房。')
             if len(self.rooms) >= self.config.get('max_rooms', 4):
                 raise LobbyError(503, '演示房间已用完，请稍后再试。')
             occupied_ports = {r['port'] for r in self.rooms.values()}
@@ -116,6 +119,69 @@ class Lobby:
             self.remove(code)
         raise LobbyError(503, '服务器未能就绪，请稍后重试。')
 
+    def release_queue_room(self, entry):
+        allocation = entry.get('allocation')
+        room = self.rooms.get(allocation['code']) if allocation else None
+        if room:
+            status = self.status(room)
+            if not status or not status.get('humans', 0):
+                self.remove(room['code'])
+
+    def expire_queue(self):
+        for token, entry in list(self.queue.items()):
+            if entry['expires'] < time.time():
+                del self.queue[token]
+                self.release_queue_room(entry)
+
+    def enqueue(self, name, title, build):
+        with self.lock:
+            self.expire_queue()
+            if len(self.queue) >= self.config.get('max_queue', 32):
+                raise LobbyError(503, '排队人数已满，请稍后再试。')
+            token = secrets.token_urlsafe(32)
+            self.queue[token] = dict(name=name, title=title, build=build, state='waiting', expires=time.time() + 60)
+            return {'queue_token': token, 'position': sum(q['state'] in ('waiting', 'allocating') for q in self.queue.values())}
+
+    def poll_queue(self, token):
+        with self.lock:
+            self.expire_queue()
+            entry = self.queue.get(token)
+            if not entry:
+                raise LobbyError(410, '排队已取消或过期，请重新创建房间。')
+            entry['expires'] = time.time() + 60
+            if entry['state'] == 'ready':
+                return entry['allocation']
+            if entry['state'] == 'failed':
+                return {'error': entry['error']}
+            waiting = [q for q in self.queue.values() if q['state'] in ('waiting', 'allocating')]
+            position = next(i + 1 for i, q in enumerate(waiting) if q is entry)
+            if position != 1 or entry['state'] == 'allocating' or len(self.rooms) >= self.config.get('max_rooms', 4):
+                return {'queue_token': token, 'position': position}
+            entry['state'] = 'allocating'
+        try:
+            allocation = self.create(entry['name'], entry['title'], entry['build'], queued=True)
+        except LobbyError as exc:
+            with self.lock:
+                entry.update(state='failed', error=exc.message)
+            return {'error': exc.message}
+        except Exception:
+            with self.lock:
+                entry.update(state='failed', error='房间启动失败，请重新排队。')
+            raise
+        with self.lock:
+            entry.update(state='ready', allocation=allocation)
+            if self.queue.get(token) is not entry:
+                self.release_queue_room(entry)
+                raise LobbyError(410, '排队已取消。')
+            return allocation
+
+    def cancel_queue(self, token):
+        with self.lock:
+            entry = self.queue.pop(token, None)
+            if entry:
+                self.release_queue_room(entry)
+            return {'cancelled': True}
+
     def remove(self, code):
         room = self.rooms.pop(code, None)
         if not room:
@@ -133,6 +199,7 @@ class Lobby:
     def sweep(self):
         while not self.stopping.wait(1):
             with self.lock:
+                self.expire_queue()
                 for code, room in list(self.rooms.items()):
                     status = self.status(room)
                     self.expire_tickets(room)
@@ -151,7 +218,10 @@ class Lobby:
 
     def handle(self, method, path, body, ip):
         with self.lock:
-            recent = self.requests[ip]
+            token = str(body.get('queue_token', ''))
+            # Polling is limited per valid capability, not per shared proxy/NAT IP.
+            rate_key = ('queue', token) if path in ('/queue/poll', '/queue/cancel') and token in self.queue else ip
+            recent = self.requests[rate_key]
             while recent and recent[0] < time.time() - 60:
                 recent.popleft()
             if len(recent) >= 120:
@@ -159,6 +229,10 @@ class Lobby:
             recent.append(time.time())
         if method == 'GET' and path == '/health':
             return {'ok': True}
+        if method == 'POST' and path == '/queue/poll':
+            return self.poll_queue(token)
+        if method == 'POST' and path == '/queue/cancel':
+            return self.cancel_queue(token)
         if method == 'GET' and path == '/rooms':
             result = []
             with self.lock:
@@ -170,13 +244,15 @@ class Lobby:
                         result.append({'code': room['code'], 'title': room['title'],
                                        'players': min(count, 4), 'capacity': 4, 'build': room['build']})
             return {'rooms': result}
-        if method == 'POST' and (path == '/rooms' or path.startswith('/join/')):
+        if method == 'POST' and (path in ('/rooms', '/queue') or path.startswith('/join/')):
             name = str(body.get('name', '')).strip()[:24]
             build = str(body.get('build', ''))[:256]
             if not name or not build:
                 raise LobbyError(400, '请填写玩家名字并使用兼容的游戏版本。')
             if path == '/rooms':
                 return self.create(name, str(body.get('title', '')).strip()[:32] or name + '的房间', build)
+            if path == '/queue':
+                return self.enqueue(name, str(body.get('title', '')).strip()[:32] or name + '的房间', build)
             code = path.removeprefix('/join/').upper()
             with self.lock:
                 room = self.rooms.get(code)

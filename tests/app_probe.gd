@@ -1,6 +1,7 @@
 extends "res://scripts/main.gd"
 ## Exercises the actual room, match, presentation and result flow in separate processes.
 var _ds := false
+var _report_dir := "res://build"
 var probe_index := 0
 var expected_players := 2
 var rounds := 2
@@ -32,6 +33,9 @@ func _ready() -> void:
 	bot_mode = true
 	_ds = "--ds" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--managed-config=") and "--capacity-report" in OS.get_cmdline_user_args():
+			_report_dir = arg.trim_prefix("--managed-config=").get_base_dir()
+		if arg.begins_with("--report-dir="): _report_dir = arg.trim_prefix("--report-dir=")
 		if arg.begins_with("--index="): probe_index = int(arg.get_slice("=", 1))
 		if arg.begins_with("--players="): expected_players = int(arg.get_slice("=", 1))
 		if arg.begins_with("--latency="): _latency = int(arg.get_slice("=", 1))
@@ -62,15 +66,21 @@ func _ready() -> void:
 			if allocation.has("error"):
 				_fail(str(allocation.error))
 				return
-			var file := FileAccess.open("res://build/online-code.txt", FileAccess.WRITE)
+			var code_path := _report_dir.path_join("online-code.txt")
+			var file := FileAccess.open(code_path + ".tmp", FileAccess.WRITE)
 			file.store_string(str(allocation.code))
 			file.close()
+			DirAccess.rename_absolute(code_path + ".tmp", code_path)
 			# Other clients may connect first; the creator must still own the room.
 			await get_tree().create_timer(0.5).timeout
 		else:
-			while not FileAccess.file_exists("res://build/online-code.txt"):
-				await get_tree().process_frame
-			allocation = await OnlineLobby.join_room("Probe %d" % probe_index, FileAccess.get_file_as_string("res://build/online-code.txt"))
+			var shared_code := ""
+			while shared_code.length() != 6:
+				if FileAccess.file_exists(_report_dir.path_join("online-code.txt")):
+					shared_code = FileAccess.get_file_as_string(_report_dir.path_join("online-code.txt")).strip_edges()
+				if shared_code.length() != 6:
+					await get_tree().create_timer(0.05).timeout
+			allocation = await OnlineLobby.join_room("Probe %d" % probe_index, shared_code)
 		if allocation.has("error"):
 			_fail(str(allocation.error))
 			return
@@ -325,7 +335,7 @@ func _result(result: Dictionary) -> void:
 			_launching = false
 			Session.return_to_lobby()
 	else:
-		var file := FileAccess.open("res://build/%s-%d.json" % ["items-app" if _items_fixture else "app", probe_index], FileAccess.WRITE)
+		var file := FileAccess.open(_report_dir.path_join("%s-%d.json" % ["items-app" if _items_fixture else "app", probe_index]), FileAccess.WRITE)
 		file.store_string(JSON.stringify({"passed": true, "reports": reports, "network_samples": _network_samples, "max_frame_ms": _max_frame_ms}))
 		file.close()
 		_done.rpc_id(1)
@@ -343,7 +353,16 @@ func _quit() -> void:
 	# Keep the proxy alive for reliable retransmission, then close the host
 	# before clients so ENet does not relay seven simultaneous client teardowns.
 	await get_tree().create_timer(4.0 if multiplayer.is_server() else 5.0).timeout
+	if _ds and multiplayer.is_server():
+		# Managed DS exits as a process; it never switches to an offline menu.
+		NetworkTime.stop()
+		multiplayer.multiplayer_peer.close()
+		get_tree().quit()
+		return
 	Session.leave()
+	# Drain deferred round teardown before destroying the SceneTree.
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit()
 
 func _process(delta: float) -> void:

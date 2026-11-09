@@ -23,7 +23,10 @@ func _ready() -> void:
 		get_viewport().get_texture().get_image().save_png("res://build/solo-menu.png")
 	ui.show_setup()
 	assert(ui.page == "setup" and Session.phase == "menu")
-	ui.setup_requested.emit(0, "127.0.0.1", "Solo probe", 3, Session.DEFAULT_SETTINGS.duplicate())
+	# Exercise the real mode selector and submit button, including the default online mode.
+	_click(ui.connection_setup.find_child("Mode_0", true, false) as Button)
+	assert(ui.connection_setup.mode == 0)
+	_click(ui.connection_setup.find_child("Connect", true, false) as Button)
 	assert(Session.phase == "lobby" and ui.page == "room")
 	assert(ui.board.find_children("Member_*", "BaseButton", true, false).size() == 4)
 	for index in 4:

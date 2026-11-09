@@ -59,11 +59,19 @@ func _ready() -> void:
 		ui.show_status({"alive": 2, "total": 2, "seconds": 243, "dead": false, "cooldown": 1.0, "item_kind": kind, "item_name": FieldItemRules.label(kind)})
 		assert(ui.item_icon.visible == (kind != FieldItemRules.Kind.EMPTY), "HUD retained a stale inventory icon")
 		assert(ui.item_icon.texture == Art.texture(kind), "HUD did not use the matching item artwork")
+		var item_frame := (ui.item_slot.texture as AtlasTexture).atlas.resource_path
+		assert(item_frame.ends_with("/E/E1.png" if kind == FieldItemRules.Kind.EMPTY else "/E/E5.png"), "The E slot did not show inventory availability")
 		await settle()
 		assert(ui.item_icon.get_global_rect().size.y >= 40.0, "HUD item icon is too small to read")
 		assert(ui.item_caption.visible == (kind == FieldItemRules.Kind.EMPTY), "Item caption was not replaced by the held-item icon")
+		assert(ui.item_caption.get_node("InteractionCaption").is_visible_in_tree() == (kind == FieldItemRules.Kind.EMPTY), "Interaction caption overlapped the held-item icon")
 		if kind == Art.BELL:
 			get_viewport().get_texture().get_image().save_png("res://build/props-hud.png")
+	for stage in 5:
+		var progress := stage / 4.0
+		ui.show_status({"cooldown": progress, "item_kind": Art.BELL, "item_progress": progress})
+		assert((ui.item_slot.texture as AtlasTexture).atlas.resource_path.ends_with("/E/E%d.png" % (stage + 1)), "The E slot skipped a preparation frame")
+		assert((ui.dash_slot.texture as AtlasTexture).atlas.resource_path.ends_with("/Space/S%d.png" % (stage + 1)), "The Space slot skipped a cooldown frame")
 	print("PROPS PASS: authored artwork/state gallery, stable bell frames, confirmed destruction, cosmetic snapshot isolation, HUD inventory")
 	get_tree().quit()
 

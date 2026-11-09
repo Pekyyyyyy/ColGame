@@ -55,7 +55,8 @@ func reset() -> void:
 		body.vault_end = -1
 	for pad in game.world.frame.pads:
 		pad.end = -1
-		pad.cooldown = -1
+		pad.cooldowns.clear()
+		pad.users.clear()
 		pad.closing = false
 	for trap in game.world.frame.traps:
 		trap.phase = "idle"
@@ -307,8 +308,9 @@ func _check_platforms() -> void:
 	for monster in game.monsters:
 		monster.direct_state.transform = Transform2D(0, game.arena.landing_positions(0, 0)[monster.index])
 	step(expires)
-	verify(game.world.frame.pads[0].end == -1 and game.world.frame.pads[0].cooldown == expires + 1200, "Window expiry must immediately start shared cooldown")
+	verify(game.world.frame.pads[0].end == -1, "The shared window must end on expiry")
 	for actor in game.actors:
+		verify(game.world.platform_cooldown_until(0, actor.actor_id) == expires + 1200, "Each occupant must enter cooldown")
 		verify(actor.transit_height == 0 and actor.transit_until == expires + 60, "Every participant must be forced down")
 		verify(game.arena.has_clear_path(actor.transit_to, actor.transit_to, game.rules.body_radius), "Reserved landing is inside a thin wall")
 		for other in game.actors:
@@ -318,7 +320,7 @@ func _check_platforms() -> void:
 	place(a, game.arena.ladder_position(0, 0))
 	a.command.interact_sequence += 1
 	step(expires + 62)
-	verify(a.transit_until < 0, "Cannot climb during shared cooldown")
+	verify(a.transit_until < 0, "Cannot climb during personal cooldown")
 
 func _check_environment() -> void:
 	reset()

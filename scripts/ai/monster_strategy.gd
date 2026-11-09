@@ -4,6 +4,7 @@ class_name MonsterStrategy
 const WARNING_TICKS := 48
 const ATTACK_TICKS := 12
 const RECOVER_TICKS := 48
+const CALM_INVESTIGATION_RANGE := 96.0 # 3 meters
 static func initial(point: Vector2) -> Dictionary:
 	return {"phase": "alert", "until": -1, "goal": point, "direction": Vector2.RIGHT,
 		"velocity": Vector2.ZERO, "heard_tick": -1, "next_sound": 0,
@@ -166,16 +167,19 @@ static func prepare(world, monster, now: int) -> void:
 	if not nearest.is_empty():
 		AIEvidence.remember(mind.evidence, nearest)
 
-static func selected(mind: Dictionary, now: int) -> Dictionary:
+static func within_investigation_range(mind: Dictionary, point: Vector2, evidence: Dictionary) -> bool:
+	return (mind.rhythm.phase != "calm" and mind.round_kind != "calm") or point.distance_squared_to(evidence.position) <= CALM_INVESTIGATION_RANGE * CALM_INVESTIGATION_RANGE
+
+static func selected(mind: Dictionary, now: int, point: Vector2) -> Dictionary:
 	var lure: Dictionary = mind.get("lure", {})
-	if not committed(mind) and now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id):
+	if not committed(mind) and now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id) and within_investigation_range(mind, point, mind.evidence[lure.id]):
 		mind.target_id = lure.id
 	var current: Dictionary = mind.evidence.get(mind.target_id, {})
-	if not current.is_empty() and now - int(current.tick) < 480:
+	if not current.is_empty() and now - int(current.tick) < 480 and within_investigation_range(mind, point, current):
 		return current
 	var best: Dictionary = {}
 	for evidence in mind.evidence.values():
-		if evidence.source == "sound" and (best.is_empty() or sound_score(evidence, now) > sound_score(best, now)):
+		if evidence.source == "sound" and within_investigation_range(mind, point, evidence) and (best.is_empty() or sound_score(evidence, now) > sound_score(best, now)):
 			best = evidence
 	if not best.is_empty():
 		mind.target_id = best.id

@@ -186,7 +186,7 @@ func _check_navigation_and_platform() -> void:
 	var brain := brain_for(a)
 	brain.gather(0)
 	verify(brain.decision == "approach_ladder" and brain._goal == arena.ladder_position(0, 1) and brain.request_interact, "Bot failed to select the nearer usable ladder")
-	game.world.frame.pads[0].cooldown = 600
+	game.world.frame.pads[0].cooldowns[a.actor_id] = 600
 	brain.gather(6)
 	verify(not brain.request_interact and not brain.request_dash, "Unavailable platform caused an invalid climb or cross-height attack")
 	fresh()
@@ -433,12 +433,13 @@ func _check_monster_pressure() -> void:
 	_quiet_monsters()
 	var monster := game.monsters[0]
 	var mind: Dictionary = game.world.frame.monsters[0]
-	MonsterStrategy.hear(mind, _monster_sound(0), 80, 0)
+	var nearby := Vector2(580, 520)
+	MonsterStrategy.hear(mind, _monster_sound(0, nearby), 80, 0)
 	game.world._update_monster(monster, 0)
 	verify(mind.velocity == Vector2.ZERO and mind.round_start < 0, "Opening strong release allowed pursuit")
 	game.world._update_monster(monster, 240)
 	verify(mind.round_start < 0, "Calm investigation reused evidence older than two seconds")
-	MonsterStrategy.hear(mind, _monster_sound(240), 80, 240)
+	MonsterStrategy.hear(mind, _monster_sound(240, nearby), 80, 240)
 	game.world._update_monster(monster, 241)
 	verify(mind.round_kind == "calm" and mind.velocity.length() <= 51.21, "Calm short investigation was not limited to 1.6 m/s")
 	game.world._update_monster(monster, 361)
@@ -483,7 +484,7 @@ func _check_monster_pressure() -> void:
 	MonsterStrategy.hear(mind, _monster_sound(1440), 80, 1440)
 	game.world._update_monster(monster, 1440)
 	verify(mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Unload phase retained active pursuit")
-	MonsterStrategy.hear(mind, _monster_sound(1679), 80, 1679)
+	MonsterStrategy.hear(mind, _monster_sound(1679, nearby), 80, 1679)
 	game.world._update_monster(monster, 1679)
 	verify(mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Release ended before its last tick")
 	game.world._update_monster(monster, 1680)
@@ -538,6 +539,23 @@ func _check_calm_defence() -> void:
 	verify(not MonsterStrategy.committed(mind), "Release should block even a close attack")
 	game.world._update_monster(monster, 1)
 	verify(mind.phase == "warning" and mind.round_start < 0 and mind.pause_until == 180, "Calm close defence was blocked by pursuit pause or a spent round")
+
+	_quiet_monsters()
+	mind = game.world.frame.monsters[0]
+	MonsterStrategy.hear(mind, _monster_sound(240, Vector2(597, 520)), 97, 240)
+	game.world._update_monster(monster, 240)
+	verify(mind.round_start < 0 and not MonsterStrategy.committed(mind), "Calm investigated a clue outside the three-meter range")
+	MonsterStrategy.hear(mind, _monster_sound(241, Vector2(596, 520)), 96, 241)
+	game.world._update_monster(monster, 241)
+	verify(mind.round_start == 241 and mind.phase == "investigate", "Calm ignored a clue at the three-meter boundary")
+	MonsterStrategy.hear(mind, _monster_sound(242, Vector2(597, 520)), 97, 242)
+	game.world._update_monster(monster, 242)
+	verify(mind.phase == "pause" and mind.velocity == Vector2.ZERO, "Calm continued investigating after its clue moved out of range")
+	player.death_tick = -1
+	place(player, Vector2(548, 520))
+	game.world._update_monster(monster, 243)
+	game.world._update_monster(monster, 291)
+	verify(mind.phase == "attack" and game.world.collect_deaths(291).any(func(death): return death.victim == player.actor_id and death.cause == "怪物攻击"), "Calm pursuit range blocked a close damaging attack")
 
 
 func _check_monster_spacing() -> void:

@@ -6,11 +6,11 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var monster = blackboard.get_value("monster")
 	var mind: Dictionary = blackboard.get_value("mind")
 	var now: int = blackboard.get_value("tick")
-	var evidence := MonsterStrategy.selected(mind, now)
+	var point: Vector2 = monster.direct_state.transform.origin
+	var evidence := MonsterStrategy.selected(mind, now, point)
 	if evidence.get("kind", "") == "can_step" and now - int(evidence.tick) > 180:
 		evidence = evidence.duplicate()
 		evidence.position = Vector2(evidence.position).snapped(Vector2(64, 64))
-	var point: Vector2 = monster.direct_state.transform.origin
 	if mind.round_start < 0:
 		if evidence.is_empty() or evidence.source != "sound" or not MonsterStrategy.can_start(mind, evidence, now):
 			return FAILURE
@@ -35,7 +35,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 			# A failed route may break sound hold, but never grant a fresh budget.
 			var best := -INF
 			for alternative in mind.evidence.values():
-				if alternative.id == evidence.id or alternative.source != "sound":
+				if alternative.id == evidence.id or alternative.source != "sound" or not MonsterStrategy.within_investigation_range(mind, point, alternative):
 					continue
 				var route: PackedVector2Array = world.game.arena.find_path(point, alternative.position)
 				if route.is_empty() or route[route.size() - 1].distance_to(alternative.position) > 32:

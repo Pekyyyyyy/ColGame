@@ -29,7 +29,7 @@ func initialize(owner_game: Node2D) -> void:
 	add_child(props)
 	props.initialize(self)
 	for index in game.arena.platforms.size():
-		frame.pads.append({"end": -1, "cooldown": -1, "closing": false})
+		frame.pads.append({"end": -1, "cooldowns": {}, "users": {}, "closing": false})
 	for index in game.arena.traps.size():
 		frame.traps.append({"phase": "idle", "until": -1})
 	if game.rules.environment_enabled:
@@ -60,8 +60,13 @@ func _physics_rollback_tick(_delta: float, tick: int) -> void:
 		for index in frame.pads.size():
 			var pad: Dictionary = frame.pads[index]
 			if pad.end >= 0 and tick >= pad.end:
+				for actor in game.actors:
+					if actor.death_tick < 0 and actor.platform_index == index:
+						pad.users[actor.actor_id] = true
+				for actor_id in pad.users:
+					pad.cooldowns[actor_id] = tick + game.rules.platform_cooldown_ticks
+				pad.users.clear()
 				pad.end = -1
-				pad.cooldown = tick + game.rules.platform_cooldown_ticks
 				pad.closing = true
 			var occupied := false
 			for actor in game.actors:
@@ -94,16 +99,23 @@ func interact(actor: PlayerActor, tick: int) -> void:
 	actor.ladder_side = ladder.y
 	actor.begin_transit(game.arena.ladder_position(ladder.x, ladder.y, true), 1, tick)
 
-func _ladder_open(ladder: Vector2i, tick: int) -> bool:
-	return ladder.x >= 0 and not frame.pads[ladder.x].closing and tick >= frame.pads[ladder.x].cooldown
+func platform_cooldown_until(index: int, actor_id: int) -> int:
+	return frame.pads[index].cooldowns.get(actor_id, -1)
+
+func _ladder_open(ladder: Vector2i, actor_id: int, tick: int) -> bool:
+	return ladder.x >= 0 and not frame.pads[ladder.x].closing and tick >= platform_cooldown_until(ladder.x, actor_id)
 
 func usable_ladder(actor: PlayerActor, tick: int) -> Vector2i:
 	var ladder := ladder_in_reach(actor) if game.rules.high_points_enabled else Vector2i(-1, -1)
-	return ladder if _ladder_open(ladder, tick) else Vector2i(-1, -1)
+	return ladder if _ladder_open(ladder, actor.actor_id, tick) else Vector2i(-1, -1)
 
 func arrived_on_platform(actor: PlayerActor, tick: int) -> void:
-	var pad: Dictionary = frame.pads[actor.platform_index]
-	if pad.end < 0 and not pad.closing and tick >= pad.cooldown:
+	var index := actor.platform_index
+	var pad: Dictionary = frame.pads[index]
+	if pad.closing or tick < platform_cooldown_until(index, actor.actor_id):
+		return
+	pad.users[actor.actor_id] = true
+	if pad.end < 0:
 		pad.end = tick + game.rules.platform_window_ticks
 
 func ladder_in_reach(actor: PlayerActor) -> Vector2i:
@@ -136,9 +148,8 @@ func platform_status(actor: PlayerActor, tick: int) -> Dictionary:
 		var ladder := ladder_in_reach(actor)
 		if ladder.x >= 0:
 			var pad: Dictionary = frame.pads[ladder.x]
-			result.can_climb = _ladder_open(ladder, tick)
-			var remaining: float = (pad.cooldown - tick) / 60.0
-			result.interaction = "高台冷却 %.1f 秒" % remaining if remaining > 0 else "等待落点腾空" if pad.closing else "E 攀登高台"
+			result.can_climb = _ladder_open(ladder, actor.actor_id, tick)
+			result.interaction = "E 攀登高台" if result.can_climb else "等待落点腾空" if pad.closing else ""
 	return result
 
 func _send_down(actor: PlayerActor, tick: int) -> void:

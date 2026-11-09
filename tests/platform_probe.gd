@@ -13,6 +13,7 @@ func _ready() -> void:
 	_check_ladders_against_base()
 	_check_ladder_motion()
 	_check_interrupted_climb()
+	_check_personal_cooldowns()
 	_check_climber_hits()
 	await _check_replay()
 	await _preview()
@@ -119,7 +120,41 @@ func _check_interrupted_climb() -> void:
 			verify(actor.direct_state.transform.origin.distance_to(previous) < 2, "Forced descent jumped on reversal")
 			verify(not actor.has_elevated_vision(tick), "Expired platform retained enhanced vision")
 			previous = actor.direct_state.transform.origin
-		verify(actor.platform_index == -1 and game.world.frame.pads[0].cooldown == expiry + 1200, "Forced exit changed the cooldown or failed to finish")
+		verify(actor.platform_index == -1 and game.world.platform_cooldown_until(0, actor.actor_id) == expiry + 1200, "Forced exit changed the cooldown or failed to finish")
+
+func _check_personal_cooldowns() -> void:
+	reset()
+	var first := game.actors[0]
+	var second := game.actors[1]
+	place(first, game.arena.ladder_position(0, 0))
+	first.command.interact_sequence += 1
+	for tick in range(61): step(tick)
+	var expiry: int = game.world.frame.pads[0].end
+	first.command.interact_sequence += 1
+	for tick in range(61, 122): step(tick)
+	verify(first.platform_index == -1, "First player did not leave the tower early")
+	step(expiry)
+	var first_ready := expiry + game.rules.platform_cooldown_ticks
+	verify(game.world.platform_cooldown_until(0, first.actor_id) == first_ready, "Early departure must still count as a use")
+	place(first, game.arena.ladder_position(0, 0))
+	verify(not game.world.platform_status(first, expiry).can_climb, "First player can climb during cooldown")
+	place(second, game.arena.ladder_position(0, 1))
+	verify(game.world.platform_status(second, expiry).can_climb, "Unused player inherited the tower cooldown")
+	second.command.interact_sequence += 1
+	for tick in range(expiry + 1, expiry + 62): step(tick)
+	var second_expiry: int = game.world.frame.pads[0].end
+	verify(second.has_elevated_vision(expiry + 61), "Unused player could not use the same tower")
+	step(second_expiry)
+	verify(game.world.platform_cooldown_until(0, first.actor_id) == first_ready, "Second use reset the first player's cooldown")
+	verify(game.world.platform_cooldown_until(0, second.actor_id) == second_expiry + game.rules.platform_cooldown_ticks, "Second player did not get a separate cooldown")
+	place(first, game.arena.ladder_position(1, 0))
+	verify(game.world.platform_status(first, second_expiry).can_climb, "Another tower inherited the cooldown")
+	for tick in range(second_expiry + 1, second_expiry + 62): step(tick)
+	place(first, game.arena.ladder_position(0, 0))
+	verify(not game.world.platform_status(first, first_ready - 1).can_climb, "Cooldown ended one tick early")
+	verify(game.world.platform_status(first, first_ready).can_climb, "Tower did not reopen for the first player on time")
+	place(second, game.arena.ladder_position(0, 1))
+	verify(not game.world.platform_status(second, first_ready).can_climb, "Second player's cooldown ended with the first player's")
 
 func _check_climber_hits() -> void:
 	for attack_tick in [15, 55]:

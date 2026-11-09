@@ -30,7 +30,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 			mind.tail_until = now + 60
 			mind.decision = "listen_tail"
 			return SUCCESS
-		if MonsterStrategy.selected(mind, now).is_empty() and not mind.search_started:
+		if MonsterStrategy.selected(mind, now, monster.direct_state.transform.origin).is_empty() and not mind.search_started:
 			MonsterStrategy.pause(mind, now)
 			return SUCCESS
 	if MonsterStrategy.blocked_by_chain(world, monster, now, false):

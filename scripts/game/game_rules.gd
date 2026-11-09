@@ -83,7 +83,7 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 @export var climb_ticks: int = 60
 ## 高点共享持续时间步。60 时间步 = 1 秒。默认 360，即 6 秒；首次登顶启动共享窗口，后续登顶不续时，到期强制下地。
 @export var platform_window_ticks: int = 360
-## 高点冷却时间步。60 时间步 = 1 秒。默认 1200，即 20 秒；共享窗口到期后进入冷却。
+## 高点冷却时间步。60 时间步 = 1 秒。默认 1200，即 20 秒；共享窗口到期后，按高点和使用者分别计算。
 @export var platform_cooldown_ticks: int = 1200
 @export_group("道具")
 ## 两种地面道具的准备时间、运动、寿命和探测参数。

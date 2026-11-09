@@ -4,6 +4,7 @@ class_name WorldSimulation
 ## Acoustic geometry is immutable and cached separately from rollback snapshots.
 
 const EchoPulse = preload("res://scripts/presentation/echo_pulse.gd")
+const TRAP_HALF_EXTENT := 19.2
 var game: Node2D
 var frame: Dictionary = {"pads": [], "traps": [], "monsters": [], "waves": [], "pickups": [], "devices": [], "next_item_id": -1000, "airdrops": [], "supply_users": {}}
 var items := FieldItems.new()
@@ -305,7 +306,8 @@ func collect_deaths(tick: int) -> Array:
 	if game.rules.environment_enabled:
 		for index in frame.traps.size():
 			var trap: Dictionary = frame.traps[index]
-			var rectangle := Rect2(game.arena.traps[index] - Vector2.ONE * 19.2, Vector2.ONE * 38.4)
+			var half_extent := Vector2.ONE * TRAP_HALF_EXTENT
+			var rectangle := Rect2(game.arena.traps[index] - half_extent, half_extent * 2.0)
 			if tick >= trap.until:
 				if trap.phase == "warning":
 					trap.phase = "active"

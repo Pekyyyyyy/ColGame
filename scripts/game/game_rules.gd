@@ -5,6 +5,8 @@ class_name GameRules
 const UNITS_PER_METER := 32.0
 const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item contacts.
 @export_category("玩法规则")
+## 每名真人和陪练 AI 在一局中的初始命数。
+@export_range(1, 5, 1) var player_lives: int = 1
 @export_group("移动与物理")
 ## 移动速度。单位：世界单位/秒。默认 96，即 3 米/秒；这是力驱动的目标速度，实际速度还受碰撞影响。
 @export var move_speed: float = 96.0

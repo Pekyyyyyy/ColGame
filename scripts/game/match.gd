@@ -7,6 +7,8 @@ signal sound_event(event: Dictionary)
 signal impact_event(event: Dictionary)
 
 const MAX_KNOCKOUT_VIEW_TICKS := 40
+const RESPAWN_DELAY_TICKS := 60
+const RESPAWN_RETRY_TICKS := 15
 var rules: GameRules = preload("res://resources/default_rules.tres")
 var actors: Array[PlayerActor] = []
 var arena: ColGameArena
@@ -23,6 +25,7 @@ var events: Dictionary = {}
 var seen_events: Dictionary = {}
 var scores: Dictionary = {}
 var _last_status := -1
+var _respawn_points := PackedVector2Array()
 var bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 
 
@@ -34,6 +37,8 @@ func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout 
 	arena.configure(map_layout if map_layout else preload("res://resources/maps/prebuilt/default_arena.tres"), rules.high_points_enabled)
 	add_child(arena)
 	arena.prepare_navigation(maxf(rules.body_radius, 14.0) if rules.environment_enabled else rules.body_radius)
+	if rules.player_lives > 1:
+		_prepare_respawn_points()
 	for index in ids.size():
 		var actor := PlayerActor.new()
 		var spawn := arena.spawn_position(index)
@@ -192,12 +197,91 @@ func _resolve_contacts(tick: int) -> void:
 		victim.death_tick = tick
 		victim.death_cause = victims[victim.actor_id].cause
 		victim.charge_until = -1
-		var event := _event("death", tick, victim, 0)
+		victim.lives_left = maxi(0, victim.lives_left - 1)
+		if victim.lives_left > 0:
+			world.items.drop(victim)
+		var event := _event("death", tick, victim, tick)
 		event["killers"] = victims[victim.actor_id].killers
 		event["cause"] = victim.death_cause
+		event["lives_left"] = victim.lives_left
 		world.pending_events.append(event)
 	world.items.resolve(tick, item_dashes, death_times)
+	if rules.player_lives > 1:
+		_respawn_players(tick)
 	events[tick] = world.pending_events.duplicate(true)
+
+func _prepare_respawn_points() -> void:
+	var grid := ArenaGrid.new(arena.layout, rules.body_radius, rules.high_points_enabled)
+	grid.flood(arena.spawn_position(0))
+	var points := PackedVector2Array()
+	for index in grid.blocked.size():
+		if not grid.blocked[index] and (grid.reached_count == 0 or grid.reached[index]):
+			points.append(grid.position_at(index))
+	# The center can still fit when the safe zone is narrower than a grid cell.
+	if arena.can_land(arena.center, rules.body_radius) and not points.has(arena.center):
+		points.append(arena.center)
+	var trap_zones: Array[Rect2] = []
+	if rules.environment_enabled:
+		var margin := Vector2.ONE * (WorldSimulation.TRAP_HALF_EXTENT + rules.body_radius)
+		for trap in arena.traps:
+			trap_zones.append(Rect2(trap - margin, margin * 2.0))
+	for point in points:
+		if not trap_zones.any(func(zone: Rect2) -> bool: return zone.has_point(point)):
+			_respawn_points.append(point)
+
+
+func _respawn_players(tick: int) -> void:
+	var radius := rules.safe_radius(tick - start_tick)
+	if radius <= 0:
+		return
+	for actor in actors:
+		if actor.death_tick < 0 or actor.lives_left <= 0:
+			continue
+		var wait := tick - actor.death_tick - RESPAWN_DELAY_TICKS
+		if wait < 0 or wait % RESPAWN_RETRY_TICKS != 0:
+			continue
+		var point := _choose_respawn_point(actor, radius)
+		if point.is_finite():
+			actor.respawn_at(point, point.direction_to(arena.center), tick)
+
+
+func _choose_respawn_point(actor: PlayerActor, safe_radius: float) -> Vector2:
+	var opponents := PackedVector2Array()
+	for other in actors:
+		if other != actor and other.death_tick < 0:
+			opponents.append(other.direct_state.transform.origin)
+	var monster_positions: Array[Vector2] = []
+	for monster in monsters:
+		monster_positions.append(monster.direct_state.transform.origin)
+	var echo_limit := pow(rules.echo_distance + rules.body_radius, 2)
+	var body_limit := pow(rules.body_radius * 2.0 + 1.0, 2)
+	var monster_limit := pow(rules.body_radius + 15.0, 2)
+	var radius_squared := safe_radius * safe_radius
+	var quiet := PackedVector2Array()
+	var farthest := Vector2.INF
+	var farthest_distance := -1.0
+	for point in _respawn_points:
+		if point.distance_squared_to(arena.center) > radius_squared:
+			continue
+		if monster_positions.any(func(position: Vector2) -> bool: return point.distance_squared_to(position) < monster_limit):
+			continue
+		var nearest := INF
+		for opponent in opponents:
+			nearest = minf(nearest, point.distance_squared_to(opponent))
+		if nearest < body_limit:
+			continue
+		if nearest > echo_limit:
+			quiet.append(point)
+		if nearest > farthest_distance:
+			farthest = point
+			farthest_distance = nearest
+	if quiet.is_empty():
+		return farthest
+	var rng := RandomNumberGenerator.new()
+	# Replay the same choice when rollback restores a tick before this respawn.
+	rng.seed = [Session.round_seed, round_id, actor.actor_id, actor.death_tick].hash()
+	return quiet[rng.randi_range(0, quiet.size() - 1)]
+
 
 func _resolve_knockback_wall(actor: TerrainKnockbackBody, tick: int) -> void:
 	var state: PhysicsDirectBodyState2D = actor.direct_state
@@ -335,13 +419,14 @@ func _after_simulation() -> void:
 				item_hint = "G 丢弃"
 			else:
 				item_hint = "E 使用 · G 丢弃"
-		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "outside_direction": observed.direct_state.transform.origin.direction_to(arena.center) if observed and observed.outside_since >= 0 else Vector2.ZERO, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else ""})
+		status_changed.emit({"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - NetworkTime.tick + start_tick) / 60), "cooldown": local.snapshot().cooldown_progress if local else 0.0, "dead": local.confirmed_dead if local else false, "death_cause": local.death_cause if local else "", "tick": NetworkTime.tick, "countdown": maxi(0, ceili((start_tick - NetworkTime.tick) / 60.0)), "charge": local.action == ActorState.Action.CHARGE if local else false, "outside": maxf(0, (rules.outside_ticks - NetworkTime.tick + observed.outside_since) / 60.0) if observed and observed.outside_since >= 0 else -1.0, "outside_direction": observed.direct_state.transform.origin.direction_to(arena.center) if observed and observed.outside_since >= 0 else Vector2.ZERO, "zone": rules.zone_phase(NetworkTime.tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭", "platform": pad_time, "interaction": (environment_interaction + "\n" + item_name + "    " + item_hint).strip_edges(), "environment_interaction": environment_interaction, "item_kind": observed.preparing_item if observed and observed.item_until >= 0 else observed.held_item if observed else FieldItemRules.Kind.EMPTY, "item_name": item_name, "item_hint": item_hint, "observer": observed.actor_id if observed else 0, "pressure": AIRhythm.label(NetworkTime.tick - start_tick, rules.safe_radius(NetworkTime.tick - start_tick)) if rules.environment_enabled else "",
+			"lives_left": local.confirmed_lives_left if local else rules.player_lives, "respawning": local != null and local.death_tick >= 0 and local.lives_left > 0})
 
 
 func spectator_status(local: PlayerActor, tick: int) -> Dictionary:
 	var record: Dictionary = world.frame.supply_users.get(local.actor_id, {})
 	return {"alive": _alive_count(), "total": actors.size(), "seconds": maxi(0, (rules.round_ticks - tick + start_tick) / 60),
-		"dead": true, "death_cause": local.death_cause, "station": spectator_index + 1, "station_count": arena.layout.camera_count(),
+		"dead": true, "death_cause": local.death_cause, "lives_left": 0, "station": spectator_index + 1, "station_count": arena.layout.camera_count(),
 		"zone": rules.zone_phase(tick - start_tick) if rules.zone_enabled else "自由练习 · 缩圈关闭",
 		"supply_wait": maxf(0, (record.get("ready", 0) - tick) / 60.0),
 		"supply_period": rules.item_rules.supply_cooldown, "supply_note": record.get("note", "")}
@@ -354,10 +439,13 @@ func _confirm_event(event: Dictionary) -> void:
 	if event.type == "impact":
 		impact_event.emit(event)
 		return
+	var final_death: bool = event.type == "death" and event.get("lives_left", 0) == 0
 	for actor in actors:
 		if actor.actor_id == event.actor:
 			actor.view.play_event(event)
 			if event.type == "death":
+				actor.confirmed_lives_left = event.get("lives_left", 0)
+			if final_death:
 				actor.confirmed_dead = true
 				actor.confirmed_death_tick = event.tick
 				if actor == local_actor():
@@ -368,7 +456,7 @@ func _confirm_event(event: Dictionary) -> void:
 						if distance < closest:
 							spectator_index = i
 							closest = distance
-	if event.type == "death":
+	if final_death:
 		death_records[event.actor] = {"cause": event.get("cause", "玩家冲撞"), "time": (event.tick - start_tick) / 60.0, "killers": event.killers}
 		for id in event.killers:
 			scores[id] += 1

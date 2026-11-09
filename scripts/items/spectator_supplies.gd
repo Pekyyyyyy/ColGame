@@ -19,6 +19,8 @@ static func resolve(world: WorldSimulation, tick: int) -> void:
 		world.frame.supply_users[actor.actor_id] = record
 		if actor.death_tick < 0 or tick <= actor.death_tick or world.game.start_tick < 0 or tick < world.game.start_tick or world.game.ended:
 			continue
+		if actor.rules.player_lives > 1 and actor.lives_left > 0:
+			continue
 		if tick < record.get("ready", 0):
 			continue
 		if not world.game.arena.camera_sees(input.supply_camera, input.supply_point):

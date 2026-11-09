@@ -74,6 +74,7 @@ var spectator_banner: TextureRect
 var battle_portrait: TextureRect
 var hud: Control
 var alive_label: Label
+var lives_label: Label
 var timer_label: Label
 var zone_label: Label
 var action_bar: HBoxContainer
@@ -97,7 +98,7 @@ var _name := "Player"
 var _address := "127.0.0.1"
 var _mode := 0
 var _ai_count := 3
-var _options := {"rear_hit": false, "environment": true, "high_points": true, "zone": true}
+var _options := Session.DEFAULT_SETTINGS.duplicate()
 var _cooldown_progress := 1.0
 var _cooldown_stage := 5
 
@@ -178,7 +179,8 @@ func _ready() -> void:
 	hud.size = BATTLE_STATUS_REGION.size * 0.5
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud)
-	alive_label = _status_box_label(hud, Rect2(28, 20, 114, 40), 17)
+	alive_label = _status_box_label(hud, Rect2(28, 17, 114, 24), 17)
+	lives_label = _status_box_label(hud, Rect2(28, 41, 114, 20), 15)
 	timer_label = _status_box_label(hud, Rect2(164, 20, 74, 40), 19)
 	zone_label = _status_box_label(hud, Rect2(259, 20, 149, 40), 16)
 	action_bar = HBoxContainer.new()
@@ -654,11 +656,12 @@ func show_status(data: Dictionary) -> void:
 		return
 	countdown_overlay.hide()
 	var dead: bool = data.get("dead", false)
+	var respawning: bool = data.get("respawning", false)
 	hud.visible = not dead
-	action_bar.visible = not dead
+	action_bar.visible = not dead and not respawning
 	battle_portrait.visible = not dead
 	battle_status_frame.visible = not dead
-	action_hud_art.visible = not dead
+	action_hud_art.visible = not dead and not respawning
 	if dead:
 		var wait: float = data.get("supply_wait", 0.0)
 		item_icon.texture = null
@@ -671,7 +674,7 @@ func show_status(data: Dictionary) -> void:
 			_show_elimination(data.get("death_cause", ""))
 		return
 	_update_status_boxes(data)
-	_update_zone_warning(data, true)
+	_update_zone_warning(data, not respawning)
 	spectator_banner.hide()
 	_set_cooldown_progress(float(data.get("cooldown", 0.0)))
 	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
@@ -687,7 +690,10 @@ func _update_status_boxes(data: Dictionary) -> void:
 	var outside: float = float(data.get("outside", -1.0))
 	if outside >= 0.0:
 		zone_text = "圈外 %.1f 秒" % outside
+	if data.get("respawning", false):
+		zone_text = "等待复活"
 	_set_status_text(alive_label, "%d/%d 存活" % [alive, total], 17)
+	_set_status_text(lives_label, "剩余 %d 命" % data.get("lives_left", 1), 15)
 	_set_status_text(timer_label, "%02d:%02d" % [seconds / 60, seconds % 60], 19)
 	_set_status_text(zone_label, zone_text if not zone_text.is_empty() else "安全区", 16)
 

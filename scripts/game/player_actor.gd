@@ -14,6 +14,9 @@ var cooldown_until: int = -1
 var applied_dash_sequence: int = 0
 var death_tick: int = -1
 var confirmed_dead: bool = false
+var lives_left: int = 1
+var confirmed_lives_left: int = 1
+var respawn_tick := -1
 var dash_count: int = 0
 var action: ActorState.Action = ActorState.Action.IDLE
 var action_start_tick: int = 0
@@ -44,12 +47,15 @@ const IMPACT_POSE_TICKS := 10
 var before_step_position: Vector2
 var _view_position: Vector2
 var _interpolator: TickInterpolator
+var _display_respawn_tick := -1
 
 
 func configure(id: int, index: int, config: GameRules, spawn_position: Vector2, is_ai: bool = false, spawn_facing: Vector2 = Vector2.DOWN) -> void:
 	actor_id = id
 	slot = index
 	rules = config
+	lives_left = clampi(rules.player_lives, 1, 5)
+	confirmed_lives_left = lives_left
 	name = "Player_%d" % id
 	position = spawn_position
 	_view_position = spawn_position
@@ -98,6 +104,7 @@ func enable_synchronization() -> void:
 	synchronizer.input_properties = ["Input:movement", "Input:aim", "Input:dash_sequence", "Input:interact_sequence", "Input:drop_sequence"]
 	synchronizer.input_properties.append_array(["Input:supply_sequence", "Input:supply_camera", "Input:supply_point"])
 	synchronizer.state_properties.append_array([":impact_tick", ":impact_vector"])
+	synchronizer.state_properties.append_array([":lives_left", ":respawn_tick"])
 	synchronizer.state_properties.append_array(TERRAIN_STATE)
 	add_child(synchronizer)
 
@@ -115,6 +122,10 @@ func _ready() -> void:
 
 func _capture_display() -> void:
 	_view_position = direct_state.transform.origin
+	if respawn_tick != _display_respawn_tick:
+		_display_respawn_tick = respawn_tick
+		_interpolator.teleport()
+		return
 	_interpolator.push_state()
 
 
@@ -280,6 +291,34 @@ func _discard_action_requests() -> void:
 	applied_interact_sequence = maxi(applied_interact_sequence, command.interact_sequence)
 
 
+func respawn_at(point: Vector2, spawn_facing: Vector2, tick: int) -> void:
+	death_tick = -1
+	death_cause = ""
+	respawn_tick = tick
+	if not spawn_facing.is_zero_approx():
+		facing = spawn_facing
+	height_layer = 0
+	platform_index = -1
+	transit_until = -1
+	knockback_start = -1
+	knockback_until = -1
+	vault_start = -1
+	vault_end = -1
+	impact_tick = -1
+	impact_vector = Vector2.ZERO
+	outside_since = -1
+	next_sound_tick = tick
+	charge_until = -1
+	dash_until = -1
+	cooldown_until = -1
+	_discard_action_requests()
+	direct_state.transform = Transform2D(0, point)
+	direct_state.linear_velocity = Vector2.ZERO
+	before_step_position = point
+	_set_collision(true)
+	_transition(ActorState.Action.IDLE, tick)
+
+
 func _transition(next_action: ActorState.Action, tick: int) -> void:
 	if action != next_action:
 		action = next_action
@@ -297,11 +336,11 @@ func snapshot() -> ActorState:
 	result.air_lift = air_lift(NetworkTime.tick)
 	result.vault_lift = result.air_lift if vault_end >= 0 else 0.0
 	result.facing = facing
-	result.alive = not confirmed_dead
+	result.alive = not confirmed_dead and not (death_tick >= 0 and lives_left > 0)
 	result.color = PALETTE[slot % PALETTE.size()]
 	result.radius = rules.body_radius
 	result.height_layer = height_layer
-	result.action = ActorState.Action.DEAD if confirmed_dead else ActorState.Action.IDLE if action == ActorState.Action.DEAD else action
+	result.action = ActorState.Action.DEAD if not result.alive else ActorState.Action.IDLE if action == ActorState.Action.DEAD else action
 	result.action_progress = clampf(1.0 - float(dash_until - NetworkTime.tick) / rules.dash_ticks, 0.0, 1.0)
 	if action == ActorState.Action.CHARGE:
 		result.action_progress = clampf(1.0 - float(charge_until - NetworkTime.tick) / rules.charge_ticks, 0.0, 1.0)

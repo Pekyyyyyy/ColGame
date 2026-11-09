@@ -2,6 +2,12 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 缩圈跟随怪物卸压
+
+- `scripts/game/game_rules.gd` 复用 `AIRhythm.sample`。安全区从 25.5 米开始，前五次卸压分别在第 32–36、64–68、96–100、128–132、160–164 秒线性收缩，每次减 3.5 米，之后维持 8 米。高压和舒缓期间半径固定。缩圈独立于房间的怪物开关，并使用可达地图中心。联机会话增加 `zone-2` 标识。
+- 正式对局上限 180 秒，圈外连续 300 tick（5 秒）扣一命，回圈清零。阶段提示随卸压同步计算，战斗 HUD 显示圈外倒计时。8 米的最终圈可继续容纳玩家和复活点。
+- 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-zone-rhythm-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes rules_probe,ai_probe,wander_probe,lives_probe,map_probe,zone_runtime_probe`。各探针通过，临时缩圈探针 191 项断言覆盖缩圈越线、回圈、边界、高地和默认 5 秒倒计时。另运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2`，两局结果一致。全量 `gameplay_probe` 仍触发既有撞墙断言，改动前日志可见 `E:\desktop\codex\.tmp\ColGame-lives-baseline-20261109\project\build\gameplay_probe.log`。
+
 ## 2026-11-09 地图怪物节奏
 
 - `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动行为，开局后半段与每轮舒缓允许短追查。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
@@ -25,7 +31,7 @@
 ## 2026-11-09 敌人 AI 计时核查
 
 - 核对编辑器当前打开的工程。`project.godot` 使用 60 tick／秒，`resources/default_rules.tres` 将正式对局上限设为 180 秒。`scripts/ai/ai_rhythm.gd` 定义怪物公共节奏，现行参数见「地图怪物节奏」。
-- 怪物预算见 `scripts/ai/monster_strategy.gd` 和 `scripts/ai/leaves/monster_*.gd`。舒缓、高压大圈、高压小圈的调查／搜索（含最后 1 秒停听）／总预算分别为 2／1／3、12／4／16、6／2／8 秒。用尽后停追至少 3 秒。攻击链为 0.8 秒预警、0.2 秒攻击、0.8 秒恢复，再留 1 秒预警空档。半径 6 米起用小圈规则，2 米起停止发起新追查或攻击。默认 180 秒局限下，6 米在时限处到达，2 米对应开局后 225 秒。
+- 怪物预算见 `scripts/ai/monster_strategy.gd` 和 `scripts/ai/leaves/monster_*.gd`。舒缓、高压大圈、高压小圈的调查／搜索（含最后 1 秒停听）／总预算分别为 2／1／3、12／4／16、6／2／8 秒。用尽后停追至少 3 秒。攻击链为 0.8 秒预警、0.2 秒攻击、0.8 秒恢复，再留 1 秒预警空档。半径 6 米起用小圈规则，2 米起停止发起新追查或攻击。现行安全区最小 8 米，常规对局沿用高压大圈规则。
 - 陪练计时以 `scripts/ai/bot_profile.gd` 与 `resources/default_rules.tres` 为准。默认标准档每 0.1 秒决策，感知延迟 0.2–0.4 秒。近身交战概率已更新，现行参数见「陪练近身交战曲线」。默认主动脱离 2 秒，再对同目标保留 3 秒间隔。真人和陪练共用 0.5 秒蓄力、最多 20 tick 冲撞、冲撞结束后 3 秒冷却。
 - 复核在本项目根目录执行 `rg -n 'CALM|PRESSURE|RELEASE|investigate|search|total' scripts/ai/ai_rhythm.gd scripts/ai/monster_strategy.gd`，并查看 `scripts/ai/bot_profile.gd` 和 `resources/default_rules.tres`。本次结论来自源码及实际加载资源，未运行对局，未修改游戏逻辑。
 

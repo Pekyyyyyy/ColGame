@@ -535,16 +535,13 @@ func _check_monster_spacing() -> void:
 	verify(game.world.rollback_state == expected, "Attack coordination uses state outside the rollback snapshot")
 	_quiet_monsters()
 	game.rules.zone_enabled = true
-	game.start_tick = -225 * 60
+	game.start_tick = -168 * 60
 	a.death_tick = -1
 	place(a, Vector2(532, 520))
 	game.world._update_monster(first, 0)
-	verify(game.world.frame.monsters[0].decision == "endgame_wait", "Radius <= 2 m allowed a new attack")
-	game.world.frame.monsters[0].phase = "warning"
-	game.world.frame.monsters[0].direction = Vector2.RIGHT
-	game.world.frame.monsters[0].until = 48
+	verify(game.world.frame.monsters[0].phase == "warning", "Final eight-meter zone blocked a new pressure attack")
 	game.world._update_monster(first, 48)
-	verify(game.world.frame.monsters[0].phase == "attack", "Final zone canceled an existing warning")
+	verify(game.world.frame.monsters[0].phase == "attack", "Final eight-meter zone canceled an existing warning")
 	game.world._update_monster(first, 60)
 	game.world._update_monster(first, 108)
-	verify(game.world.frame.monsters[0].decision == "endgame_wait", "Completed final-zone chain resumed pursuit")
+	verify(not MonsterStrategy.committed(game.world.frame.monsters[0]), "Final-zone attack did not finish its recovery")

@@ -3,6 +3,9 @@ class_name GameRules
 ## Prototype defaults, deliberately editable without changing network code.
 
 const UNITS_PER_METER := 32.0
+const ZONE_INITIAL_RADIUS_METERS := 25.5
+const ZONE_MIN_RADIUS_METERS := 8.0
+const ZONE_SHRINK_STEPS := 5
 const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item contacts.
 @export_category("玩法规则")
 ## 每名真人和陪练 AI 在一局中的初始命数。
@@ -66,7 +69,7 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 ## 玩家脚步发波间隔。60 时间步 = 1 秒。默认 48，即 0.8 秒；30 表示 0.5 秒。移动时按每名玩家独立限频，停走不刷新门限；蓄力独立发波。探路铃与此间隔同步，响饵罐和怪物脚步使用各自的间隔。
 @export var sound_interval_ticks: int = 48
 @export_group("对局与功能开关")
-## 对局最长时间步。60 时间步 = 1 秒。默认 14580，即 243 秒；到时结算，仍有多人存活则平局。此项不改变缩圈阶段，默认安全区在 240 秒消失。
+## 对局最长时间步。60 时间步 = 1 秒。默认 14580，即 243 秒；到时结算，仍有多人存活则平局。缩圈跟随怪物卸压节奏，在第五次卸压结束后保持 8 米半径。
 @export var round_ticks: int = 14580
 ## 圈外淘汰时间步。60 时间步 = 1 秒。默认 180，即连续圈外停留 3 秒淘汰；返回圈内立即清零，高点和攀爬也计时。
 @export var outside_ticks: int = 180
@@ -128,21 +131,24 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 func safe_radius(elapsed_ticks: int) -> float:
 	if not zone_enabled:
 		return 100000.0
-	var seconds := elapsed_ticks / 60.0
-	var stages := [[0.0, 25.5], [60.0, 25.5], [120.0, 12.0], [135.0, 12.0], [180.0, 6.0], [195.0, 6.0], [225.0, 2.0], [240.0, 0.0]]
-	for index in range(1, stages.size()):
-		if seconds < stages[index][0]:
-			var previous: Array = stages[index - 1]
-			var current: Array = stages[index]
-			return lerpf(previous[1], current[1], clampf((seconds - previous[0]) / (current[0] - previous[0]), 0.0, 1.0)) * UNITS_PER_METER
-	return 0.0
+	var rhythm := AIRhythm.sample(elapsed_ticks)
+	# A cycle counts the earlier releases. Calm follows this cycle's release.
+	var steps := float(rhythm.cycle)
+	if rhythm.phase == "release":
+		steps += float(rhythm.age) / AIRhythm.RELEASE
+	elif rhythm.phase == "calm":
+		steps += 1.0
+	var progress := clampf(steps / ZONE_SHRINK_STEPS, 0.0, 1.0)
+	return lerpf(ZONE_INITIAL_RADIUS_METERS, ZONE_MIN_RADIUS_METERS, progress) * UNITS_PER_METER
 
 func zone_phase(elapsed_ticks: int) -> String:
-	var second := elapsed_ticks / 60
-	for transition in [60, 135, 195, 225]:
-		if second >= transition - 10 and second < transition:
-			return "%d 秒后收缩" % (transition - second)
-	return "安全区已消失" if second >= 240 else "安全区收缩中" if (second >= 60 and second < 120) or (second >= 135 and second < 180) or second >= 195 else "安全区稳定"
+	var rhythm := AIRhythm.sample(elapsed_ticks)
+	if rhythm.cycle < ZONE_SHRINK_STEPS:
+		if rhythm.phase == "release":
+			return "安全区收缩中"
+		if rhythm.phase == "pressure" and rhythm.remaining <= 600:
+			return "%d 秒后收缩" % ceili(rhythm.remaining / 60.0)
+	return "安全区稳定"
 
 
 func is_rear_hit(victim_facing: Vector2, victim_to_attacker: Vector2) -> bool:

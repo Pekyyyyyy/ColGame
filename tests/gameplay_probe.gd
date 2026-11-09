@@ -377,23 +377,23 @@ func _check_zone() -> void:
 	reset()
 	game.rules.zone_enabled = true
 	var a := game.actors[0]
-	verify(is_equal_approx(game.rules.safe_radius(120 * 60), 384) and is_equal_approx(game.rules.safe_radius(180 * 60), 192), "Safe-zone stage radii differ from design")
-	place(a, Vector2(1000, 500))
+	verify(is_equal_approx(game.rules.safe_radius(120 * 60), 480) and is_equal_approx(game.rules.safe_radius(180 * 60), 256), "Safe-zone stage radii differ from design")
+	place(a, game.arena.center + Vector2.RIGHT * 500)
 	for tick in range(7200, 7375): game.world.collect_deaths(tick)
 	verify(a.outside_since == 7200, "Outside timer not continuous")
 	place(a, game.arena.center)
 	game.world.collect_deaths(7375)
 	verify(a.outside_since == -1, "Returning at 2.9 seconds must reset timer")
-	place(a, Vector2(1000, 500))
+	place(a, game.arena.center + Vector2.RIGHT * 500)
 	a.height_layer = 1
 	for tick in range(7380, 7560):
 		verify(not game.world.collect_deaths(tick).any(func(d): return d.victim == a.actor_id), "Premature outside death")
 	verify(game.world.collect_deaths(7560).any(func(d): return d.victim == a.actor_id), "High-point projection must still time out outside")
+	place(a, game.arena.center + Vector2.RIGHT * 256)
+	game.world.collect_deaths(164 * 60)
+	verify(a.outside_since == -1, "The final eight-meter boundary must count as inside")
 	place(a, game.arena.center)
-	a.outside_since = -1
-	game.world.collect_deaths(14400)
-	verify(a.outside_since == 14400 and game.rules.safe_radius(14400) == 0, "Zero radius must exclude circle center")
-	verify(game.world.collect_deaths(14580).any(func(d): return d.victim == a.actor_id), "Final zone must close at 243 seconds")
+	verify(not game.world.collect_deaths(240 * 60).any(func(d): return d.victim == a.actor_id) and a.outside_since == -1, "Final zone must still protect the center")
 
 func _check_full_round() -> void:
 	reset()

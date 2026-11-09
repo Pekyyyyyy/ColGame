@@ -19,6 +19,10 @@ script = ExtResource("2")
 [node name="CompleteAttack" type="Node" parent="Priorities"]
 script = ExtResource("3")
 
+[node name="DefendAtCloseRange" type="Node" parent="Priorities"]
+script = ExtResource("4")
+calm_only = true
+
 [node name="ReleaseAndAttackSpacing" type="Node" parent="Priorities"]
 script = ExtResource("7")
 

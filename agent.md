@@ -2,6 +2,11 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 怪物舒缓近身攻击
+
+- `scenes/ai/monster_tree.tscn` 在追查限制前运行舒缓近身攻击。开局前 4 秒及之后的舒缓期间，怪物会对 1.5 米内同层无遮挡的玩家原地锁向预警和攻击。近身出手独立于短追查预算、停追与停听，仍遵守攻击错峰和恢复空档。联机 AI 标识为 `ai-1.6-calm-defence`。
+- 用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-calm-defence-20261109\project` 执行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes monster_calm_runtime_probe,wander_probe`。临时怪物探针 49 项断言通过，覆盖距离、高台、命中、恢复空档、卸压和舒缓交界、快照重放。游走探针 105 项通过。用 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2` 完成本机双端两局，最终位置误差 0 像素。全量 `ai_probe` 的陪练转速和盲冲概率断言在改动前的 `baseline` 副本同样失败。
+
 ## 2026-11-09 摄像头取景器观战界面
 
 - `scripts/ui/spectator_viewfinder.gd` 使用封面的焦棕、橘红、纸黄配色绘制四角取景框、指示灯和对焦标记。顶部快捷键仍是 `Shift+Tab` 和 `Tab`。`scripts/ui/game_ui.gd` 按当前机位更新取景器。
@@ -33,7 +38,7 @@
 
 ## 2026-11-09 地图怪物节奏
 
-- `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动行为，开局后半段与每轮舒缓允许短追查。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
+- `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动追查，开局后半段与每轮舒缓允许短追查。舒缓近身攻击见上节。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
 - 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-monster-rhythm-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes ai_probe,wander_probe`。AI 专项 175 项、游走专项 105 项通过，覆盖阶段边界、循环编号、HUD 倒计时、卸压关停和舒缓短追查。随后运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2`，本机双端加两名陪练完成两局，结果一致，最终位置误差 0 像素。
 
 ## 2026-11-09 陪练近身交战曲线

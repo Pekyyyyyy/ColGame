@@ -196,12 +196,16 @@ static func blocked_by_chain(world, monster, now: int, include_gap: bool) -> boo
 static func can_attack(world, monster, now: int) -> bool:
 	var mind: Dictionary = world.frame.monsters[monster.index]
 	var settings := limits(world, mind, now)
-	if not settings.open or settings.stopped or now < mind.pause_until or mind.tail_until >= 0 or mind.contact.is_empty():
+	if settings.stopped or mind.contact.is_empty():
 		return false
-	if mind.round_start < 0 and not can_start(mind, mind.contact, now):
-		return false
-	if mind.round_start >= 0 and (now - int(mind.round_start) >= settings.total or mind.round_kind == "calm" and mind.get("short_attacked", false)):
-		return false
+	var calm: bool = mind.rhythm.phase == "calm"
+	if not calm:
+		if not settings.open or now < mind.pause_until or mind.tail_until >= 0:
+			return false
+		if mind.round_start < 0 and not can_start(mind, mind.contact, now):
+			return false
+		if mind.round_start >= 0 and (now - int(mind.round_start) >= settings.total or mind.round_kind == "calm" and mind.get("short_attacked", false)):
+			return false
 	if blocked_by_chain(world, monster, now, true):
 		return false
 	var count: int = world.game.monsters.size()
@@ -210,11 +214,11 @@ static func can_attack(world, monster, now: int) -> bool:
 		if other == monster:
 			continue
 		var peer: Dictionary = world.frame.monsters[other.index]
-		if peer.request_tick < 0 or now < peer.pause_until or peer.tail_until >= 0 or committed(peer):
+		if peer.request_tick < 0 or committed(peer) or now < peer.gap_until:
+			continue
+		if not calm and (now < peer.pause_until or peer.tail_until >= 0):
 			continue
 		if not settings.global and monster.direct_state.transform.origin.distance_to(other.direct_state.transform.origin) > 96:
-			continue
-		if now < peer.gap_until or (peer.round_start < 0 and peer.rhythm.phase == "calm" and peer.calm_cycle == peer.rhythm.cycle):
 			continue
 		if peer.request_tick < mind.request_tick or (peer.request_tick == mind.request_tick and posmod(other.index - last - 1, count) < posmod(monster.index - last - 1, count)):
 			return false

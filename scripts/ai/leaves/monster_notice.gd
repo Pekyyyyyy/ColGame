@@ -1,17 +1,19 @@
 @tool
 extends ActionLeaf
 
+@export var calm_only := false
+
 func tick(_actor: Node, blackboard: Blackboard) -> int:
 	var world = blackboard.get_value("world")
 	var monster = blackboard.get_value("monster")
 	var mind: Dictionary = blackboard.get_value("mind")
 	var now: int = blackboard.get_value("tick")
-	if not MonsterStrategy.can_attack(world, monster, now):
+	var calm: bool = mind.rhythm.phase == "calm"
+	if calm != calm_only or not MonsterStrategy.can_attack(world, monster, now):
 		return FAILURE
 	var evidence: Dictionary = mind.contact
-	if mind.round_start < 0:
-		mind.short_attacked = false
-	MonsterStrategy.start_round(mind, evidence, now)
+	if not calm:
+		MonsterStrategy.start_round(mind, evidence, now)
 	mind.short_attacked = true
 	mind.target_id = evidence.id
 	mind.last_target = evidence.id

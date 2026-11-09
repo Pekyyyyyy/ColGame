@@ -314,6 +314,7 @@ func _check_v13_contracts() -> void:
 	_check_conflict_curve()
 	_check_monster_pressure()
 	_check_monster_spacing()
+	_check_calm_defence()
 
 func _check_reaction_and_evidence() -> void:
 	fresh()
@@ -500,6 +501,44 @@ func _check_monster_pressure() -> void:
 		var rhythm := AIRhythm.sample(elapsed)
 		verify([rhythm.phase, rhythm.cycle, rhythm.remaining] == clock[elapsed], "Public pressure clock mismatch at tick %d" % elapsed)
 	verify(AIRhythm.label(1920, 800.0) == "怪物卸压 · 4 秒" and AIRhythm.label(2160, 800.0) == "怪物舒缓 · 4 秒", "HUD did not show the new phase countdowns")
+
+func _check_calm_defence() -> void:
+	_quiet_monsters()
+	var monster := game.monsters[0]
+	var player := game.actors[0]
+	var mind: Dictionary = game.world.frame.monsters[0]
+	player.death_tick = -1
+	place(player, Vector2(549, 520))
+	game.world._update_monster(monster, 0)
+	verify(mind.velocity == Vector2.ZERO and not MonsterStrategy.committed(mind), "Opening calm reacted beyond close range")
+	place(player, Vector2(548, 520))
+	player.height_layer = 1
+	game.world._update_monster(monster, 1)
+	verify(not MonsterStrategy.committed(mind), "Calm defence targeted a high platform")
+	player.height_layer = 0
+	game.world._update_monster(monster, 2)
+	verify(mind.phase == "warning" and mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Opening calm should defend without beginning pursuit")
+	game.world._update_monster(monster, 50)
+	verify(mind.phase == "attack" and game.world.collect_deaths(50).any(func(death): return death.victim == player.actor_id and death.cause == "怪物攻击"), "Calm warning did not lead to a damaging attack")
+	game.world._update_monster(monster, 62)
+	game.world._update_monster(monster, 110)
+	game.world._update_monster(monster, 169)
+	verify(not MonsterStrategy.committed(mind), "Calm defence bypassed its post-recovery gap")
+	game.world._update_monster(monster, 170)
+	verify(mind.phase == "warning", "Player remaining nearby did not trigger another calm defence")
+
+	_quiet_monsters()
+	game.start_tick = -2159
+	mind = game.world.frame.monsters[0]
+	mind.pause_until = 180
+	mind.calm_cycle = 0
+	player.death_tick = -1
+	place(player, Vector2(532, 520))
+	game.world._update_monster(monster, 0)
+	verify(not MonsterStrategy.committed(mind), "Release should block even a close attack")
+	game.world._update_monster(monster, 1)
+	verify(mind.phase == "warning" and mind.round_start < 0 and mind.pause_until == 180, "Calm close defence was blocked by pursuit pause or a spent round")
+
 
 func _check_monster_spacing() -> void:
 	_quiet_monsters()

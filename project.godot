@@ -12,9 +12,9 @@ config_version=5
 
 config/name="HEY，BUMP"
 run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene.cloud_probe="res://tests/app_probe.tscn"
 run/flush_stdout_on_print.dedicated_server=true
-config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
 

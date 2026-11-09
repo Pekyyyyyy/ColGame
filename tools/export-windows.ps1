@@ -1,4 +1,4 @@
-param([string]$Godot = '', [switch]$DownloadTemplates)
+param([string]$Godot = '', [switch]$DownloadTemplates, [switch]$Dedicated)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
 $Godot = Resolve-ColGameGodot $Godot
@@ -24,12 +24,13 @@ if ($DownloadTemplates) {
     } finally { $archive.Dispose() }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $templates 'windows_release_x86_64.exe'))) { throw 'Run with -DownloadTemplates first, or place verified templates in build/templates.' }
-$destination = Join-Path $projectRoot 'dist/windows'
+$destination = Join-Path $projectRoot $(if ($Dedicated) { 'dist/windows-server' } else { 'dist/windows' })
+$preset = if ($Dedicated) { 'Windows DS' } else { 'Windows Desktop' }
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
-& $Godot --headless --path $projectRoot --export-release 'Windows Desktop'
+& $Godot --headless --path $projectRoot --export-release $preset
 if ($LASTEXITCODE -ne 0) { throw 'Windows export failed' }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'THIRD_PARTY_NOTICES.md') -Destination $destination
-Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/windows-readme.txt') -Destination (Join-Path $destination 'README.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot $(if ($Dedicated) { 'docs/windows-server-readme.txt' } else { 'docs/windows-readme.txt' })) -Destination (Join-Path $destination 'README.txt')
 $licenses = Join-Path $destination 'licenses'
 New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 & $Godot --headless --path $projectRoot --log-file (Join-Path $projectRoot 'build/notices.log') --script res://tools/write_notices.gd

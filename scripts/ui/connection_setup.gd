@@ -4,7 +4,11 @@ signal submitted(mode: int, address: String, player_name: String)
 signal draft_changed(mode: int, address: String, player_name: String)
 signal back_requested
 const BACKDROP := preload("res://assets/ui/备战室背景.jpg")
-var mode := 0
+var mode := 3
+var room_title := ""
+var room_code := ""
+var busy := false
+var listing := false
 var address := "127.0.0.1"
 var player_name := "Player"
 var canvas := Control.new()
@@ -43,13 +47,18 @@ func _build() -> void:
 		child.queue_free()
 	_brand(canvas)
 	_label(canvas, "选择游戏方式", Rect2(46, 140, 670, 64), 37)
-	var captions := ["单机游玩", "创建房间", "加入房间"]
+	var captions := ["单机游玩", "本地开房", "地址连接", "创建房间", "加入房间"]
 	for i in 3:
-		var button := _button(canvas, captions[i], Rect2(48 + i * 226, 233, 212, 54), _select.bind(i), mode == i, mode == i)
-		button.name = "Mode_%d" % i
-	var hints := ["与 AI 对战", "创建房间，等待其他玩家加入", "输入房间地址"]
+		var value: int = [0, 3, 4][i]
+		var button := _button(canvas, captions[value], Rect2(48 + i * 226, 233, 212, 54), _select.bind(value), mode == value, mode == value)
+		button.name = "Mode_%d" % value
+	var hints := ["与 AI 对战", "同一网络中的本地房间", "高级连接：输入房主或服务器地址", "创建在线房间，分享房间码邀请好友", "输入房间码，或从下方房间列表加入"]
 	_label(canvas, hints[mode], Rect2(48, 308, 670, 38), 20)
-	for i in ANIMALS.frames.size():
+	_button(canvas, "本地开房", Rect2(48, 650, 150, 36), _select.bind(1)).name = "Mode_1"
+	_button(canvas, "地址连接", Rect2(210, 650, 150, 36), _select.bind(2)).name = "Mode_2"
+	if mode == 4:
+		_button(canvas, "刷新房间列表", Rect2(48, 357, 220, 38), _refresh_rooms)
+	for i in (0 if mode == 4 else ANIMALS.frames.size()):
 		var animal := AnimatedSprite2D.new()
 		animal.sprite_frames = ANIMALS.frames[i]
 		animal.play(&"idle")
@@ -75,21 +84,59 @@ func _build() -> void:
 	name_field.position = Vector2(28, 180)
 	name_field.size = Vector2(414, 47)
 	name_field.text_changed.connect(func(value): player_name = value; draft_changed.emit(mode, address, player_name))
-	if mode == 2:
-		_label(sheet, "房主或服务器地址", Rect2(28, 251, 414, 30), 18)
+	if mode in [2, 3, 4]:
+		_label(sheet, "房间名称（可选）" if mode == 3 else "房间码" if mode == 4 else "房主或服务器地址", Rect2(28, 251, 414, 30), 18)
 		var address_field := LineEdit.new()
 		address_field.name = "ServerAddress"
-		address_field.text = address
-		address_field.placeholder_text = "IP 或主机名，可附加 :端口"
+		address_field.text = room_title if mode == 3 else room_code if mode == 4 else address
+		address_field.placeholder_text = "给房间取个名字" if mode == 3 else "6 位字母和数字" if mode == 4 else "IP 或主机名，可附加 :端口"
+		address_field.max_length = 6 if mode == 4 else 128
 		sheet.add_child(address_field)
 		address_field.position = Vector2(28, 292)
 		address_field.size = Vector2(414, 47)
-		address_field.text_changed.connect(func(value): address = value; draft_changed.emit(mode, address, player_name))
+		address_field.text_changed.connect(func(value):
+			if mode == 3: room_title = value
+			elif mode == 4: room_code = value
+			else: address = value
+			draft_changed.emit(mode, address, player_name))
 		address_field.text_submitted.connect(func(_value): _submit())
 	name_field.text_submitted.connect(func(_value): _submit())
-	var enter := _button(sheet, "连接房间   →" if mode == 2 else "进入备战大厅   →", Rect2(28, 445, 414, 55), _submit, false, true)
+	var enter := _button(sheet, "加入房间   →" if mode in [2, 4] else "创建房间   →" if mode == 3 else "进入备战大厅   →", Rect2(28, 445, 414, 55), _submit, false, true)
 	enter.name = "Connect"
 	_button(sheet, "返回主界面", Rect2(28, 515, 414, 36), func(): back_requested.emit())
 
 func _submit() -> void:
-	submitted.emit(mode, address.strip_edges(), player_name.strip_edges())
+	if not busy:
+		var value := room_title if mode == 3 else room_code if mode == 4 else address
+		submitted.emit(mode, value.strip_edges(), player_name.strip_edges())
+
+func set_busy(value: bool) -> void:
+	busy = value
+	for button in canvas.find_children("*", "Button", true, false):
+		button.disabled = value
+
+func _refresh_rooms() -> void:
+	if listing or busy:
+		return
+	listing = true
+	var response: Dictionary = await OnlineLobby.fetch_rooms()
+	listing = false
+	if mode != 4 or not is_inside_tree():
+		return
+	for child in canvas.get_children():
+		if str(child.name).begins_with("OnlineRoom"):
+			canvas.remove_child(child)
+			child.queue_free()
+	if response.has("error"):
+		_label(canvas, str(response.error), Rect2(48, 410, 670, 80), 18).name = "OnlineRoomNotice"
+		return
+	var rooms: Array = response.get("rooms", [])
+	if rooms.is_empty():
+		_label(canvas, "暂无房间，可以创建一个邀请好友。", Rect2(48, 410, 670, 55), 20).name = "OnlineRoomNotice"
+	for i in mini(4, rooms.size()):
+		var entry: Dictionary = rooms[i]
+		var button := _button(canvas, "%s   %d / 4   [%s]" % [entry.title, entry.players, entry.code], Rect2(48, 410 + i * 51, 670, 43), func():
+			room_code = str(entry.code)
+			_submit())
+		button.name = "OnlineRoom%d" % i
+		button.disabled = int(entry.players) >= 4 or entry.build != Session.BUILD

@@ -13,6 +13,7 @@ obj/
 # Local exported builds.
 /build/
 /dist/
+/server/__pycache__/
 
 # Godot 4+ 专有忽略
 .godot/

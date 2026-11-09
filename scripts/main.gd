@@ -14,6 +14,39 @@ func _ready() -> void:
 	CrayonStyle.set_mode(CrayonStyle.DEFAULT_MODE)
 	Session.map_generator = map_generator
 	Session.map_seed = map_seed
+	Session.round_requested.connect(_build_round)
+	Session.simulation_requested.connect(_begin_round)
+	Session.simulation_stopped.connect(func():
+		if is_instance_valid(game): game._stop_simulation())
+	Session.round_closed.connect(_close_round)
+
+	if OS.has_feature("dedicated_server") or "--server" in OS.get_cmdline_user_args():
+		var port := Session.PORT
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--managed-config="):
+				var bridge := preload("res://scripts/network/managed_room.gd").new()
+				add_child(bridge)
+				if not bridge.configure(arg.trim_prefix("--managed-config=")):
+					push_error("Invalid managed room configuration")
+					get_tree().quit(1)
+					return
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--port="):
+				var value := arg.trim_prefix("--port=")
+				if not value.is_valid_int() or int(value) < 1 or int(value) > 65535:
+					push_error("Invalid UDP port: " + value)
+					get_tree().quit(1)
+					return
+				port = int(value)
+		Session.notice.connect(func(message): print("SERVER: ", message))
+		Session.changed.connect(func(snapshot):
+			print("SERVER room=", snapshot.phase, " players=", Session.human_count(), " owner=", Session.room_owner_id))
+		Session.host_dedicated(port)
+		if Session.phase != "lobby":
+			get_tree().quit(1)
+		else:
+			print("DS listening UDP ", port, " | max players ", Session.MAX_PLAYERS)
+		return
 	_install_inputs()
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	ui = ColGameUI.new()
@@ -31,14 +64,27 @@ func _ready() -> void:
 	ui.setup_requested.connect(_setup_room)
 	Session.changed.connect(ui.show_room)
 	Session.notice.connect(ui.show_notice)
-	Session.round_requested.connect(_build_round)
-	Session.simulation_requested.connect(_begin_round)
-	Session.simulation_stopped.connect(func():
-		if is_instance_valid(game): game._stop_simulation())
-	Session.round_closed.connect(_close_round)
 
 func _setup_room(mode: int, address: String, display_name: String, ai_count: int, options: Dictionary) -> void:
-	ai_count = clampi(ai_count, 1 if mode == 0 else 0, 7)
+	if mode in [3, 4]:
+		if display_name.strip_edges().is_empty():
+			ui.show_notice("请输入玩家名字。")
+			return
+		var form := ui.connection_setup
+		if not is_instance_valid(form) or form.busy:
+			return
+		form.set_busy(true)
+		ui.show_notice("正在创建房间…" if mode == 3 else "正在加入房间…")
+		var response: Dictionary = await OnlineLobby.create_room(display_name, address) if mode == 3 else await OnlineLobby.join_room(display_name, address)
+		if not is_instance_valid(form) or ui.connection_setup != form or ui.page != "setup":
+			return
+		form.set_busy(false)
+		if response.has("error"):
+			ui.show_notice(str(response.error))
+			return
+		Session.join(str(response.host), display_name, int(response.port), str(response.ticket))
+		return
+	ai_count = clampi(ai_count, 1 if mode == 0 else 0, Session.MAX_PLAYERS - 1)
 	if mode == 2:
 		Session.join(address, display_name)
 		return
@@ -64,13 +110,15 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.rules.high_points_enabled = Session.settings.high_points
 	game.rules.zone_enabled = Session.settings.zone
 	game.build(ids, round_id, bot_mode, layout, Session.roster)
-	game.status_changed.connect(ui.show_status)
-	if DisplayServer.get_name() != "headless":
+	game.finished.connect(Session.mark_results)
+	if is_instance_valid(ui):
+		game.status_changed.connect(ui.show_status)
+	if is_instance_valid(ui) and DisplayServer.get_name() != "headless":
 		var perception := LocalPerception.new()
 		game.add_child(perception)
 		perception.initialize(game)
 		game.finished.connect(_show_impact_result.bind(building_game, perception.collision_feedback))
-	else:
+	elif is_instance_valid(ui):
 		game.finished.connect(ui.show_result)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -103,6 +151,8 @@ func _close_round() -> void:
 		game = null
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_instance_valid(ui):
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		var window := get_window()
 		window.mode = Window.MODE_MAXIMIZED if window.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN

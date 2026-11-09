@@ -1,17 +1,21 @@
 param(
     [string]$Godot = '',
-    [ValidateRange(2,8)][int]$Players = 4,
-    [ValidateRange(0,6)][int]$AI = 0,
+    [ValidateRange(2,4)][int]$Players = 4,
+    [ValidateRange(0,2)][int]$AI = 0,
     [int]$Latency = 0,
     [double]$Loss = 0,
     [int]$Jitter = 0,
+    [switch]$Dedicated,
+    [switch]$Online,
     [switch]$Screenshot,
     [switch]$MapFixture,
     [switch]$PlatformFixture,
     [switch]$ItemsFixture
 )
 $ErrorActionPreference = 'Stop'
-if ($Players + $AI -gt 8) { throw 'Humans and AI together must not exceed 8 actors' }
+if ($Online) { $Dedicated = $true }
+if ($Players + $AI -gt 4) { throw 'Humans and AI together must not exceed 4 actors' }
+if ($Dedicated -and ($AI -gt 0 -or $PlatformFixture -or $ItemsFixture -or $Latency -gt 0 -or $Loss -gt 0)) { throw 'DS probe currently supports direct human clients only' }
 if ($PlatformFixture -and ($Players -ne 4 -or $AI -ne 0)) { throw 'Platform fixture requires 4 peers without AI' }
 if ($ItemsFixture -and ($Players -ne 4 -or $AI -ne 0 -or $PlatformFixture)) { throw 'Items fixture requires 4 peers without AI or platform fixture' }
 . (Join-Path $PSScriptRoot 'godot-path.ps1')
@@ -22,16 +26,18 @@ New-Item -ItemType Directory -Force -Path $testData | Out-Null
 $processes = @()
 $reportName = if ($ItemsFixture) { 'items-app' } else { 'app' }
 try {
-    for ($index = 0; $index -lt $Players; $index++) {
+    for ($index = $(if ($Dedicated -and -not $Online) { -1 } else { 0 }); $index -lt $Players; $index++) {
         $report = Join-Path $projectRoot "build/$reportName-$index.json"
         if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
         $arguments = @('--max-fps', '60', '--path', ('"' + $projectRoot + '"'), '--log-file', "build/$reportName-$index.log", 'res://tests/app_probe.tscn', '--', "--index=$index", "--players=$Players", "--ai=$AI", "--latency=$Latency", "--loss=$Loss", "--jitter=$Jitter")
+        if ($Online) { $arguments += '--online' }
+        if ($Dedicated) { $arguments += '--ds'; if ($index -eq -1) { $arguments += '--server' } }
         if ($MapFixture) { $arguments += '--map-fixture' }
         if ($PlatformFixture) { $arguments += '--platform-fixture' }
         if ($ItemsFixture) { $arguments += '--items-fixture' }
         if ($Screenshot -and ($index -eq 0 -or $ItemsFixture)) { $arguments += '--screenshot' } else { $arguments = @('--headless') + $arguments }
         $processes += Start-Process -FilePath $Godot -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ APPDATA = $testData; LOCALAPPDATA = $testData }
-        if ($index -eq 0) { Start-Sleep -Milliseconds 700 }
+        if ($index -eq $(if ($Dedicated) { -1 } else { 0 })) { Start-Sleep -Milliseconds 700 }
     }
     foreach ($process in $processes) {
         if (-not $process.WaitForExit(60000)) { throw 'Application probe timeout' }
@@ -40,8 +46,11 @@ try {
     $baseline = $null
     $baselineReports = $null
     $maximumError = 0.0
-    for ($index = 0; $index -lt $Players; $index++) {
-        $log = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.log")
+    for ($index = $(if ($Dedicated) { -1 } else { 0 }); $index -lt $Players; $index++) {
+        $log = if ($Online -and $index -eq -1) {
+            $serverLog = Get-ChildItem -Path (Join-Path $projectRoot 'build/online-runtime/*/server.log') | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            Get-Content -Raw -LiteralPath $serverLog.FullName
+        } else { Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.log") }
         $errors = @($log -split "`n" | Where-Object { $_ -match 'SCRIPT ERROR|^ERROR:' -and $_ -notmatch 'root certificate store' })
         if ($errors.Count -gt 0) { throw "Runtime failure in $reportName-$index.log : $($errors[0])" }
         $result = Get-Content -Raw -LiteralPath (Join-Path $projectRoot "build/$reportName-$index.json") | ConvertFrom-Json
@@ -71,7 +80,7 @@ try {
         }
     }
     if ($maximumError -gt 1.0) { throw "Final physics did not converge: $maximumError pixels" }
-    Write-Output "APP PASS: $Players peers + $AI AI, 2 rounds, matching maps, map fixture $MapFixture, platform fixture $PlatformFixture, error $maximumError px, latency $Latency ms / jitter $Jitter ms / loss $Loss percent"
+    Write-Output "APP PASS: DS=$Dedicated, $Players peers + $AI AI, 2 rounds, matching maps, map fixture $MapFixture, platform fixture $PlatformFixture, error $maximumError px, latency $Latency ms / jitter $Jitter ms / loss $Loss percent"
 } finally {
     foreach ($process in $processes) { if (-not $process.HasExited) { Stop-Process -Id $process.Id } }
 }

@@ -33,7 +33,7 @@ const SKILL_COOLDOWN_FRAMES := [
 ]
 const ZONE_WARNING := preload("res://assets/ui/战斗界面/警告在安全区外.png")
 const SAFE_DIRECTION := preload("res://assets/ui/战斗界面/指向安全区.png")
-const SPECTATE_ARROW := preload("res://assets/ui/观战/切换机位箭头.svg")
+const SpectatorViewfinder := preload("res://scripts/ui/spectator_viewfinder.gd")
 const ELIMINATION_ART := preload("res://assets/ui/淘汰页/淘汰艺术字＋死因.png")
 const RESULT_BACKGROUND := preload("res://assets/ui/结算/结算背景.jpg")
 const DEATH_ICONS := {
@@ -70,7 +70,7 @@ var battle_status_frame: TextureRect
 var action_hud_art: TextureRect
 var zone_warning_frame: TextureRect
 var zone_arrow: TextureRect
-var spectator_banner: Control
+var spectator_banner: SpectatorViewfinder
 var hud: Control
 var alive_label: Label
 var lives_label: Label
@@ -252,14 +252,13 @@ func _ready() -> void:
 	zone_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_arrow.hide()
 	root.add_child(zone_arrow)
-	spectator_banner = Control.new()
+	spectator_banner = SpectatorViewfinder.new()
 	spectator_banner.name = "SpectatorBanner"
 	spectator_banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	spectator_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spectator_banner.hide()
 	root.add_child(spectator_banner)
-	_add_spectator_arrow("Shift+Tab", false)
-	_add_spectator_arrow("Tab", true)
+
 	var battle_layers: Array[Control] = [battle_status_frame, action_hud_art, zone_warning_frame, zone_arrow, spectator_banner]
 	for layer_index in battle_layers.size():
 		root.move_child(battle_layers[layer_index], 3 + layer_index)
@@ -370,20 +369,6 @@ func _layout_elimination_layer() -> void:
 	var factor := maxf(root.size.x / UI_DESIGN_SIZE.x, root.size.y / UI_DESIGN_SIZE.y)
 	elimination_layout.scale = Vector2.ONE * factor
 	elimination_layout.position = (root.size - UI_DESIGN_SIZE * factor) * 0.5
-
-func _add_spectator_arrow(shortcut: String, points_right: bool) -> void:
-	var arrow := TextureRect.new()
-	arrow.texture = SPECTATE_ARROW
-	arrow.flip_h = points_right
-	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spectator_banner.add_child(arrow)
-	arrow.set_anchors_preset(Control.PRESET_TOP_RIGHT if points_right else Control.PRESET_TOP_LEFT)
-	arrow.offset_left = -42.0 - SPECTATE_ARROW.get_width() if points_right else 42.0
-	arrow.offset_right = arrow.offset_left + SPECTATE_ARROW.get_width()
-	arrow.offset_top = 40.0
-	arrow.offset_bottom = arrow.offset_top + SPECTATE_ARROW.get_height()
-	var caption := _status_box_label(arrow, Rect2(0 if points_right else 102, 37, 208, 42), 25)
-	caption.text = shortcut
 
 func _atlas_region(texture: Texture2D, region: Rect2) -> AtlasTexture:
 	var atlas := AtlasTexture.new()
@@ -665,6 +650,7 @@ func show_status(data: Dictionary) -> void:
 		var supply_text := "空投就绪" if wait <= 0.0 else "空投 %.1f 秒" % wait
 		notice_label.text = "淘汰观战 · 机位 %d/%d · %s    |    左键投放补给 · Esc 退出" % [data.get("station", 1), data.get("station_count", 1), supply_text]
 		spectator_banner.visible = not elimination_overlay.visible
+		spectator_banner.show_station(int(data.get("station", 1)))
 		_update_zone_warning(data, false)
 		if not _elimination_shown:
 			_show_elimination(data.get("death_cause", ""))

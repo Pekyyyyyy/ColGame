@@ -85,6 +85,12 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	assert(get_viewport().get_texture().get_image().save_png("res://build/spectator-camera.png") == OK)
 	_tab()
+	ui.show_status(game.spectator_status(local, 21))
+	var viewfinder := ui.spectator_banner
+	assert(viewfinder._switch_layer.visible, "Camera switching did not start the signal effect")
+	var transition := viewfinder._switch_tween
+	ui.show_status(game.spectator_status(local, 21))
+	assert(viewfinder._switch_tween == transition, "A status refresh restarted the signal effect")
 	_click_at(Vector2(595, 740))
 	local.command._gather(0, 21)
 	_resolve(21)
@@ -103,6 +109,8 @@ func _ready() -> void:
 	_resolve(59 + world.items.rules.prepare_ticks)
 	assert(world.frame.devices.size() == 1 and world.frame.devices[0].kind == flight.kind)
 	_check_permissions()
+	await get_tree().create_timer(viewfinder.SWITCH_SECONDS + 0.05).timeout
+	assert(not viewfinder._switch_layer.visible, "Camera switch effect did not clear")
 	print("SPECTATOR PASS: authored stations, real keyboard and mouse, HUD, reachable randomized pickup, replay, individual cooldown and survivor use")
 	_close_round()
 	get_tree().quit()

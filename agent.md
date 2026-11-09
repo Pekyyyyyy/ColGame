@@ -2,6 +2,12 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 摄像头取景器观战界面
+
+- `scripts/ui/spectator_viewfinder.gd` 使用封面的焦棕、橘红、纸黄配色绘制四角取景框、指示灯和对焦标记。顶部快捷键仍是 `Shift+Tab` 和 `Tab`。`scripts/ui/game_ui.gd` 按当前机位更新取景器。
+- `shaders/spectator_switch.gdshader` 在观战机位切换时播放约 0.24 秒压暗、扫描线和分段横向错位。相同机位的状态刷新沿用现有转场。切换期间机位和鼠标补给定位使用即时更新后的实际画面坐标。
+- 用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-camera-ui-20261109\project` 非无头运行 `res://tests/spectator_probe.tscn` 和 `res://tests/presentation_probe.tscn`，两项通过。已查看稳定画面和转场截图，位于 `E:\codex\生成图像_按批次归档\20261109_140301_HEY_BUMP摄像头观战\images`。同期补上 `scripts/game/match.gd` 中 `player_state` 的字典类型，解决陪练 AI 工作区改动导致的 Godot 解析错误。
+
 ## 2026-11-09 观战顶部快捷键
 
 - `scripts/ui/game_ui.gd` 将带固定文案的观战横幅改为左右箭头和 Godot 标签，左侧显示 `Shift+Tab`，右侧显示 `Tab`。共用 `assets/ui/观战/切换机位箭头.svg` 并镜像右箭头，移除中央标题牌。底部机位与空投状态独立显示。
@@ -83,3 +89,9 @@
 - 基于本工程 README、本地《碰撞游戏玩法策划案》、当前源码和 Git 记录，简写 Game Jam 单页模板除「灵感」外的 12 栏。已实现里程碑以提交日期为准，四人实机试玩日期待安排。
 - 交付 `E:\desktop\codex\ColGame\outputs\HEY BUMP One Page.docx`。原始模板在 `E:\BaiduNetdiskDownload\One Page 模版参考.docx`。使用 Word 导出 PDF 后逐页查看，确认单页双栏、文字完整，第 10 栏保持空白。本次只验证文档，未运行对局。
 - 从项目根目录使用 Codex 捆绑 Python 执行 `E:\desktop\codex\.tmp\HEY-BUMP-one-page-20261109\fill.py <模板完整路径> <交付完整路径>` 可复现。脚本需 lxml，成功时输出文档路径并通过模板及保留部件一致性检查。
+
+## 2026-11-09 单机陪练接收玩家坐标
+
+- 从正式开局起，每 30 秒在确认的对局帧读取真人位置和在场状态。从同一帧仍在场的陪练中按对局种子随机抽一名，只向它提交坐标。真人倒地或无在场陪练时跳过当次发令。
+- `scripts/game/match.gd` 负责单机发令，`scripts/game/simple_ai.gd` 和 `scripts/ai/leaves/visit_player_position.gd` 在 `scenes/ai/bot_tree.tscn` 中接入移动与攀爬。陪练先处理已开始的动作、避险和回圈，再前往采样坐标。抵达附近、倒地或 30 秒有效期结束后恢复通常行为。
+- 在 E 盘项目副本用 Godot 4.7.2 验证。4／8 人单机回归已通过，连续发令与实际寻路专项正在运行。

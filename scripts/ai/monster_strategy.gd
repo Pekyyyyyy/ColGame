@@ -4,6 +4,7 @@ class_name MonsterStrategy
 const WARNING_TICKS := 48
 const ATTACK_TICKS := 12
 const RECOVER_TICKS := 48
+const CALM_INVESTIGATION_RANGE := 96.0 # 3 meters
 static func initial(point: Vector2) -> Dictionary:
 	return {"phase": "alert", "until": -1, "goal": point, "direction": Vector2.RIGHT,
 		"velocity": Vector2.ZERO, "heard_tick": -1, "next_sound": 0,
@@ -166,16 +167,19 @@ static func prepare(world, monster, now: int) -> void:
 	if not nearest.is_empty():
 		AIEvidence.remember(mind.evidence, nearest)
 
-static func selected(mind: Dictionary, now: int) -> Dictionary:
+static func within_investigation_range(mind: Dictionary, point: Vector2, evidence: Dictionary) -> bool:
+	return (mind.rhythm.phase != "calm" and mind.round_kind != "calm") or point.distance_squared_to(evidence.position) <= CALM_INVESTIGATION_RANGE * CALM_INVESTIGATION_RANGE
+
+static func selected(mind: Dictionary, now: int, point: Vector2) -> Dictionary:
 	var lure: Dictionary = mind.get("lure", {})
-	if not committed(mind) and now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id):
+	if not committed(mind) and now - int(lure.get("arrival", -1000)) < 180 and mind.evidence.has(lure.id) and within_investigation_range(mind, point, mind.evidence[lure.id]):
 		mind.target_id = lure.id
 	var current: Dictionary = mind.evidence.get(mind.target_id, {})
-	if not current.is_empty() and now - int(current.tick) < 480:
+	if not current.is_empty() and now - int(current.tick) < 480 and within_investigation_range(mind, point, current):
 		return current
 	var best: Dictionary = {}
 	for evidence in mind.evidence.values():
-		if evidence.source == "sound" and (best.is_empty() or sound_score(evidence, now) > sound_score(best, now)):
+		if evidence.source == "sound" and within_investigation_range(mind, point, evidence) and (best.is_empty() or sound_score(evidence, now) > sound_score(best, now)):
 			best = evidence
 	if not best.is_empty():
 		mind.target_id = best.id
@@ -196,12 +200,16 @@ static func blocked_by_chain(world, monster, now: int, include_gap: bool) -> boo
 static func can_attack(world, monster, now: int) -> bool:
 	var mind: Dictionary = world.frame.monsters[monster.index]
 	var settings := limits(world, mind, now)
-	if not settings.open or settings.stopped or now < mind.pause_until or mind.tail_until >= 0 or mind.contact.is_empty():
+	if settings.stopped or mind.contact.is_empty():
 		return false
-	if mind.round_start < 0 and not can_start(mind, mind.contact, now):
-		return false
-	if mind.round_start >= 0 and (now - int(mind.round_start) >= settings.total or mind.round_kind == "calm" and mind.get("short_attacked", false)):
-		return false
+	var calm: bool = mind.rhythm.phase == "calm"
+	if not calm:
+		if not settings.open or now < mind.pause_until or mind.tail_until >= 0:
+			return false
+		if mind.round_start < 0 and not can_start(mind, mind.contact, now):
+			return false
+		if mind.round_start >= 0 and (now - int(mind.round_start) >= settings.total or mind.round_kind == "calm" and mind.get("short_attacked", false)):
+			return false
 	if blocked_by_chain(world, monster, now, true):
 		return false
 	var count: int = world.game.monsters.size()
@@ -210,11 +218,11 @@ static func can_attack(world, monster, now: int) -> bool:
 		if other == monster:
 			continue
 		var peer: Dictionary = world.frame.monsters[other.index]
-		if peer.request_tick < 0 or now < peer.pause_until or peer.tail_until >= 0 or committed(peer):
+		if peer.request_tick < 0 or committed(peer) or now < peer.gap_until:
+			continue
+		if not calm and (now < peer.pause_until or peer.tail_until >= 0):
 			continue
 		if not settings.global and monster.direct_state.transform.origin.distance_to(other.direct_state.transform.origin) > 96:
-			continue
-		if now < peer.gap_until or (peer.round_start < 0 and peer.rhythm.phase == "calm" and peer.calm_cycle == peer.rhythm.cycle):
 			continue
 		if peer.request_tick < mind.request_tick or (peer.request_tick == mind.request_tick and posmod(other.index - last - 1, count) < posmod(monster.index - last - 1, count)):
 			return false

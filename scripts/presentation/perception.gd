@@ -80,6 +80,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	if match_node.spectating():
+		queue_redraw()
 		if station_index < 0 and (following_launch or collision_feedback.focus_remaining() > 0):
 			camera.global_position = observer.view.global_position
 			_update_player_light(camera.global_position)
@@ -87,7 +88,6 @@ func _process(delta: float) -> void:
 			return
 		if station_index != match_node.spectator_index:
 			_select_station(match_node.spectator_index)
-		queue_redraw()
 		return
 	if not is_instance_valid(observer):
 		return
@@ -299,6 +299,7 @@ func _emit_wave(event: Dictionary) -> void:
 func _draw() -> void:
 	if match_node == null:
 		return
+	_draw_platform_cooldowns()
 	if match_node.start_tick >= 0 and match_node.rules.zone_enabled:
 		var radius := match_node.rules.safe_radius(NetworkTime.tick - match_node.start_tick)
 		if radius > 0:
@@ -337,6 +338,25 @@ func _draw() -> void:
 		# A fixed contact snapshot never tracks the actor's subsequent position.
 		draw_arc(mark.position, mark.radius + 2.0, 0, TAU, 24, tint, 1.5, true)
 		draw_circle(mark.point, 1.6, tint)
+
+func _draw_platform_cooldowns() -> void:
+	if match_node.ended or match_node.spectating() or not match_node.rules.high_points_enabled:
+		return
+	var local := match_node.local_actor()
+	var duration := match_node.rules.platform_cooldown_ticks
+	if local == null or duration <= 0:
+		return
+	var tick := NetworkTime.tick - 1.0 + NetworkTime.tick_factor
+	for index in match_node.arena.platforms.size():
+		var remaining := match_node.world.platform_cooldown_until(index, local.actor_id) - tick
+		if remaining <= 0:
+			continue
+		var tower := match_node.arena.platforms[index]
+		var center := tower.get_center()
+		if visible_from_view(center):
+			var elapsed := 1.0 - clampf(remaining / duration, 0.0, 1.0)
+			var radius := minf(tower.size.x, tower.size.y) * 0.22
+			draw_arc(center, radius, -PI / 2 + TAU * elapsed, -PI / 2 + TAU, 64, Color.WHITE, 3.0, true)
 
 func _sees_marked_can(mark: Dictionary) -> bool:
 	for device in match_node.world.frame.devices:

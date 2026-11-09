@@ -71,7 +71,8 @@ func update(actor: PlayerActor, actors: Array[PlayerActor], arena: ColGameArena,
 	if actor.rules.high_points_enabled:
 		for index in arena.platforms.size():
 			if (actor.platform_index == index and actor.height_layer == 1) or actor.direct_state.transform.origin.distance_to(arena.ladder_position(index, 0)) < 35 or actor.direct_state.transform.origin.distance_to(arena.ladder_position(index, 1)) < 35:
-				frame.pads[index] = game.world.frame.pads[index].duplicate()
+				var pad: Dictionary = game.world.frame.pads[index]
+				frame.pads[index] = {"end": pad.end, "closing": pad.closing, "cooldown": game.world.platform_cooldown_until(index, actor.actor_id)}
 	_pending.append(frame)
 	_listen(actor, tick, delay)
 	while not _pending.is_empty() and int(_pending.front().ready) <= tick:

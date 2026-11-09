@@ -24,12 +24,19 @@ const EXIT_HIGHLIGHT := preload("res://assets/ui/封面图/首页按钮/退出_�
 const CREDITS_NORMAL := preload("res://assets/ui/封面图/首页按钮/制作人员_普通.png")
 const CREDITS_HIGHLIGHT := preload("res://assets/ui/封面图/首页按钮/制作人员_高亮.png")
 const BATTLE_FRAME := preload("res://assets/ui/战斗界面/技能和基础.png")
-const SKILL_COOLDOWN_FRAMES := [
-	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_01.png"),
-	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_02.png"),
-	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_03.png"),
-	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_04.png"),
-	preload("res://assets/ui/战斗界面/技能冷却/冲撞冷却_05.png"),
+const ITEM_ACTION_FRAMES: Array[Texture2D] = [
+	preload("res://assets/ui/战斗界面/新，右下ui/E/E1.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/E/E2.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/E/E3.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/E/E4.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/E/E5.png"),
+]
+const DASH_ACTION_FRAMES: Array[Texture2D] = [
+	preload("res://assets/ui/战斗界面/新，右下ui/Space/S1.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/Space/S2.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/Space/S3.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/Space/S4.png"),
+	preload("res://assets/ui/战斗界面/新，右下ui/Space/S5.png"),
 ]
 const ZONE_WARNING := preload("res://assets/ui/战斗界面/警告在安全区外.png")
 const SAFE_DIRECTION := preload("res://assets/ui/战斗界面/指向安全区.png")
@@ -44,8 +51,13 @@ const DEATH_ICONS := {
 }
 const UI_DESIGN_SIZE := Vector2(1280, 720)
 const BATTLE_STATUS_REGION := Rect2(0, 0, 488, 180)
-const BATTLE_ACTION_REGION := Rect2(1680, 1000, 880, 440)
+const ITEM_ACTION_REGION := Rect2(1840, 1052, 336, 332)
+const DASH_ACTION_REGION := Rect2(2176, 1052, 336, 332)
+const ACTION_SLOT_SIZE := ITEM_ACTION_REGION.size * 0.5
+const ACTION_HUD_SCALE := 0.85
+const ITEM_CAPTION_FONT_SIZE := 15
 const SAFE_ARROW_REGION := Rect2(953, 452, 640, 724)
+const ZONE_BANNER_TEXT_REGION := Rect2(936, 122, 688, 106)
 const START_BUTTON_REGION := Rect2(1387, 656, 866, 366)
 const START_BUTTON_RECT := Rect2(693.5, 328, 433, 183)
 const EXIT_BUTTON_REGION := Rect2(1480, 992, 678, 254)
@@ -67,8 +79,8 @@ var result_layout: Control
 var result_background: TextureRect
 var result_content: Control
 var battle_status_frame: TextureRect
-var action_hud_art: TextureRect
 var zone_warning_frame: TextureRect
+var zone_warning_label: Label
 var zone_arrow: TextureRect
 var spectator_banner: SpectatorViewfinder
 var hud: Control
@@ -76,7 +88,9 @@ var alive_label: Label
 var lives_label: Label
 var timer_label: Label
 var battle_alert_label: Label
-var action_bar: HBoxContainer
+var action_bar: Control
+var item_slot: TextureRect
+var dash_slot: TextureRect
 var item_caption: Label
 var item_icon: TextureRect
 var skill_caption: Label
@@ -98,8 +112,7 @@ var _address := "127.0.0.1"
 var _mode := 3
 var _ai_count := 3
 var _options := Session.DEFAULT_SETTINGS.duplicate()
-var _cooldown_progress := 1.0
-var _cooldown_stage := 5
+
 
 func _ready() -> void:
 	root = Control.new()
@@ -182,33 +195,38 @@ func _ready() -> void:
 	lives_label = _status_box_label(hud, Rect2(28, 41, 114, 20), 15)
 	timer_label = _status_box_label(hud, Rect2(164, 20, 74, 40), 19)
 	battle_alert_label = _status_box_label(hud, Rect2(28, 94, 210, 24), 16)
-	action_bar = HBoxContainer.new()
+	action_bar = Control.new()
 	action_bar.name = "ActionHUD"
 	action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	action_bar.offset_left = -316
-	action_bar.offset_top = -122
-	action_bar.offset_right = -28
-	action_bar.offset_bottom = -24
-	action_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
-	action_bar.add_theme_constant_override("separation", 22)
+	action_bar.offset_right = -24
+	action_bar.offset_bottom = -28
+	action_bar.offset_left = action_bar.offset_right - ACTION_SLOT_SIZE.x * 2
+	action_bar.offset_top = action_bar.offset_bottom - ACTION_SLOT_SIZE.y
 	action_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(action_bar)
-	var item_surface := _action_surface(action_bar, Vector2(130, 98))
-	item_caption = _action_caption(item_surface, "道具栏")
+	action_bar.pivot_offset = action_bar.size
+	action_bar.scale = Vector2.ONE * ACTION_HUD_SCALE
+	item_slot = _add_action_slot(Vector2.ZERO)
+	dash_slot = _add_action_slot(Vector2(ACTION_SLOT_SIZE.x, 0))
+	_set_action_progress(item_slot, ITEM_ACTION_FRAMES, ITEM_ACTION_REGION, 0.0)
+	_set_action_progress(dash_slot, DASH_ACTION_FRAMES, DASH_ACTION_REGION, 1.0)
+	item_caption = _status_box_label(item_slot, Rect2(26, 67, 124, 40), ITEM_CAPTION_FONT_SIZE)
+	item_caption.text = "道具栏"
+	item_caption.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var interaction_caption := _status_box_label(item_caption, Rect2(0, 20, 124, 20), ITEM_CAPTION_FONT_SIZE)
+	interaction_caption.name = "InteractionCaption"
+	interaction_caption.text = "交互"
+	skill_caption = _status_box_label(dash_slot, Rect2(26, 66, 124, 40), 16)
+	skill_caption.text = "冲撞冷却"
 	item_icon = TextureRect.new()
-	item_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	item_icon.offset_left = 24
-	item_icon.offset_top = 12
-	item_icon.offset_right = -24
-	item_icon.offset_bottom = -12
+	item_icon.position = Vector2(56, 58)
+	item_icon.size = Vector2(64, 60)
 	item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	item_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	item_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	item_surface.add_child(item_icon)
+	item_slot.add_child(item_icon)
 	item_icon.hide()
-	var skill_surface := _action_surface(action_bar, Vector2(136, 98))
-	skill_caption = _action_caption(skill_surface, "冲撞冷却")
 	battle_status_frame = TextureRect.new()
 	battle_status_frame.name = "BattleStatusArt"
 	battle_status_frame.texture = _atlas_region(BATTLE_FRAME, BATTLE_STATUS_REGION)
@@ -219,27 +237,18 @@ func _ready() -> void:
 	battle_status_frame.size = BATTLE_STATUS_REGION.size * 0.5
 	battle_status_frame.hide()
 	root.add_child(battle_status_frame)
-	action_hud_art = TextureRect.new()
-	action_hud_art.name = "ActionHUDArt"
-	action_hud_art.texture = _atlas_region(SKILL_COOLDOWN_FRAMES[4], BATTLE_ACTION_REGION)
-	action_hud_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	action_hud_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	action_hud_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	action_hud_art.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	action_hud_art.offset_left = -BATTLE_ACTION_REGION.size.x * 0.5
-	action_hud_art.offset_top = -BATTLE_ACTION_REGION.size.y * 0.5
-	action_hud_art.offset_right = 0
-	action_hud_art.offset_bottom = 0
-	action_hud_art.hide()
-	root.add_child(action_hud_art)
+
 	zone_warning_frame = TextureRect.new()
 	zone_warning_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	zone_warning_frame.texture = ZONE_WARNING
 	zone_warning_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	zone_warning_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	zone_warning_frame.stretch_mode = TextureRect.STRETCH_SCALE
 	zone_warning_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_warning_frame.hide()
 	root.add_child(zone_warning_frame)
+	zone_warning_label = _status_box_label(zone_warning_frame, Rect2(), 28)
+	zone_warning_frame.resized.connect(_layout_zone_warning)
+	_layout_zone_warning()
 	var arrow_texture := AtlasTexture.new()
 	arrow_texture.atlas = SAFE_DIRECTION
 	arrow_texture.region = SAFE_ARROW_REGION
@@ -259,7 +268,7 @@ func _ready() -> void:
 	spectator_banner.hide()
 	root.add_child(spectator_banner)
 
-	var battle_layers: Array[Control] = [battle_status_frame, action_hud_art, zone_warning_frame, zone_arrow, spectator_banner]
+	var battle_layers: Array[Control] = [battle_status_frame, zone_warning_frame, zone_arrow, spectator_banner]
 	for layer_index in battle_layers.size():
 		root.move_child(battle_layers[layer_index], 3 + layer_index)
 	countdown_overlay = Control.new()
@@ -401,41 +410,20 @@ func _set_status_text(label: Label, text: String, max_font_size: int) -> void:
 			return
 	label.add_theme_font_size_override("font_size", 10)
 
-func _action_surface(parent: Control, minimum: Vector2) -> Control:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = minimum
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	parent.add_child(panel)
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
-	panel.add_child(margin)
-	var surface := Control.new()
-	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(surface)
-	return surface
+func _add_action_slot(origin: Vector2) -> TextureRect:
+	var slot := TextureRect.new()
+	slot.position = origin
+	slot.size = ACTION_SLOT_SIZE
+	slot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_bar.add_child(slot)
+	return slot
 
-func _action_caption(parent: Control, text: String) -> Label:
-	var label := Label.new()
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", HUD_TEXT)
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_color_override("font_outline_color", HUD_OUTLINE)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(label)
-	return label
-
-func _set_cooldown_progress(progress: float) -> void:
-	_cooldown_progress = clampf(progress, 0.0, 1.0)
-	_cooldown_stage = clampi(ceili(_cooldown_progress * SKILL_COOLDOWN_FRAMES.size()), 1, SKILL_COOLDOWN_FRAMES.size())
-	action_hud_art.texture = _atlas_region(SKILL_COOLDOWN_FRAMES[_cooldown_stage - 1], BATTLE_ACTION_REGION)
-	action_hud_art.modulate = Color.WHITE
+func _set_action_progress(slot: TextureRect, frames: Array[Texture2D], region: Rect2, progress: float) -> void:
+	var frame := frames[floori(clampf(progress, 0.0, 1.0) * (frames.size() - 1))]
+	var current := slot.texture as AtlasTexture
+	if current == null or current.atlas != frame:
+		slot.texture = _atlas_region(frame, region)
 
 func _status_label(parent: Control, font_size: int, tint := RoomBoard.WHITE) -> Label:
 	var label := Label.new()
@@ -472,7 +460,6 @@ func _clear() -> void:
 	menu_layout.hide()
 	menu_buttons.hide()
 	battle_status_frame.hide()
-	action_hud_art.hide()
 	zone_warning_frame.hide()
 	zone_arrow.hide()
 	spectator_banner.hide()
@@ -610,7 +597,6 @@ func show_room(snapshot: Dictionary) -> void:
 			hud.hide()
 			action_bar.show()
 			battle_status_frame.show()
-			action_hud_art.show()
 			zone_warning_frame.hide()
 			zone_arrow.hide()
 			spectator_banner.hide()
@@ -618,8 +604,9 @@ func show_room(snapshot: Dictionary) -> void:
 			countdown_number.text = ""
 			item_caption.show()
 			item_icon.hide()
-			_set_cooldown_progress(0.0)
-			notice_label.text = "WASD 移动 · 鼠标瞄准 · 空格蓄力 · E 攀梯或使用道具 · G 丢弃 · Tab 切换观战 · Esc 退出"
+			_set_action_progress(item_slot, ITEM_ACTION_FRAMES, ITEM_ACTION_REGION, 0.0)
+			_set_action_progress(dash_slot, DASH_ACTION_FRAMES, DASH_ACTION_REGION, 0.0)
+			notice_label.text = ""
 
 func show_status(data: Dictionary) -> void:
 	var countdown: int = data.get("countdown", 0)
@@ -631,7 +618,8 @@ func show_status(data: Dictionary) -> void:
 		countdown_number.text = str(countdown)
 		item_caption.show()
 		item_icon.hide()
-		_set_cooldown_progress(0.0)
+		_set_action_progress(item_slot, ITEM_ACTION_FRAMES, ITEM_ACTION_REGION, 0.0)
+		_set_action_progress(dash_slot, DASH_ACTION_FRAMES, DASH_ACTION_REGION, 0.0)
 		zone_warning_frame.hide()
 		zone_arrow.hide()
 		spectator_banner.hide()
@@ -642,7 +630,6 @@ func show_status(data: Dictionary) -> void:
 	hud.visible = not dead
 	action_bar.visible = not dead and not respawning
 	battle_status_frame.visible = not dead
-	action_hud_art.visible = not dead and not respawning
 	if dead:
 		var wait: float = data.get("supply_wait", 0.0)
 		item_icon.texture = null
@@ -658,8 +645,10 @@ func show_status(data: Dictionary) -> void:
 	_update_status_boxes(data)
 	_update_zone_warning(data, not respawning)
 	spectator_banner.hide()
-	_set_cooldown_progress(float(data.get("cooldown", 0.0)))
+	_set_action_progress(dash_slot, DASH_ACTION_FRAMES, DASH_ACTION_REGION, float(data.get("cooldown", 0.0)))
 	var item_kind: int = data.get("item_kind", FieldItemRules.Kind.EMPTY)
+	var item_progress: float = data.get("item_progress", 0.0 if item_kind == FieldItemRules.Kind.EMPTY else 1.0)
+	_set_action_progress(item_slot, ITEM_ACTION_FRAMES, ITEM_ACTION_REGION, item_progress)
 	item_icon.texture = WorldPropArt.texture(item_kind)
 	item_icon.visible = item_icon.texture != null
 	item_caption.visible = not item_icon.visible
@@ -668,12 +657,7 @@ func _update_status_boxes(data: Dictionary) -> void:
 	var alive: int = int(data.get("alive", 0))
 	var total: int = int(data.get("total", 0))
 	var seconds: int = maxi(0, int(data.get("seconds", 0)))
-	var alert_text := ""
-	var outside: float = float(data.get("outside", -1.0))
-	if outside >= 0.0:
-		alert_text = "圈外 %.1f 秒" % outside
-	if data.get("respawning", false):
-		alert_text = "等待复活"
+	var alert_text := "等待复活" if data.get("respawning", false) else ""
 	_set_status_text(alive_label, "%d/%d 存活" % [alive, total], 17)
 	_set_status_text(lives_label, "剩余 %d 命" % data.get("lives_left", 1), 15)
 	_set_status_text(timer_label, "%02d:%02d" % [seconds / 60, seconds % 60], 19)
@@ -686,7 +670,6 @@ func _show_elimination(cause: String) -> void:
 	battle_status_frame.hide()
 	zone_warning_frame.hide()
 	zone_arrow.hide()
-	action_hud_art.hide()
 	spectator_banner.hide()
 	elimination_reason.text = cause if not cause.is_empty() else "未知"
 	elimination_icon.texture = DEATH_ICONS.get(cause, null)
@@ -708,8 +691,15 @@ func _finish_elimination() -> void:
 		hud.hide()
 		action_bar.hide()
 		battle_status_frame.hide()
-		action_hud_art.hide()
 		spectator_banner.show()
+
+func _layout_zone_warning() -> void:
+	var artwork_scale := zone_warning_frame.size / ZONE_WARNING.get_size()
+	var text_size := ZONE_BANNER_TEXT_REGION.size * artwork_scale
+	var font_size := maxi(10, floori(minf(text_size.y * 0.53, text_size.x / 8.0)))
+	zone_warning_label.add_theme_font_size_override("font_size", font_size)
+	zone_warning_label.position = ZONE_BANNER_TEXT_REGION.position * artwork_scale
+	zone_warning_label.size = text_size
 
 func _update_zone_warning(data: Dictionary, can_show: bool) -> void:
 	var outside: float = data.get("outside", -1.0)
@@ -718,6 +708,7 @@ func _update_zone_warning(data: Dictionary, can_show: bool) -> void:
 	zone_arrow.visible = visible_now
 	if not visible_now:
 		return
+	zone_warning_label.text = "圈外 %.1f 秒" % outside
 	var direction: Vector2 = data.get("outside_direction", Vector2.ZERO)
 	if direction.length_squared() <= 0.001:
 		zone_arrow.hide()

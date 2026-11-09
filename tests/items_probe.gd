@@ -122,7 +122,7 @@ func pickup_and_ladder_context() -> void:
 	check(user.transit_height == 0 and user.transit_until > 105 and user.held_item == K.CAN, "shared key on the platform descends and preserves the slot")
 	for t in range(106, 167): step(t)
 	place(user, foot)
-	w.frame.pads[0].cooldown = 300
+	w.frame.pads[0].cooldowns[user.actor_id] = 300
 	interact(167)
 	check(user.transit_until < 0 and user.preparing_item == K.CAN, "shared key uses the item when the ladder is on cooldown")
 	for t in range(168, 186): step(t)
@@ -139,7 +139,7 @@ func pickup_and_ladder_context() -> void:
 	check(user.held_item == K.EMPTY, "elevated player cannot collect a ground pickup")
 	user.height_layer = 0
 	game.rules.high_points_enabled = false
-	w.frame.pads[0].cooldown = -1
+	w.frame.pads[0].cooldowns.clear()
 	step(188)
 	interact(189)
 	check(user.preparing_item == K.BELL, "shared key uses items when platforms are disabled")

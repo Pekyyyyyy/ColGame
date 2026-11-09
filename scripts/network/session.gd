@@ -9,7 +9,7 @@ signal notice(message: String)
 
 const MAX_PLAYERS := 4
 const PORT := 24870
-const BUILD := "colgame-21/lobby-2/ds-1/maps-manual-01/sight-light-2/platforms-3/ai-1.5-monster-rhythm/zone-2/winner-1/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0/net-sync-2"
+const BUILD := "colgame-21/lobby-2/ds-1/maps-manual-01/sight-light-2/platforms-4/ai-1.7-calm-range/zone-2/winner-1/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0/net-sync-2"
 const ANIMALS := preload("res://resources/animal_lineup.tres")
 const DEFAULT_SETTINGS := {"environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()

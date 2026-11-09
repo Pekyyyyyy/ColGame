@@ -37,7 +37,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 	if platform < 0:
 		return FAILURE
 	var pad: Dictionary = ai.perception.known_pads.get(platform, {})
-	if not pad.is_empty() and (ai.tick < pad.cooldown or (pad.end >= 0 and pad.end - ai.tick < 150)):
+	if not pad.is_empty() and (pad.get("closing", false) or ai.tick < pad.cooldown or (pad.end >= 0 and pad.end - ai.tick < 150)):
 		return FAILURE
 	var best := Vector2.ZERO
 	var cost := INF

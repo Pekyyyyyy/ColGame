@@ -314,9 +314,12 @@ func _result(result: Dictionary) -> void:
 			if not _platform_seen.get(index, false) or actor.platform_index != -1 or actor.height_layer != 0 or actor.transit_until >= 0 or actor.confirmed_dead:
 				_fail("climber %d failed the replicated climb/forced-exit cycle" % index)
 				return
-		if game.world.frame.pads[0].cooldown <= game.start_tick + 1200:
-			_fail("shared platform window never expired")
-			return
+		for index in game.actors.size():
+			var actor := game.actors[index]
+			var expected := index in [2, 3]
+			if (game.world.platform_cooldown_until(0, actor.actor_id) > game.start_tick + game.rules.platform_cooldown_ticks) != expected:
+				_fail("personal platform cooldown did not match climber %d" % index)
+				return
 	var deaths := 0
 	for key in game.seen_events:
 		if ":death:" in key: deaths += 1

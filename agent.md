@@ -2,6 +2,53 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 战斗 HUD 文字复验
+
+- 当前工程的 `scripts/ui/game_ui.gd` 在空手 E 槽将「道具栏」与「交互」统一为 15 号字，常规对局的左下角操作说明已移除。观战状态和菜单通知继续使用各自的提示。圈外倒计时的字号按条幅高度缩放，覆盖超宽窗口。
+- 在 `E:\desktop\codex\.tmp\ColGame-hud-caption-cleanup-20261109\project` 使用 Godot 4.7.2 非无头依次运行 `res://tests/presentation_probe.tscn`、`res://tests/props_probe.tscn`、`res://tests/spectator_probe.tscn`。副本内仅重定向截图路径，三项均通过。演示探针验证 960 × 540、1920 × 1080、1024 × 768、1728 × 720 四种窗口的字号、操作说明与圈外条幅。
+- 复现可从测试副本运行 `E:\godot\Godot_v4.7.2-stable_win64_console.exe --path <副本路径> --audio-driver Dummy --log-file <E盘日志路径> res://tests/presentation_probe.tscn`，以 `PRESENTATION PASS` 为成功标记。日志在副本上一级，文件名以 `_probe-final-source.log` 结尾。实渲染截图见 `E:\codex\生成图像_按批次归档\20261109_184042_HEY_BUMP战斗文字复验\images`。
+
+
+## 2026-11-09 高塔个人冷却
+
+- `scripts/game/world_simulation.gd` 保留共享使用窗口和安全下台流程，按高塔与玩家 ID 存储冷却截止时间。窗口结束时给登顶过的玩家（包括提前离场的玩家）与当时需要强制下台的玩家记冷却。未使用该塔的玩家可在下台完成后攀登。陪练感知读取自己的冷却。联机标识更新为 `platforms-4`。
+- `scripts/presentation/perception.gd` 在直接可见的塔中央绘制白色圆环，只读取本地玩家的剩余冷却，从顶部顺时针擦除。观战及结算时隐藏。正式规则为共享使用 5 秒、个人冷却 25 秒。
+- 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-tower-cooldowns-20261109\project` 副本运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes platform_probe` 和 `tools/test-app.ps1 -Godot <控制台程序> -Players 4 -PlatformFixture`。高塔专项 776 项断言通过，四端两局状态一致，最终位置误差 0 像素。陪练登塔和道具交互的聚焦用例通过。
+- 同一副本非无头运行 `res://tower_visual_probe.tscn`，使用手工场地 01 和正式规则核对本地完整圆环、半环、到期消失，以及仅远端玩家冷却时塔面像素无变化。截图在 `E:\codex\生成图像_按批次归档\20261109_181225_HEY_BUMP高塔冷却核查\images`。
+- 全量道具、玩法与 AI 探针分别遇到既有的连续踢罐、撞墙冲击和瞄准转速断言。三个失败均在同目录的 `baseline` 副本复现。
+
+## 2026-11-09 舒缓追查距离
+
+- `MonsterStrategy.selected` 在舒缓期间及尚未结束的舒缓轮次中，只选择距怪物 3 米内的线索。该距离也约束诱饵优先级和路线失败后的备用线索。近身攻击仍通过行为树优先分支处理 1.5 米内同层无遮挡的玩家，即使怪物正在停追或停听。联机标识为 `ai-1.7-calm-range`。
+- 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-calm-range-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes monster_calm_runtime_probe,wander_probe`。怪物专项 53 项通过，覆盖追查距离边界、线索离开范围后停追，以及停追期间近身攻击造成淘汰。游走专项 105 项通过。`tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2` 完成双端两局，最终位置误差 0 像素。全量 `ai_probe` 的陪练瞄准转速断言与 `map_probe` 的地图清理断言均在同目录的改动前 `baseline` 副本复现。
+
+## 2026-11-09 战斗提示与圈外条幅
+
+- `scripts/ui/game_ui.gd` 将 E 槽的「道具栏」「交互」统一为 15 号及相同描边，移除左下角的战斗操作说明。观战机位与空投状态使用原有独立显示逻辑。
+- 圈外倒计时移入顶部警告贴图的红色条幅。警告贴图按窗口完整铺展，文字按条幅安全区重新布局并按尺寸选择字号。「等待复活」在原状态区显示。
+- 在 `E:\desktop\codex\.tmp\ColGame-hud-caption-cleanup-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn`、`res://tests/props_probe.tscn` 和 `res://tests/spectator_probe.tscn`，三项通过。四种窗口尺寸验证倒计时在条幅内，截图位于 `E:\codex\生成图像_按批次归档\20261109_181335_HEY_BUMP圈外倒计时条幅\images`。
+
+## 2026-11-09 道具槽双行文字
+
+- `scripts/ui/game_ui.gd` 在空手 E 槽内居中排列「道具栏」和「交互」。现行字号见上节。持有道具时两行一起切换为道具图标。沿用原槽位和 HUD 尺寸。
+- 在 `E:\desktop\codex\.tmp\ColGame-item-caption-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn` 和 `res://tests/props_probe.tscn`，均通过。已检查实渲染截图 `E:\codex\生成图像_按批次归档\20261109_180829_HEY_BUMP道具栏双行文字\images\echo-1920x1080.png`。
+
+## 2026-11-09 缩小右下角战斗 HUD
+
+- `scripts/ui/game_ui.gd` 以右下角为枢轴将 E 道具栏和 Space 冷却区统一等比缩到 85%。图案、文字与道具图标一起缩放，右边距 24、下边距 28 保持原值。
+- 在 `E:\desktop\codex\.tmp\ColGame-scale-action-hud-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn` 和 `res://tests/props_probe.tscn`，均通过。四种窗口尺寸校验缩放和边距，实渲染截图位于 `E:\codex\生成图像_按批次归档\20261109_180318_HEY_BUMP右下HUD缩小\images\echo-1920x1080.png`。
+
+## 2026-11-09 右下角 E 与 Space HUD
+
+- 使用当前工程 `assets/ui/战斗界面/新，右下ui` 中已纳入版本的 E1–E5 和 S1–S5。用户提供的另一台机器绝对路径在本机不存在。`scripts/ui/game_ui.gd` 在运行时以 `AtlasTexture` 取原图有效区域，按原图间距锚定右下角，道具图标和文字在各自圆槽内显示。
+- Space 槽读取现有冲撞冷却进度。E 槽空手用 E1、持有用 E5，使用准备期间读取 `scripts/game/match.gd` 随 HUD 状态发送的准备进度。五帧在进度 0%、25%、50%、75%、100% 时依次显示。
+- 在 `E:\desktop\codex\.tmp\ColGame-action-hud-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn`、`res://tests/props_probe.tscn` 和 `res://tests/spectator_probe.tscn`，三项通过。临时 `res://tests/action_hud_runtime_probe.tscn` 通过正式离线入口验证按 E 准备和消耗道具，以及按 Space 后完整冷却。四种窗口尺寸的 HUD 布局和两组全部帧均已核对，截图位于 `E:\codex\生成图像_按批次归档\20261109_175139_HEY_BUMP右下角HUD\images`。
+
+## 2026-11-09 怪物舒缓近身攻击
+
+- `scenes/ai/monster_tree.tscn` 在追查限制前运行舒缓近身攻击。开局前 4 秒及之后的舒缓期间，怪物会对 1.5 米内同层无遮挡的玩家原地锁向预警和攻击。近身出手独立于短追查预算、停追与停听，仍遵守攻击错峰和恢复空档。联机 AI 标识为 `ai-1.6-calm-defence`。
+- 用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-calm-defence-20261109\project` 执行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes monster_calm_runtime_probe,wander_probe`。临时怪物探针 49 项断言通过，覆盖距离、高台、命中、恢复空档、卸压和舒缓交界、快照重放。游走探针 105 项通过。用 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2` 完成本机双端两局，最终位置误差 0 像素。全量 `ai_probe` 的陪练转速和盲冲概率断言在改动前的 `baseline` 副本同样失败。
+
 ## 2026-11-09 摄像头取景器观战界面
 
 - `scripts/ui/spectator_viewfinder.gd` 使用封面的焦棕、橘红、纸黄配色绘制四角取景框、指示灯和对焦标记。顶部快捷键仍是 `Shift+Tab` 和 `Tab`。`scripts/ui/game_ui.gd` 按当前机位更新取景器。
@@ -33,7 +80,7 @@
 
 ## 2026-11-09 地图怪物节奏
 
-- `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动行为，开局后半段与每轮舒缓允许短追查。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
+- `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动追查，开局后半段与每轮舒缓允许短追查。舒缓近身攻击见上节。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
 - 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-monster-rhythm-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes ai_probe,wander_probe`。AI 专项 175 项、游走专项 105 项通过，覆盖阶段边界、循环编号、HUD 倒计时、卸压关停和舒缓短追查。随后运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2`，本机双端加两名陪练完成两局，结果一致，最终位置误差 0 像素。
 
 ## 2026-11-09 陪练近身交战曲线

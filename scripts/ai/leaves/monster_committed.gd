@@ -15,7 +15,7 @@ func tick(_actor: Node, blackboard: Blackboard) -> int:
 		mind.gap_origin = blackboard.get_value("monster").direct_state.transform.origin
 		mind.phase = "alert"
 		if mind.round_start >= 0:
-			var evidence := MonsterStrategy.selected(mind, now)
+			var evidence := MonsterStrategy.selected(mind, now, mind.gap_origin)
 			if evidence.is_empty():
 				MonsterStrategy.pause(mind, now)
 			else:

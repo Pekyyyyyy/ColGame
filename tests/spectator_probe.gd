@@ -70,7 +70,7 @@ func _ready() -> void:
 	assert(view.visible_from_view(flight.position) and game.arena.can_land(flight.position, game.rules.body_radius))
 	assert(record.ready == 740 and flight.lands == 56)
 	ui.show_status(game.spectator_status(local, 20))
-	assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Spectator retained the living HUD")
+	assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_status_frame.visible, "Spectator retained the living HUD")
 	assert("淘汰观战" in ui.notice_label.text and "空投" in ui.notice_label.text and "Tab 切换机位" not in ui.notice_label.text, "Spectator did not show its dedicated status line")
 	ui.elimination_overlay.hide()
 	ui._finish_elimination()

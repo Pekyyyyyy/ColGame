@@ -12,6 +12,8 @@ config_version=5
 
 config/name="HEY，BUMP"
 run/main_scene="res://scenes/main.tscn"
+run/main_scene.cloud_probe="res://tests/app_probe.tscn"
+run/flush_stdout_on_print.dedicated_server=true
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -22,6 +24,7 @@ NetworkRollback="*uid://gas743comroj"
 NetworkEvents="*uid://bdmobxxptryj0"
 NetworkPerformance="*uid://cqgf7aqmjfoa3"
 Session="*res://scripts/network/session.gd"
+OnlineLobby="*res://scripts/network/online_lobby.gd"
 BeehaveGlobalMetrics="*res://addons/beehave/metrics/beehave_global_metrics.gd"
 BeehaveGlobalDebugger="*res://addons/beehave/debug/global_debugger.gd"
 
@@ -43,7 +46,7 @@ export/convert_text_resources_to_binary=false
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/netfox.internals/plugin.cfg", "res://addons/netfox/plugin.cfg", "res://addons/beehave/plugin.cfg", "res://addons/designer_inspector/plugin.cfg", "res://addons/art_animation_builder/plugin.cfg", "res://addons/godot_state_charts/plugin.cfg")
+enabled=PackedStringArray("res://addons/netfox.internals/plugin.cfg", "res://addons/netfox/plugin.cfg", "res://addons/beehave/plugin.cfg", "res://addons/designer_inspector/plugin.cfg", "res://addons/art_animation_builder/plugin.cfg", "res://addons/godot_state_charts/plugin.cfg", "res://addons/local_multiplayer/plugin.cfg")
 
 [netfox]
 

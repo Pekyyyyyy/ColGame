@@ -1,0 +1,23 @@
+[Unit]
+Description=ColGame temporary four-client public validation
+After=network-online.target
+
+[Service]
+Type=simple
+User=colgame
+Group=colgame
+WorkingDirectory=/opt/colgame/probe
+Environment=HOME=/var/lib/colgame-probe
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/colgame/lobby.py --config /etc/colgame/probe.json
+Restart=no
+TimeoutStopSec=15
+KillMode=control-group
+StateDirectory=colgame-probe
+ReadWritePaths=/opt/colgame/probe/build
+UMask=0027
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+MemoryMax=512M

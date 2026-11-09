@@ -63,8 +63,8 @@ func _prepare_tick(tick: int) -> void:
 		if snapshots.has(tick):
 			manager.import_state(space, snapshots[tick])
 		# Synchronizers restore authoritative body state after this callback.
-	else:
-		snapshots[tick] = manager.export_state(space, "RustBincode")
+	# Subsequent ticks already have the preceding _step_tick's snapshot.
+	# Exporting the identical space again here doubles rollback snapshot work.
 
 
 func _step_tick(tick: int) -> void:

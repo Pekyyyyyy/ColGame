@@ -142,6 +142,8 @@ func _build_header() -> void:
 	var count := _label(_hud, "●  %s     %02d / %02d" % [network, _ids.size(), Session.MAX_PLAYERS], Rect2(927, 13, 313, 38), 17)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bar(_hud, Rect2(40, 61, 1200, 1), Color("d3a66d5c"))
+	if not str(room.get("code", "")).is_empty():
+		_button(_hud, "房间码 " + str(room.code) + "  ·  复制", Rect2(790, 108, 450, 42), func(): DisplayServer.clipboard_set(str(room.code)))
 	_label(_hud, "峡谷前哨", Rect2(40, 109, 450, 54), 39)
 	_label(_hud, "个人对抗   |   最后一名存活者获胜", Rect2(43, 162, 530, 29), 17)
 

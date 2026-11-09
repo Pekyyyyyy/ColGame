@@ -18,7 +18,7 @@ try {
     if ($errors.Count -gt 0) { throw "Runtime failure: $($errors[0])" }
     $result = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
     if (-not $result.passed -or $result.reports.Count -ne 2) { throw 'Incomplete solo rounds' }
-    Write-Output 'SOLO PASS: main/settings/offline play with occupied LAN port, AI movement/charged kills, 4/8 actors, restart, immediate loading exit'
+    Write-Output 'SOLO PASS: main/settings/offline play with occupied LAN port, AI movement/charged kills, 4 actors, restart, immediate loading exit'
 } finally {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id }
 }

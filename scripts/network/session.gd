@@ -7,9 +7,9 @@ signal simulation_stopped
 signal round_closed
 signal notice(message: String)
 
-const MAX_PLAYERS := 8
+const MAX_PLAYERS := 4
 const PORT := 24870
-const BUILD := "colgame-21/maps-manual-01/sight-light-2/platforms-3/ai-1.5-monster-rhythm/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-21/lobby-1/ds-1/maps-manual-01/sight-light-2/platforms-3/ai-1.5-monster-rhythm/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0/net-sync-2"
 const ANIMALS := preload("res://resources/animal_lineup.tres")
 const MIN_PLAYER_LIVES := 1
 const MAX_PLAYER_LIVES := 5
@@ -20,6 +20,14 @@ var phase := "menu"
 var round_id := 0
 var player_name := "Player"
 var offline_mode := false
+var dedicated := false
+var room_owner_id := 1
+var room_code := ""
+var admission_check: Callable
+var awaiting_creator := false
+var _join_ticket := ""
+var _transition_finishing := false
+var _phase_started := 0
 var map_generator: ArenaGenerator = preload("res://resources/maps/map_library_generator.tres")
 var map_seed := -1
 var round_seed := 0
@@ -35,6 +43,7 @@ var _awaiting_registration := false
 
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(_connected)
+	multiplayer.peer_connected.connect(_configure_transport)
 	multiplayer.connection_failed.connect(func():
 		if _peer: leave("连接失败，请检查 IP、端口和防火墙。"))
 	multiplayer.server_disconnected.connect(func():
@@ -43,22 +52,36 @@ func _ready() -> void:
 
 
 func host(display_name: String, port: int = PORT) -> void:
+	dedicated = false
+	room_owner_id = 1
+	_open_server(display_name, port)
+
+
+func host_dedicated(port: int = PORT) -> void:
+	dedicated = true
+	room_owner_id = 0
+	_open_server("", port)
+
+
+func _open_server(display_name: String, port: int) -> void:
 	offline_mode = false
 	player_name = display_name.strip_edges().left(24)
 	_peer = ENetMultiplayerPeer.new()
-	var error := _peer.create_server(port, 7)
+	var error := _peer.create_server(port, MAX_PLAYERS if dedicated else MAX_PLAYERS - 1)
 	if error != OK:
 		_peer = null
 		notice.emit("无法创建房间：" + error_string(error))
 		return
 	multiplayer.multiplayer_peer = _peer
 	phase = "lobby"
-	roster = {1: {"name": player_name, "ready": true}}
+	roster = {} if dedicated else {1: {"name": player_name, "ready": true}}
 	NetworkTime.start()
 	_publish()
 
 
 func start_solo(display_name: String) -> void:
+	dedicated = false
+	room_owner_id = 1
 	player_name = display_name.strip_edges().left(24)
 	offline_mode = true
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -71,6 +94,9 @@ func start_solo(display_name: String) -> void:
 	# Offline and LAN share the settings/lobby step; starting is explicit.
 
 func update_settings(changes: Dictionary) -> void:
+	if not multiplayer.is_server():
+		_update_settings_request.rpc_id(1, changes)
+		return
 	if not multiplayer.is_server() or phase != "lobby":
 		return
 	for key in DEFAULT_SETTINGS:
@@ -97,12 +123,15 @@ func human_count() -> int:
 
 
 func change_ai_count(amount: int) -> void:
+	if not multiplayer.is_server():
+		_change_ai_count_request.rpc_id(1, amount)
+		return
 	if not multiplayer.is_server() or phase != "lobby":
 		return
-	if amount > 0 and roster.size() < 8:
+	if amount > 0 and roster.size() < MAX_PLAYERS:
 		_insert_ai()
 	elif amount < 0 and (not offline_mode or roster.size() > 2):
-		for id in range(-7, 0):
+		for id in range(-(MAX_PLAYERS - 1), 0):
 			if roster.has(id):
 				roster.erase(id)
 				break
@@ -110,14 +139,26 @@ func change_ai_count(amount: int) -> void:
 
 
 func _insert_ai() -> void:
-	for index in range(1, 8):
+	for index in range(1, MAX_PLAYERS):
 		if not roster.has(-index):
 			roster[-index] = {"name": "AI %d" % index, "ready": true, "is_ai": true}
 			return
 
 
-func join(address: String, display_name: String, port: int = PORT) -> void:
+func join(address: String, display_name: String, port: int = PORT, ticket: String = "") -> void:
+	address = address.strip_edges()
+	if address.count(":") == 1:
+		var port_text := address.get_slice(":", 1)
+		if not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+			notice.emit("端口必须是 1 到 65535 之间的整数。")
+			return
+		port = int(port_text)
+		address = address.get_slice(":", 0)
+	if address.is_empty():
+		notice.emit("请输入房主或服务器地址。")
+		return
 	offline_mode = false
+	_join_ticket = ticket
 	player_name = display_name.strip_edges().left(24)
 	_peer = ENetMultiplayerPeer.new()
 	var error := _peer.create_client(address.strip_edges(), port)
@@ -132,6 +173,17 @@ func join(address: String, display_name: String, port: int = PORT) -> void:
 	_publish()
 
 
+func _configure_transport(id: int) -> void:
+	if _peer == null or (not multiplayer.is_server() and id != 1):
+		return
+	# RTT-based dropping can starve the input stream during scheduling stalls,
+	# causing ever longer rollback loops. This bounded four-player protocol
+	# coalesces state sends instead of dropping input based on measured RTT.
+	# Actual network loss, bandwidth limits and the relay's QUIC flow control
+	# still apply; this does not make unreliable input packets reliable.
+	_peer.get_peer(id).throttle_configure(1000, 32, 0)
+
+
 func _connected() -> void:
 	if _peer == null:
 		return
@@ -139,18 +191,25 @@ func _connected() -> void:
 	# Other clients may publish the lobby while this peer is still syncing.
 	# A received room snapshot must not suppress this peer's registration.
 	if _peer and _peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
-		_register.rpc_id(1, player_name, BUILD)
+		_register.rpc_id(1, player_name, BUILD, _join_ticket)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register(display_name: String, build: String) -> void:
+func _register(display_name: String, build: String, ticket: String = "") -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if phase != "lobby" or build != BUILD or roster.size() >= 8:
+	if phase != "lobby" or build != BUILD or roster.size() >= MAX_PLAYERS:
 		_rejected.rpc_id(id, "房间已开局、已满，或版本不一致。")
 		return
-	roster[id] = {"name": display_name.left(24), "ready": false}
+	if roster.has(id):
+		return
+	if admission_check.is_valid() and not admission_check.call(ticket, display_name):
+		_rejected.rpc_id(id, "入场凭证无效或已过期，请通过大厅重新加入。")
+		return
+	if dedicated and room_owner_id == 0 and not awaiting_creator:
+		room_owner_id = id
+	roster[id] = {"name": display_name.left(24), "ready": id == room_owner_id}
 	_publish()
 
 
@@ -175,12 +234,12 @@ func _character_request(member: int, character: int) -> void:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	sender = 1 if sender == 0 else sender
-	if sender != member and not (sender == 1 and roster[member].get("is_ai", false)):
+	if sender != member and not (sender == room_owner_id and roster[member].get("is_ai", false)):
 		return
 	if roster[member].get("character", -1) == character:
 		return
 	roster[member]["character"] = character
-	if member > 1:
+	if member > 0 and member != room_owner_id:
 		roster[member].ready = false
 	_publish()
 
@@ -204,9 +263,12 @@ func _ready_request(value: bool) -> void:
 
 
 func start_round() -> void:
+	if not multiplayer.is_server():
+		_start_round_request.rpc_id(1)
+		return
 	if not multiplayer.is_server() or phase != "lobby":
 		return
-	if multiplayer.get_peers().size() + 1 != human_count():
+	if human_count() == 0 or multiplayer.get_peers().size() + (0 if dedicated else 1) != human_count():
 		notice.emit("等待新连接完成注册。")
 		return
 	for player in roster.values():
@@ -233,6 +295,7 @@ func start_round() -> void:
 	_loaded.clear()
 	_stopped.clear()
 	phase = "loading"
+	_phase_started = Time.get_ticks_msec()
 	if _peer:
 		_peer.refuse_new_connections = true
 	_publish()
@@ -262,14 +325,14 @@ func _loaded_request(number: int, layout_hash: String) -> void:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	id = 1 if id == 0 else id
-	if not roster.has(id):
+	if id != 1 and not roster.has(id):
 		return
 	if layout_hash != _layout_hash:
 		return_to_lobby()
 		notice.emit("地图加载不一致，已取消开局。")
 		return
 	_loaded[id] = true
-	if _loaded.size() == human_count():
+	if _barrier_complete(_loaded):
 		phase = "playing"
 		_publish()
 		_start_simulation.rpc(NetworkTime.tick + 300)
@@ -281,11 +344,15 @@ func _start_simulation(tick: int) -> void:
 
 
 func return_to_lobby() -> void:
+	if not multiplayer.is_server():
+		_return_to_lobby_request.rpc_id(1)
+		return
 	if not multiplayer.is_server() or phase == "lobby" or _closing_round:
 		return
 	_closing_round = true
 	_stopped.clear()
 	phase = "settling"
+	_phase_started = Time.get_ticks_msec()
 	_publish()
 	_pause_round.rpc()
 
@@ -301,16 +368,22 @@ func _stopped_request() -> void:
 	if not multiplayer.is_server() or phase != "settling":
 		return
 	var id := multiplayer.get_remote_sender_id()
-	_stopped[1 if id == 0 else id] = true
-	if _stopped.size() == human_count():
+	id = 1 if id == 0 else id
+	if id != 1 and not roster.has(id):
+		return
+	_stopped[id] = true
+	if _barrier_complete(_stopped):
 		_finish_transition()
 
 
 func _finish_transition() -> void:
+	if _transition_finishing:
+		return
+	_transition_finishing = true
 	# Every sender has stopped. Retain old RPC endpoints for one history window
 	# while delayed unreliable traffic drains; the clock stays stopped throughout.
 	var number := round_id
-	if human_count() > 1:
+	if not multiplayer.get_peers().is_empty():
 		await get_tree().create_timer(NetworkRollback.history_limit / 60.0).timeout
 	else:
 		await get_tree().process_frame
@@ -318,12 +391,14 @@ func _finish_transition() -> void:
 		return
 	_close_round.rpc()
 	phase = "lobby"
+	_transition_finishing = false
 	_closing_round = false
+	_reset_empty_room()
 	_awaiting_registration = false
 	if _peer:
 		_peer.refuse_new_connections = false
 	for id in roster:
-		roster[id].ready = id == 1 or roster[id].get("is_ai", false)
+		roster[id].ready = id == room_owner_id or roster[id].get("is_ai", false)
 	_publish()
 
 
@@ -346,10 +421,19 @@ func _handle_disconnected(id: int) -> void:
 	if _peer == null or not roster.has(id) or not multiplayer.is_server():
 		return
 	roster.erase(id)
+	if id == room_owner_id:
+		room_owner_id = 0
+		for candidate in ordered_ids(roster):
+			if candidate > 1:
+				room_owner_id = candidate
+				roster[candidate].ready = true
+				break
+	_reset_empty_room()
 	if phase == "settling":
 		_stopped.erase(id)
-		if _stopped.size() == human_count():
+		if _barrier_complete(_stopped):
 			_finish_transition()
+		_publish()
 		return
 	if phase != "lobby":
 		return_to_lobby()
@@ -363,6 +447,11 @@ func leave(message: String = "") -> void:
 		_peer.close()
 	_peer = null
 	offline_mode = false
+	dedicated = false
+	room_owner_id = 1
+	room_code = ""
+	_join_ticket = ""
+	_transition_finishing = false
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	round_closed.emit()
 	_closing_round = false
@@ -380,13 +469,16 @@ func leave(message: String = "") -> void:
 
 func _publish() -> void:
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server() and phase != "menu":
-		_room_state.rpc(roster, phase, settings)
+		_room_state.rpc(roster, phase, settings, room_owner_id, dedicated, room_code)
 	else:
-		_room_state(roster, phase, settings)
+		_room_state(roster, phase, settings, room_owner_id, dedicated, room_code)
 
 
 @rpc("authority", "call_local", "reliable")
-func _room_state(players: Dictionary, room_phase: String, room_settings: Dictionary = DEFAULT_SETTINGS) -> void:
+func _room_state(players: Dictionary, room_phase: String, room_settings: Dictionary = DEFAULT_SETTINGS, owner: int = 1, server_mode: bool = false, code: String = "") -> void:
+	room_code = code
+	room_owner_id = owner
+	dedicated = server_mode
 	settings = room_settings.duplicate()
 	if not _valid_player_lives(settings.get("player_lives")):
 		settings.player_lives = DEFAULT_SETTINGS.player_lives
@@ -394,9 +486,65 @@ func _room_state(players: Dictionary, room_phase: String, room_settings: Diction
 	if roster.has(multiplayer.get_unique_id()):
 		_awaiting_registration = false
 	phase = room_phase
-	changed.emit({"players": roster.duplicate(true), "phase": phase, "settings": settings.duplicate(), "host": multiplayer.is_server(), "local_id": multiplayer.get_unique_id(), "offline": offline_mode})
+	changed.emit({"players": roster.duplicate(true), "phase": phase, "settings": settings.duplicate(), "host": multiplayer.get_unique_id() == room_owner_id, "owner_id": room_owner_id, "dedicated": dedicated, "code": room_code, "local_id": multiplayer.get_unique_id(), "offline": offline_mode})
 
 
 func _process(_delta: float) -> void:
+	if multiplayer.is_server() and phase in ["loading", "settling"] and Time.get_ticks_msec() - _phase_started > 30000:
+		_phase_started = Time.get_ticks_msec()
+		var pending: Dictionary = _loaded if phase == "loading" else _stopped
+		for id in roster.keys():
+			if id > 1 and not pending.has(id):
+				_peer.disconnect_peer(id)
+		if phase == "loading":
+			return_to_lobby()
 	if _awaiting_registration and Time.get_ticks_msec() - _connecting_since > 12000:
 		leave("连接或网络时钟同步超时。")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _update_settings_request(changes: Dictionary) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == room_owner_id and roster.has(room_owner_id):
+		update_settings(changes)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _change_ai_count_request(amount: int) -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == room_owner_id and roster.has(room_owner_id):
+		change_ai_count(amount)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _start_round_request() -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == room_owner_id and roster.has(room_owner_id):
+		start_round()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _return_to_lobby_request() -> void:
+	if multiplayer.is_server() and multiplayer.get_remote_sender_id() == room_owner_id and roster.has(room_owner_id):
+		if phase != "results":
+			return
+		return_to_lobby()
+
+
+func _barrier_complete(acknowledged: Dictionary) -> bool:
+	if not acknowledged.has(1):
+		return false
+	for id in roster:
+		if id > 0 and not acknowledged.has(id):
+			return false
+	return true
+
+
+func mark_results(_result: Dictionary) -> void:
+	if multiplayer.is_server() and phase == "playing":
+		phase = "results"
+		_publish()
+
+
+func _reset_empty_room() -> void:
+	if dedicated and human_count() == 0 and phase == "lobby":
+		roster.clear()
+		room_owner_id = 0
+		settings = DEFAULT_SETTINGS.duplicate()

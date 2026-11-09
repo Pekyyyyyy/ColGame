@@ -24,7 +24,7 @@ func update_room(snapshot: Dictionary) -> void:
 	var ids := Session.ordered_ids(players)
 	_label(self, "HEY，BUMP     /     FIELD OPERATIONS", Rect2(0, 0, 430, 19), 13, LIME)
 	_label(self, "行动备战室", Rect2(0, 18, 520, 48), 34)
-	var network := "单机训练" if room.get("offline", false) else "局域网房间"
+	var network := "单机训练" if room.get("offline", false) else "独立服务器房间" if room.get("dedicated", false) else "局域网房间"
 	var mode_label := _label(self, "%s    /    %02d 席已占用" % [network, ids.size()], Rect2(710, 24, 330, 34), 17, MUTED)
 	mode_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_build_roster(ids, scroll)
@@ -46,7 +46,7 @@ func _draw() -> void:
 
 func _build_roster(ids: Array, scroll: int) -> void:
 	_label(self, "参赛成员", Rect2(0, 88, 165, 31), 21)
-	_label(self, "%02d / 08" % ids.size(), Rect2(180, 90, 74, 28), 15, MUTED)
+	_label(self, "%02d / 04" % ids.size(), Rect2(180, 90, 74, 28), 15, MUTED)
 	roster_scroll = ScrollContainer.new()
 	roster_scroll.name = "Members"
 	roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -71,13 +71,13 @@ func _build_roster(ids: Array, scroll: int) -> void:
 		row.tooltip_text = str(player.name)
 		_portrait(row, character, Rect2(3, 1, 55, 53))
 		_label(row, str(player.name), Rect2(61, 3, 121, 25), 17)
-		var role := "陪练 AI" if is_bot else "你" if id == room.local_id else "房主" if id == 1 else "玩家"
+		var role := "陪练 AI" if is_bot else "你" if id == room.local_id else "房主" if id == room.get("owner_id", 1) else "玩家"
 		_label(row, "%02d   /   %s · %s" % [slot + 1, role, ANIMALS.animal_name(character)], Rect2(61, 28, 155, 20), 12, MUTED)
 		_label(row, "就绪" if player.ready else "等待", Rect2(184, 6, 42, 20), 12, LIME if player.ready else MUTED)
 	roster_scroll.set_deferred("scroll_vertical", scroll)
 	if room.host:
 		_button(self, "−  AI", Rect2(0, 409, 116, 37), func(): ai_requested.emit(-1)).disabled = bots <= (1 if room.get("offline", false) else 0)
-		_button(self, "+  AI", Rect2(124, 409, 124, 37), func(): ai_requested.emit(1)).disabled = ids.size() >= 8
+		_button(self, "+  AI", Rect2(124, 409, 124, 37), func(): ai_requested.emit(1)).disabled = ids.size() >= Session.MAX_PLAYERS
 	else:
 		_label(self, "房主管理陪练席位", Rect2(0, 408, 244, 38), 15, MUTED)
 

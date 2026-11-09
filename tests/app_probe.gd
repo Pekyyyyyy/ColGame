@@ -1,5 +1,6 @@
 extends "res://scripts/main.gd"
 ## Exercises the actual room, match, presentation and result flow in separate processes.
+var _ds := false
 var probe_index := 0
 var expected_players := 2
 var rounds := 2
@@ -21,10 +22,15 @@ var _supply_attempts := 0
 var _seen_supply: Dictionary = {}
 var _saw_final_flight := false
 var _platform_seen: Dictionary = {}
+var _network_samples: Array = []
+var _sample_age := 0.0
+var _max_frame_ms := 0.0
+var _previous_frame_usec := Time.get_ticks_usec()
 
 func _ready() -> void:
 	super._ready()
 	bot_mode = true
+	_ds = "--ds" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--index="): probe_index = int(arg.get_slice("=", 1))
 		if arg.begins_with("--players="): expected_players = int(arg.get_slice("=", 1))
@@ -46,7 +52,31 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/menu.png")
 	var port := Session.PORT + 10 if _items_fixture else Session.PORT
-	if probe_index == 0:
+	if _ds and multiplayer.is_server() and Session.dedicated:
+		assert(ui == null, "DS created a UI")
+		return
+	if "--online" in OS.get_cmdline_user_args():
+		var allocation: Dictionary
+		if probe_index == 0:
+			allocation = await OnlineLobby.create_room("Probe 0", "Online integration")
+			if allocation.has("error"):
+				_fail(str(allocation.error))
+				return
+			var file := FileAccess.open("res://build/online-code.txt", FileAccess.WRITE)
+			file.store_string(str(allocation.code))
+			file.close()
+			# Other clients may connect first; the creator must still own the room.
+			await get_tree().create_timer(0.5).timeout
+		else:
+			while not FileAccess.file_exists("res://build/online-code.txt"):
+				await get_tree().process_frame
+			allocation = await OnlineLobby.join_room("Probe %d" % probe_index, FileAccess.get_file_as_string("res://build/online-code.txt"))
+		if allocation.has("error"):
+			_fail(str(allocation.error))
+			return
+		Session.join(str(allocation.host), "Probe %d" % probe_index, int(allocation.port), str(allocation.ticket))
+		return
+	if probe_index == 0 and not _ds:
 		if _latency > 0 or _loss > 0:
 			var proxy = load("res://tests/jitter_proxy.gd").new()
 			add_child(proxy)
@@ -64,7 +94,14 @@ func _ready() -> void:
 		Session.join("127.0.0.1", "Probe %d" % probe_index, port + (1 if _latency > 0 or _loss > 0 else 0))
 
 func _room_changed(snapshot: Dictionary) -> void:
+	if "--online" in OS.get_cmdline_user_args() and probe_index == 0 and snapshot.players.has(snapshot.local_id):
+		assert(snapshot.host, "Room ownership did not follow the creator")
 	if snapshot.phase != "lobby":
+		return
+	if _ds and multiplayer.is_server():
+		return
+	if _ds and snapshot.players.has(snapshot.local_id) and not snapshot.players[snapshot.local_id].has("character"):
+		Session.select_character.call_deferred(snapshot.local_id, 3)
 		return
 	if not snapshot.host:
 		# Other peers can publish a lobby before this client finishes registration.
@@ -93,6 +130,8 @@ func _room_changed(snapshot: Dictionary) -> void:
 		Session.start_round.call_deferred()
 
 func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
+	if _ds:
+		assert(not ids.has(1) and ids.size() <= Session.MAX_PLAYERS, "DS consumed a player slot")
 	if Session.settings.zone != (number % 2 == 0):
 		_fail("updated room settings did not reach peer before loading")
 		return
@@ -183,6 +222,8 @@ func _scripted_pair_input(_delta: float, tick: int) -> void:
 		for participant in game.actors:
 			if participant.command.is_ai:
 				participant.command.enabled = false
+	if actor == null:
+		return
 	if actor.slot > 1:
 		if _items_fixture:
 			actor.command.movement = Vector2.ZERO
@@ -214,7 +255,7 @@ func _capture_game() -> void:
 	get_viewport().get_texture().get_image().save_png("res://build/game.png")
 
 func _result(result: Dictionary) -> void:
-	if expected_players == 2 and _ai_count == 0 and not _saw_final_flight:
+	if expected_players == 2 and _ai_count == 0 and not _saw_final_flight and not (_ds and multiplayer.is_server()):
 		_fail("duel reached the results screen before showing the final knockout")
 		return
 	var item_events: Array = []
@@ -274,13 +315,13 @@ func _result(result: Dictionary) -> void:
 		reports.back().item_events = item_events
 		reports.back().spectator_supply = supply
 	if reports.size() < rounds:
-		if multiplayer.is_server():
+		if multiplayer.get_unique_id() == Session.room_owner_id:
 			await get_tree().create_timer(0.8).timeout
 			_launching = false
 			Session.return_to_lobby()
 	else:
 		var file := FileAccess.open("res://build/%s-%d.json" % ["items-app" if _items_fixture else "app", probe_index], FileAccess.WRITE)
-		file.store_string(JSON.stringify({"passed": true, "reports": reports}))
+		file.store_string(JSON.stringify({"passed": true, "reports": reports, "network_samples": _network_samples, "max_frame_ms": _max_frame_ms}))
 		file.close()
 		_done.rpc_id(1)
 
@@ -289,7 +330,7 @@ func _done() -> void:
 	if not multiplayer.is_server(): return
 	var id := multiplayer.get_remote_sender_id()
 	done_peers[1 if id == 0 else id] = true
-	if done_peers.size() == expected_players:
+	if done_peers.size() == expected_players + (1 if _ds else 0):
 		_quit.rpc()
 
 @rpc("authority", "call_local", "reliable")
@@ -302,6 +343,30 @@ func _quit() -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
+	var frame_usec := Time.get_ticks_usec()
+	var wall_delta := (frame_usec - _previous_frame_usec) / 1000000.0
+	_previous_frame_usec = frame_usec
+	if Session.phase == "playing":
+		_max_frame_ms = maxf(_max_frame_ms, wall_delta * 1000.0)
+	_sample_age += delta
+	if Session.phase == "playing" and _sample_age >= 0.25:
+		_sample_age = 0.0
+		var transport: Array = []
+		var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if peer != null:
+			for connection in peer.host.get_peers():
+				transport.append({
+					"rtt_ms": connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+					"throttle": connection.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE),
+					"throttle_limit": connection.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT),
+				})
+		_network_samples.append({
+			"rtt_ms": NetworkTime.remote_rtt * 1000.0, "tick": NetworkTime.tick,
+			"rollback_ms": NetworkPerformance.get_rollback_loop_duration_ms(),
+			"rollback_ticks": NetworkPerformance.get_rollback_ticks(),
+			"sent_state_props": NetworkPerformance.get_sent_state_props_count(),
+			"transport": transport,
+		})
 	if is_instance_valid(game) and game.actors.size() == 2:
 		var victim := game.actors[1]
 		# A predicting client may already have shown the flight before the reliable result arrives.

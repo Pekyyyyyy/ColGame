@@ -118,8 +118,6 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.name = "Match"
 	add_child(game)
 	game.rules = game.rules.duplicate()
-	game.rules.player_lives = Session.settings.get("player_lives", 1)
-	game.rules.rear_hit_required = Session.settings.rear_hit
 	game.rules.environment_enabled = Session.settings.environment
 	game.rules.high_points_enabled = Session.settings.high_points
 	game.rules.zone_enabled = Session.settings.zone

@@ -37,6 +37,7 @@ func _ready() -> void:
 	assert(not game.spectating() and game.spectator_index == 0 and local.command.supply_sequence == 0)
 
 	local.death_tick = 10
+	local.lives_left = 0
 	local.death_cause = "陷阱"
 	view.enemy_marks[99] = {}
 	game._confirm_event({"id": "fixture:death", "type": "death", "actor": 1, "tick": 10,
@@ -125,6 +126,7 @@ func _check_permissions() -> void:
 	_resolve(82)
 	assert(world.frame.airdrops.is_empty(), "Living actor launched a supply")
 	other.death_tick = 82
+	other.lives_left = 0
 	command.supply_sequence += 1
 	command.supply_camera = -1
 	_resolve(83)

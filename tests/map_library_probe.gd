@@ -17,8 +17,14 @@ func _ready() -> void:
 	var source: ArenaLayout = library.layout_at(0)
 	assert(source != null and source.validation_error(8).is_empty(), "Manual map is invalid for eight players")
 	var fingerprint := source.fingerprint()
-	assert(source.camera_count() == 3 and ArenaLayout.from_data(source.to_data()).spectator_cameras == source.spectator_cameras)
-	assert(source.camera_at(0).is_equal_approx(Vector3(361, 183, 300) * 1.152) and source.camera_at(2).is_equal_approx(Vector3(260, 731, 300) * 1.152) and not source.camera_shadows)
+	var cameras := PackedVector3Array([
+		Vector3(244, 316, 206.25), Vector3(500, 284, 206.25), Vector3(716, 300, 275),
+		Vector3(188, 700, 275), Vector3(420, 660, 206.25), Vector3(642, 552, 275),
+	])
+	assert(source.camera_count() == cameras.size() and ArenaLayout.from_data(source.to_data()).spectator_cameras == source.spectator_cameras)
+	for index in cameras.size():
+		assert(source.camera_at(index).is_equal_approx(cameras[index] * 1.152), "Camera C%d differs from the authored position or coverage" % (index + 1))
+	assert(not source.camera_shadows)
 	var old := source.to_data()
 	old.version = 3
 	old.erase("spectator_cameras")

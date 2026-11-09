@@ -18,7 +18,7 @@
 
 ## 观战机位
 
-手工地图的 `cameras` 按源文件顺序读入，每项的 `x`、`y` 和 `r` 与地形使用同一缩放比例。缺少单独的 `r` 时使用地图的 `cameraRadius`。`manual-01` 的 3 个机位各覆盖 345.6 世界单位半径，`obstaclesBlockCamera` 决定可遮挡视线的地块是否限制镜头观察和空投选点。
+手工地图的 `cameras` 按源文件顺序读入，每项的 `x`、`y` 和 `r` 与地形使用同一缩放比例。缺少单独的 `r` 时使用地图的 `cameraRadius`。`manual-01` 有 6 个机位，按 C1～C6 顺序切换：C1、C2、C5 的覆盖半径为 237.6 世界单位，C3、C4、C6 为 316.8 世界单位。`obstaclesBlockCamera` 决定可遮挡视线的地块是否限制镜头观察和空投选点。
 
 原生布局可在 `ArenaLayout.spectator_cameras` 中填写位置和半径，通过 `camera_shadows` 开关控制遮挡。「边角砾场」配有 3 个机位。没有机位的旧布局使用地图中心，半径为短边的 30%。
 

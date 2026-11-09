@@ -9,11 +9,9 @@ signal notice(message: String)
 
 const MAX_PLAYERS := 4
 const PORT := 24870
-const BUILD := "colgame-21/lobby-1/ds-1/maps-manual-01/sight-light-2/platforms-4/ai-1.8-frontal-impact/zone-2/winner-1/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0/net-sync-2"
+const BUILD := "colgame-21/lobby-2/ds-1/maps-manual-01/sight-light-2/platforms-4/ai-1.7-calm-range/zone-2/winner-1/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0/net-sync-2"
 const ANIMALS := preload("res://resources/animal_lineup.tres")
-const MIN_PLAYER_LIVES := 1
-const MAX_PLAYER_LIVES := 5
-const DEFAULT_SETTINGS := {"rear_hit": false, "environment": true, "high_points": true, "zone": true, "player_lives": MIN_PLAYER_LIVES}
+const DEFAULT_SETTINGS := {"environment": true, "high_points": true, "zone": true}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var roster: Dictionary = {}
 var phase := "menu"
@@ -102,16 +100,8 @@ func update_settings(changes: Dictionary) -> void:
 	for key in DEFAULT_SETTINGS:
 		if not changes.has(key):
 			continue
-		if key == "player_lives":
-			if _valid_player_lives(changes[key]):
-				settings[key] = changes[key]
-		else:
-			settings[key] = bool(changes[key])
+		settings[key] = bool(changes[key])
 	_publish()
-
-
-static func _valid_player_lives(value: Variant) -> bool:
-	return value is int and value >= MIN_PLAYER_LIVES and value <= MAX_PLAYER_LIVES
 
 
 func human_count() -> int:
@@ -479,9 +469,9 @@ func _room_state(players: Dictionary, room_phase: String, room_settings: Diction
 	room_code = code
 	room_owner_id = owner
 	dedicated = server_mode
-	settings = room_settings.duplicate()
-	if not _valid_player_lives(settings.get("player_lives")):
-		settings.player_lives = DEFAULT_SETTINGS.player_lives
+	settings = DEFAULT_SETTINGS.duplicate()
+	for key in DEFAULT_SETTINGS:
+		settings[key] = bool(room_settings.get(key, DEFAULT_SETTINGS[key]))
 	roster = players.duplicate(true)
 	if roster.has(multiplayer.get_unique_id()):
 		_awaiting_registration = false

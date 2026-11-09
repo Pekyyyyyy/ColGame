@@ -3,6 +3,8 @@ extends SceneTree
 func _initialize() -> void:
 	var rules := GameRules.new()
 	var checks := {
+		"default lives": rules.player_lives == 2,
+		"rear hits required by default": rules.rear_hit_required,
 		"rear": rules.is_rear_hit(Vector2.RIGHT, Vector2.LEFT),
 		"front rejected": not rules.is_rear_hit(Vector2.RIGHT, Vector2.RIGHT),
 		"side rejected": not rules.is_rear_hit(Vector2.RIGHT, Vector2.UP),
@@ -17,6 +19,7 @@ func _initialize() -> void:
 			quit(1)
 			return
 	var zone: GameRules = preload("res://resources/default_rules.tres").duplicate()
+	assert(zone.player_lives == 2 and zone.rear_hit_required, "Production rules must use two lives and rear hits")
 	var expected_radii := {
 		0: 25.5, 8: 25.5, 32: 25.5, 34: 23.75, 36: 22.0, 40: 22.0,
 		64: 22.0, 68: 18.5, 96: 18.5, 100: 15.0, 128: 15.0, 132: 11.5,

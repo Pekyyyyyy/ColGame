@@ -319,8 +319,12 @@ func _draw() -> void:
 			draw_multiline(batches[bounce], tint, 1.0, true)
 		var impacts: PackedVector2Array = wave.impact_lines()
 		if not impacts.is_empty():
-			tint.a = fade * 0.25
-			draw_multiline(impacts, tint, 1.0, true)
+			# A soft rim and a bright core make brief wall contacts readable in the dark.
+			var glow := Color(tint, fade * 0.16)
+			draw_multiline(impacts, glow, 4.0, true)
+			tint = tint.lerp(Color.WHITE, 0.3)
+			tint.a = fade * 0.75
+			draw_multiline(impacts, tint, 1.6, true)
 	var marks := enemy_marks if bell_marks.is_empty() else enemy_marks.merged(bell_marks, true)
 	for mark in marks.values():
 		var progress: float = mark.age / mark.get("hold", match_node.rules.echo_enemy_hold)

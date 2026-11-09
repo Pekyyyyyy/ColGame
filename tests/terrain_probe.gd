@@ -25,6 +25,8 @@ func setup(kind: int, lethal: bool, blocked_exit: bool, with_monster := false) -
 		game.free()
 	game = ColGameMatch.new()
 	game.rules = GameRules.new()
+	# Observe the final knockout through landing without a later respawn.
+	game.rules.player_lives = 1
 	game.rules.zone_enabled = false
 	game.rules.environment_enabled = with_monster
 	game.rules.rear_hit_required = not lethal

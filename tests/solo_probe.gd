@@ -84,7 +84,9 @@ func _click(control: Control, at := Vector2(0.5, 0.5)) -> void:
 func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	print("SOLO BUILD: ", number)
 	super._build_round(ids, number, layout)
+	assert(game.rules.player_lives == 2 and game.rules.rear_hit_required)
 	for actor in game.actors:
+		assert(actor.lives_left == 2 and actor.confirmed_lives_left == 2)
 		if actor.command.brain:
 			# This fixture validates combat integration; the AI probe owns match-time pacing.
 			actor.command.brain.profile.early_conflict_chance = 1.0
@@ -107,11 +109,14 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		var index := 2 if actor.actor_id == 1 else 0 if actor.actor_id == -1 else actor.slot % Session.ANIMALS.frames.size()
 		assert(sprite.sprite_frames == Session.ANIMALS.frames[index], "Wrong animal in slot %d" % actor.slot)
 		if actor.actor_id == 1:
-			actor.position = lane + Vector2(50, 0)
+			# Start on the final life to exercise confirmed AI elimination and scoring.
+			actor.lives_left = 1
+			actor.confirmed_lives_left = 1
+			actor.position = lane + Vector2(30, 0)
 			actor.facing = Vector2.RIGHT
 			actor.command.aim = Vector2.RIGHT
 		if actor.actor_id == -1:
-			actor.position = lane - Vector2(50, 0)
+			actor.position = lane - Vector2(30, 0)
 			actor.facing = Vector2.RIGHT
 			actor.command.aim = Vector2.RIGHT
 		if actor.command.is_ai:
@@ -127,6 +132,9 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 
 func _begin_round(tick: int) -> void:
 	super._begin_round(tick)
+	if NetworkTime.before_tick.is_connected(_hold_player_facing):
+		NetworkTime.before_tick.disconnect(_hold_player_facing)
+	NetworkTime.before_tick.connect(_hold_player_facing)
 	await get_tree().create_timer(0.4).timeout
 	assert(NetworkTime.tick < tick and game.driver.step_count == 0, "Countdown simulated early")
 	var early := InputEventAction.new()
@@ -138,6 +146,11 @@ func _begin_round(tick: int) -> void:
 		await get_tree().create_timer(5.0).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/solo-game.png")
+
+
+func _hold_player_facing(_delta: float, _tick: int) -> void:
+	if is_instance_valid(game):
+		game.local_actor().command.aim = Vector2.RIGHT
 
 
 func _process(delta: float) -> void:

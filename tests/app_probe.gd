@@ -146,6 +146,14 @@ func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 		_fail("updated room settings did not reach peer before loading")
 		return
 	super._build_round(ids, number, layout)
+	assert(game.rules.player_lives == 2 and game.rules.rear_hit_required, "Room overrode the fixed combat defaults")
+	for participant in game.actors:
+		assert(participant.lives_left == 2 and participant.confirmed_lives_left == 2)
+	# Spectator and duel-ending fixtures start the victim on the final life.
+	# Regular four-player rounds retain both lives and exercise replicated respawn.
+	if _items_fixture or expected_players == 2 and _ai_count == 0:
+		game.actors[1].lives_left = 1
+		game.actors[1].confirmed_lives_left = 1
 	_supply_attempts = 0
 	_seen_supply.clear()
 	_saw_final_flight = false

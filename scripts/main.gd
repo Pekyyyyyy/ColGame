@@ -64,7 +64,7 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.rules.environment_enabled = Session.settings.environment
 	game.rules.high_points_enabled = Session.settings.high_points
 	game.rules.zone_enabled = Session.settings.zone
-	game.build(ids, round_id, bot_mode, layout, Session.roster)
+	game.build(ids, round_id, bot_mode, layout, Session.roster, Session.round_seed)
 	game.status_changed.connect(ui.show_status)
 	if DisplayServer.get_name() != "headless":
 		var perception := LocalPerception.new()

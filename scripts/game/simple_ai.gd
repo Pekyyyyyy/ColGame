@@ -268,12 +268,16 @@ func conflict_chance() -> float:
 	var elapsed := maxf(0.0, (tick - actor.get_parent().start_tick) / 60.0)
 	var start := maxf(0.0, profile.conflict_ramp_start_seconds)
 	var end := maxf(start + 0.001, profile.conflict_ramp_end_seconds)
-	var blend := smoothstep(start, end, elapsed)
-	return lerpf(
-		clampf(profile.early_conflict_chance, 0.0, 1.0),
-		clampf(profile.late_conflict_chance, 0.0, 1.0),
-		blend
-	)
+	var early := clampf(profile.early_conflict_chance, 0.0, 1.0)
+	var late := clampf(profile.late_conflict_chance, 0.0, 1.0)
+	var plateau_start := profile.conflict_plateau_start_seconds
+	var plateau_end := profile.conflict_plateau_end_seconds
+	if start < plateau_start and plateau_start <= plateau_end and plateau_end < end:
+		var plateau := clampf(profile.plateau_conflict_chance, minf(early, late), maxf(early, late))
+		if elapsed < plateau_end:
+			return lerpf(early, plateau, smoothstep(start, plateau_start, elapsed))
+		return lerpf(plateau, late, smoothstep(plateau_end, end, elapsed))
+	return lerpf(early, late, smoothstep(start, end, elapsed))
 
 func nearby_threat() -> Dictionary:
 	var target := perception.target

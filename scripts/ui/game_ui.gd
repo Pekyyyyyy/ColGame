@@ -76,7 +76,7 @@ var hud: Control
 var alive_label: Label
 var lives_label: Label
 var timer_label: Label
-var zone_label: Label
+var battle_alert_label: Label
 var action_bar: HBoxContainer
 var item_caption: Label
 var item_icon: TextureRect
@@ -182,7 +182,7 @@ func _ready() -> void:
 	alive_label = _status_box_label(hud, Rect2(28, 17, 114, 24), 17)
 	lives_label = _status_box_label(hud, Rect2(28, 41, 114, 20), 15)
 	timer_label = _status_box_label(hud, Rect2(164, 20, 74, 40), 19)
-	zone_label = _status_box_label(hud, Rect2(259, 20, 149, 40), 16)
+	battle_alert_label = _status_box_label(hud, Rect2(28, 94, 210, 24), 16)
 	action_bar = HBoxContainer.new()
 	action_bar.name = "ActionHUD"
 	action_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -686,16 +686,16 @@ func _update_status_boxes(data: Dictionary) -> void:
 	var alive: int = int(data.get("alive", 0))
 	var total: int = int(data.get("total", 0))
 	var seconds: int = maxi(0, int(data.get("seconds", 0)))
-	var zone_text: String = str(data.get("zone", "安全区"))
+	var alert_text := ""
 	var outside: float = float(data.get("outside", -1.0))
 	if outside >= 0.0:
-		zone_text = "圈外 %.1f 秒" % outside
+		alert_text = "圈外 %.1f 秒" % outside
 	if data.get("respawning", false):
-		zone_text = "等待复活"
+		alert_text = "等待复活"
 	_set_status_text(alive_label, "%d/%d 存活" % [alive, total], 17)
 	_set_status_text(lives_label, "剩余 %d 命" % data.get("lives_left", 1), 15)
 	_set_status_text(timer_label, "%02d:%02d" % [seconds / 60, seconds % 60], 19)
-	_set_status_text(zone_label, zone_text if not zone_text.is_empty() else "安全区", 16)
+	_set_status_text(battle_alert_label, alert_text, 16)
 
 func _show_elimination(cause: String) -> void:
 	_elimination_shown = true

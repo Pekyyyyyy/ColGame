@@ -29,7 +29,7 @@ var _respawn_points := PackedVector2Array()
 var bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 
 
-func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null, roster: Dictionary = {}) -> void:
+func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout = null, roster: Dictionary = {}, spawn_seed: int = -1) -> void:
 	round_id = number
 	PhysicsServer2D.space_set_active(get_world_2d().space, false)
 	arena = ColGameArena.new()
@@ -39,9 +39,19 @@ func build(ids: Array, number: int, bots: bool = false, map_layout: ArenaLayout 
 	arena.prepare_navigation(maxf(rules.body_radius, 14.0) if rules.environment_enabled else rules.body_radius)
 	if rules.player_lives > 1:
 		_prepare_respawn_points()
+	var spawn_slots := range(arena.layout.player_spawns.size())
+	if spawn_seed >= 0:
+		# Each peer shuffles the same slots without changing the shared map layout.
+		var rng := RandomNumberGenerator.new()
+		rng.seed = [spawn_seed, number].hash()
+		for index in range(spawn_slots.size() - 1, 0, -1):
+			var swap_index := rng.randi_range(0, index)
+			var slot: int = spawn_slots[index]
+			spawn_slots[index] = spawn_slots[swap_index]
+			spawn_slots[swap_index] = slot
 	for index in ids.size():
 		var actor := PlayerActor.new()
-		var spawn := arena.spawn_position(index)
+		var spawn := arena.spawn_position(spawn_slots[index])
 		actor.configure(ids[index], index, rules, spawn, ids[index] < 0, spawn.direction_to(arena.center))
 		if actor.view is SpriteActorView:
 			actor.view.character_index = roster.get(actor.actor_id, {}).get("character", -1)

@@ -40,12 +40,18 @@ enum Style { AUTO, PURSUIT, INTERCEPT, FLANK, KITE }
 @export var attack_retry_ticks := 24
 
 @export_group("对局节奏与脱战")
-## 交战意愿从这一秒开始，从开局值向后期值平滑过渡。
+## 交战意愿从这一秒开始平滑变化。
 @export_range(0.0, 240.0, 1.0) var conflict_ramp_start_seconds := 60.0
+## 到达这一秒后保持中段交战意愿。与中段结束时间一起设在首尾过渡时间之间时生效。
+@export_range(0.0, 300.0, 1.0) var conflict_plateau_start_seconds := 0.0
+## 从这一秒开始由中段值平滑过渡到后期值。
+@export_range(0.0, 300.0, 1.0) var conflict_plateau_end_seconds := 0.0
 ## 到达这一秒后使用后期交战意愿。
 @export_range(0.0, 300.0, 1.0) var conflict_ramp_end_seconds := 150.0
 ## 开局单次接触选择正面交战的概率；其余概率用于主动脱离。
 @export_range(0.0, 1.0, 0.01) var early_conflict_chance := 0.15
+## 中段单次接触选择正面交战的概率，实际值限制在开局值和后期值之间。
+@export_range(0.0, 1.0, 0.01) var plateau_conflict_chance := 0.7
 ## 时间曲线结束后单次接触选择正面交战的概率。
 @export_range(0.0, 1.0, 0.01) var late_conflict_chance := 0.8
 ## 目标或新鲜声音线索进入这一距离时，才开始考虑脱战。单位：世界单位。

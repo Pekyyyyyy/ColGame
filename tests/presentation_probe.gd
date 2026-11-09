@@ -109,8 +109,8 @@ func _ready() -> void:
 		await _settle_layout()
 		assert(not ui.countdown_overlay.visible and ui.hud.visible, "Opening countdown remained visible after the match began")
 		assert(ui.notice_label.get_global_rect().end.y <= ui.root.size.y, "HUD clipped")
-		assert(ui.alive_label.text == "2/2 存活" and ui.timer_label.text == "04:03" and ui.zone_label.text == "安全区稳定", "Top HUD boxes did not show the requested status")
-		assert(_label_fits(ui.alive_label) and _label_fits(ui.timer_label) and _label_fits(ui.zone_label), "Top HUD text left its authored box")
+		assert(ui.alive_label.text == "2/2 存活" and ui.timer_label.text == "04:03" and ui.battle_alert_label.text.is_empty(), "Top HUD showed unexpected status")
+		assert(_label_fits(ui.alive_label) and _label_fits(ui.timer_label), "Top HUD text left its authored box")
 		var ready_stage := ui.action_hud_art.texture as AtlasTexture
 		assert(ui._cooldown_stage == 5 and ready_stage.atlas.resource_path.ends_with("冲撞冷却_05.png"), "Ready dash did not use its final authored stage")
 		assert(ui.action_hud_art.modulate.is_equal_approx(Color.WHITE), "Ready dash was incorrectly tinted instead of using the authored final frame")
@@ -124,8 +124,9 @@ func _ready() -> void:
 		await _settle_layout()
 		assert(ui.zone_warning_frame.visible and ui.zone_arrow.visible, "Outside-zone warning art was not shown")
 		assert(ui.root.get_global_rect().grow(1.0).encloses(ui.zone_arrow.get_global_rect()), "Safe-zone arrow was clipped")
-		assert(ui.zone_label.text == "圈外 2.4 秒" and _label_fits(ui.zone_label), "Outside-zone text did not fit its box")
-		for label in [ui.alive_label, ui.timer_label, ui.zone_label]:
+		assert(ui.battle_alert_label.text == "圈外 2.4 秒" and _label_fits(ui.battle_alert_label), "Outside-zone alert did not fit")
+		assert(not ui.battle_status_frame.get_global_rect().intersects(ui.battle_alert_label.get_global_rect()), "Outside-zone alert overlapped the status boxes")
+		for label in [ui.alive_label, ui.timer_label, ui.battle_alert_label]:
 			assert("怪物" not in label.text and "梯口" not in label.text, "Non-survival information leaked into the top HUD")
 		var middle_stage := ui.action_hud_art.texture as AtlasTexture
 		assert(ui._cooldown_stage == 3 and middle_stage.atlas.resource_path.ends_with("冲撞冷却_03.png"), "Half cooldown did not use the middle authored stage")

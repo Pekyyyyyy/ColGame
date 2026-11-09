@@ -397,12 +397,16 @@ func _check_conflict_curve() -> void:
 	var a := game.actors[0]
 	var b := game.actors[1]
 	var brain := brain_for(a)
-	brain.profile.early_conflict_chance = 0.15
-	brain.profile.late_conflict_chance = 0.8
-	brain.tick = 0
-	verify(is_equal_approx(brain.conflict_chance(), 0.15), "Opening conflict chance does not match the profile")
-	brain.tick = int(brain.profile.conflict_ramp_end_seconds * 60.0)
-	verify(is_equal_approx(brain.conflict_chance(), 0.8), "Late conflict chance does not match the profile")
+	brain.tick = 105 * 60
+	verify(is_equal_approx(brain.conflict_chance(), 1.0), "Equal endpoint chances did not hold through the plateau")
+	brain.profile = game.rules.bot_profile.duplicate()
+	var expected := {
+		0: 0.15, 29: 0.15, 30: 0.15, 45: 0.2359375, 60: 0.425, 90: 0.7,
+		105: 0.7, 120: 0.7, 135: 0.75, 150: 0.8, 180: 0.8,
+	}
+	for seconds in expected:
+		brain.tick = game.start_tick + int(seconds) * 60
+		verify(is_equal_approx(brain.conflict_chance(), expected[seconds]), "Wrong conflict chance at %s seconds" % seconds)
 	brain.profile.early_conflict_chance = 0.0
 	brain.tick = 0
 	var movement := brain.gather(0)

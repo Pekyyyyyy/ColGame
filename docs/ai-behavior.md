@@ -38,11 +38,11 @@
 
 #### 时间交战意愿与主动脱战
 
-陪练每遇到一个近距离目标或新鲜的同层声音线索，只做一次交战抽样，不会按 tick 反复重抽。默认 `0–60` 秒使用 15% 的交战概率，`60–150` 秒平滑上升，`150` 秒后使用 80%。没有选择交战时，陪练以 7 米为目标距离主动脱离，持续 2 秒，并在脱离结束后 3 秒内不主动重新挑战同一目标。
+陪练每遇到一个近距离目标或新鲜的同层声音线索，只做一次交战抽样，不会按 tick 反复重抽。默认前 30 秒为 15%，30–90 秒平滑升至 70%，90–120 秒保持 70%，120–150 秒平滑升至 80%，150 秒后保持 80%。没有选择交战时，陪练以 7 米为目标距离主动脱离，持续 2 秒，并在脱离结束后 3 秒内不主动重新挑战同一目标。
 
 近身脱战只在目标进入 4.75 米或收到 0.5 秒内、同层且在该距离内的合法声音线索时触发。它低于即时避险和回圈优先级，因此 AI 不会为了执行脱离而无视正在冲来的攻击或即将关闭的安全区。脱离期间仍可移动和转向，但不会主动发起冲撞；目标持续处于攻击状态时，现有避险分支先接管。
 
-相关配置位于 `BotProfile` 的「对局节奏与脱战」组：`conflict_ramp_start_seconds`、`conflict_ramp_end_seconds`、`early_conflict_chance`、`late_conflict_chance`、`nearby_threat_distance`、`disengage_distance`、`disengage_ticks`、`conflict_check_interval` 和 `same_target_cooldown_ticks`。
+相关配置位于 `BotProfile` 的「对局节奏与脱战」组：`conflict_ramp_start_seconds`、`conflict_plateau_start_seconds`、`conflict_plateau_end_seconds`、`conflict_ramp_end_seconds`、`early_conflict_chance`、`plateau_conflict_chance`、`late_conflict_chance`、`nearby_threat_distance`、`disengage_distance`、`disengage_ticks`、`conflict_check_interval` 和 `same_target_cooldown_ticks`。
 
 | 难度 | 新信息响应范围 | 最大瞄准转速 | 高压／其他阶段出手概率 | 盲冲概率 |
 | --- | --- | --- | --- | --- |

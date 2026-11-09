@@ -64,6 +64,9 @@ func _ready() -> void:
 	ui.setup_requested.connect(_setup_room)
 	Session.changed.connect(ui.show_room)
 	Session.notice.connect(ui.show_notice)
+	OnlineLobby.queue_updated.connect(func(position):
+		if is_instance_valid(ui.connection_setup) and ui.connection_setup.busy:
+			ui.connection_setup.show_queue(position))
 
 func _setup_room(mode: int, address: String, display_name: String, ai_count: int, options: Dictionary) -> void:
 	if mode in [3, 4]:
@@ -73,9 +76,13 @@ func _setup_room(mode: int, address: String, display_name: String, ai_count: int
 		var form := ui.connection_setup
 		if not is_instance_valid(form) or form.busy:
 			return
-		form.set_busy(true)
+		form.set_busy(true, mode == 3)
+		if mode == 3 and not form.queue_cancel_requested.is_connected(_cancel_room_queue):
+			form.queue_cancel_requested.connect(_cancel_room_queue)
 		ui.show_notice("正在创建房间…" if mode == 3 else "正在加入房间…")
 		var response: Dictionary = await OnlineLobby.create_room(display_name, address) if mode == 3 else await OnlineLobby.join_room(display_name, address)
+		if response.get("cancelled", false):
+			return
 		if not is_instance_valid(form) or ui.connection_setup != form or ui.page != "setup":
 			return
 		form.set_busy(false)
@@ -97,6 +104,12 @@ func _setup_room(mode: int, address: String, display_name: String, ai_count: int
 	Session.update_settings(options)
 	while Session.roster.size() - Session.human_count() != ai_count:
 		Session.change_ai_count(1 if Session.roster.size() - Session.human_count() < ai_count else -1)
+
+func _cancel_room_queue() -> void:
+	OnlineLobby.cancel_create()
+	if is_instance_valid(ui.connection_setup):
+		ui.connection_setup.set_busy(false)
+	ui.show_notice("已取消排队。")
 
 func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	_close_round()

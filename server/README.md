@@ -1,5 +1,7 @@
 # 演示联机托管
 
+当前 Azure 演示使用云端 Linux DS 直连，见 [Azure 云端 DS 部署](AZURE-DEMO.md)。下文家中 Windows + frp 为保留的历史方案，不是当前线上架构。
+
 玩家使用「创建房间」「加入房间」、房间列表和 6 位房间码联机，不需要填写 IP 或安装 VPN。单机、本地开房和地址连接继续保留。
 
 当前交付支持家中 Windows 运行大厅和 Godot DS，公网小型服务器运行 frps 和 Caddy。家中 frpc 主动连接公网服务器，因此不要求家宽有公网 IPv4。经 Azure 公网转发的同机四客户端短时测试已有记录，见 [公网测试记录](../docs/public-network-performance.md)；该测试不能代替跨运营商验收或长期容量测试。

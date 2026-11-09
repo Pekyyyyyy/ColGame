@@ -38,6 +38,11 @@ func configure(map_layout: ArenaLayout, enable_high_points: bool) -> void:
 	high_points_enabled = enable_high_points
 
 func _ready() -> void:
+	var art := preload("res://scripts/presentation/arena_tiles.gd").new()
+	# Keep terrain below the newer platform illustration drawn by this arena.
+	art.show_behind_parent = true
+	add_child(art)
+	art.build(self)
 	var origin := bounds.position
 	var end := bounds.end
 	for rectangle in [Rect2(origin - Vector2(16, 16), Vector2(bounds.size.x + 32, 16)), Rect2(Vector2(origin.x - 16, end.y), Vector2(bounds.size.x + 32, 16)), Rect2(origin - Vector2(16, 0), Vector2(16, bounds.size.y)), Rect2(Vector2(end.x, origin.y), Vector2(16, bounds.size.y))]:
@@ -281,26 +286,6 @@ static func segment_rect_fraction(from: Vector2, to: Vector2, rectangle: Rect2) 
 	return earliest if earliest != INF else -1.0
 
 func _draw() -> void:
-	draw_rect(bounds, Color("17242e"))
-	for x in range(int(bounds.position.x), int(bounds.end.x) + 1, 32):
-		draw_line(Vector2(x, bounds.position.y), Vector2(x, bounds.end.y), Color("20313a"))
-	for y in range(int(bounds.position.y), int(bounds.end.y) + 1, 32):
-		draw_line(Vector2(bounds.position.x, y), Vector2(bounds.end.x, y), Color("20313a"))
-	for rectangle in obstacle_rects:
-		draw_rect(rectangle, Color("67828b"))
-	for index in layout.obstacle_polygons.size():
-		var polygon := layout.obstacle_polygons[index]
-		var kind := layout.obstacle_kind(index)
-		var color := Color("67828b")
-		if kind == ArenaLayout.ObstacleKind.LOW:
-			color = Color("598764")
-		elif kind == ArenaLayout.ObstacleKind.HIGH:
-			color = Color("b59652")
-		draw_colored_polygon(polygon, color)
-		if kind != ArenaLayout.ObstacleKind.ROCK:
-			var outline := polygon.duplicate()
-			outline.append(polygon[0])
-			draw_polyline(outline, color.lightened(0.32), 2.0, true)
 	if high_points_enabled:
 		for platform in platforms:
 			draw_texture_rect_region(PLATFORM_ART, platform_art_rect(platform), PLATFORM_ART_REGION)

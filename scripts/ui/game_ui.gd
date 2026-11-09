@@ -43,7 +43,7 @@ const DEATH_ICONS := {
 	"圈外超时": preload("res://assets/ui/淘汰页/死于在安全区外图标.png"),
 }
 const UI_DESIGN_SIZE := Vector2(1280, 720)
-const BATTLE_STATUS_REGION := Rect2(0, 0, 900, 180)
+const BATTLE_STATUS_REGION := Rect2(0, 0, 488, 180)
 const BATTLE_ACTION_REGION := Rect2(1680, 1000, 880, 440)
 const SAFE_ARROW_REGION := Rect2(953, 452, 640, 724)
 const START_BUTTON_REGION := Rect2(1387, 656, 866, 366)

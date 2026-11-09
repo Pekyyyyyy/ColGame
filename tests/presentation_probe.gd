@@ -101,6 +101,7 @@ func _ready() -> void:
 		assert(ui.countdown_number.get_global_rect().size.x > 100.0, "Opening countdown text has no drawable width")
 		assert(absf(ui.countdown_number.get_global_rect().get_center().x - ui.root.size.x * 0.5) < 2.0, "Opening countdown is not horizontally centered")
 		assert(ui.root.get_global_rect().encloses(ui.battle_status_frame.get_global_rect()), "Top HUD art left the viewport")
+		assert(ui.battle_status_frame.size.x == 244.0 and ui.battle_status_frame.get_global_rect().encloses(ui.timer_label.get_global_rect()), "Top HUD art must end after the timer box")
 		assert(ui.root.get_global_rect().encloses(ui.action_hud_art.get_global_rect()), "Action HUD art left the viewport")
 		assert(ui.action_hud_art.get_global_rect().encloses(ui.action_bar.get_global_rect()), "Action readouts detached from their artwork")
 		get_viewport().get_texture().get_image().save_png("res://build/countdown-%dx%d.png" % [size.x, size.y])

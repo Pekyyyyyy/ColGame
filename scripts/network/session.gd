@@ -9,7 +9,7 @@ signal notice(message: String)
 
 const MAX_PLAYERS := 8
 const PORT := 24870
-const BUILD := "colgame-21/maps-manual-01/sight-light-2/platforms-3/ai-1.4-time-disengage/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0"
+const BUILD := "colgame-21/maps-manual-01/sight-light-2/platforms-3/ai-1.5-monster-rhythm/items-3/room-animals-1/netfox-1.35.3/rapier-0.36.0"
 const ANIMALS := preload("res://resources/animal_lineup.tres")
 const MIN_PLAYER_LIVES := 1
 const MAX_PLAYER_LIVES := 5

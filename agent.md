@@ -2,6 +2,11 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 地图怪物节奏
+
+- `scripts/ai/ai_rhythm.gd` 保留开局 8 秒舒缓，之后按高压 24 秒、卸压 4 秒、舒缓 4 秒循环。开局舒缓前 4 秒关闭主动行为，开局后半段与每轮舒缓允许短追查。HUD 倒计时和陪练的高压战术共享公共节奏。联机版本的 AI 标识改为 `ai-1.5-monster-rhythm`。
+- 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-monster-rhythm-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes ai_probe,wander_probe`。AI 专项 175 项、游走专项 105 项通过，覆盖阶段边界、循环编号、HUD 倒计时、卸压关停和舒缓短追查。随后运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2`，本机双端加两名陪练完成两局，结果一致，最终位置误差 0 像素。
+
 ## 2026-11-09 陪练近身交战曲线
 
 - 正式配置 `resources/ai/default_bot_profile.tres` 从开局计时。前 30 秒为 15%，30–90 秒平滑升至 70%，90–120 秒保持 70%，120–150 秒平滑升至 80%，之后保持 80%。`scripts/game/simple_ai.gd` 用原有 smoothstep 实现两段过渡。`BotProfile` 支持调节中段时间和概率，未设置有效中段时间的旧配置沿用单段平滑曲线。
@@ -19,15 +24,15 @@
 
 ## 2026-11-09 敌人 AI 计时核查
 
-- 核对编辑器当前打开的工程。`project.godot` 使用 60 tick／秒，`resources/default_rules.tres` 将正式对局上限设为 180 秒。`scripts/ai/ai_rhythm.gd` 为怪物安排开局舒缓 8 秒，之后循环高压 24 秒、卸压 2 秒、舒缓 8 秒。舒缓前 4 秒关闭主动行为，后 4 秒每只最多开启一轮短追查。
+- 核对编辑器当前打开的工程。`project.godot` 使用 60 tick／秒，`resources/default_rules.tres` 将正式对局上限设为 180 秒。`scripts/ai/ai_rhythm.gd` 定义怪物公共节奏，现行参数见「地图怪物节奏」。
 - 怪物预算见 `scripts/ai/monster_strategy.gd` 和 `scripts/ai/leaves/monster_*.gd`。舒缓、高压大圈、高压小圈的调查／搜索（含最后 1 秒停听）／总预算分别为 2／1／3、12／4／16、6／2／8 秒。用尽后停追至少 3 秒。攻击链为 0.8 秒预警、0.2 秒攻击、0.8 秒恢复，再留 1 秒预警空档。半径 6 米起用小圈规则，2 米起停止发起新追查或攻击。默认 180 秒局限下，6 米在时限处到达，2 米对应开局后 225 秒。
 - 陪练计时以 `scripts/ai/bot_profile.gd` 与 `resources/default_rules.tres` 为准。默认标准档每 0.1 秒决策，感知延迟 0.2–0.4 秒。近身交战概率已更新，现行参数见「陪练近身交战曲线」。默认主动脱离 2 秒，再对同目标保留 3 秒间隔。真人和陪练共用 0.5 秒蓄力、最多 20 tick 冲撞、冲撞结束后 3 秒冷却。
 - 复核在本项目根目录执行 `rg -n 'CALM|PRESSURE|RELEASE|investigate|search|total' scripts/ai/ai_rhythm.gd scripts/ai/monster_strategy.gd`，并查看 `scripts/ai/bot_profile.gd` 和 `resources/default_rules.tres`。本次结论来自源码及实际加载资源，未运行对局，未修改游戏逻辑。
 
 ## 2026-11-09 战斗 HUD 第三格
 
-- `scripts/ui/game_ui.gd` 移除顶部第三格的常驻安全区状态文字。第三格留空，圈外倒计时和等待复活提示移到状态栏下方。`tests/presentation_probe.gd` 对应调整了正常状态与圈外提示的断言。
-- 在 `E:\desktop\codex\.tmp\ColGame-hud-zone-text-20261109\project` 使用 Godot 4.7.2 运行 `--headless --path <副本路径> res://hud_zone_probe.tscn`，日志以 `HUD PASS` 验证第三格为空、倒计时与命数可读、圈外和复活提示位于状态栏外。
+- `scripts/ui/game_ui.gd` 移除顶部第三格的安全区状态文字，并把状态栏贴图裁切至源图宽 488 像素，边框在倒计时格右侧结束。圈外倒计时和等待复活提示位于状态栏下方。`tests/presentation_probe.gd` 检查缩短后的边框范围。
+- 在 `E:\desktop\codex\.tmp\ColGame-hud-zone-text-20261109\project` 使用 Godot 4.7.2 运行 `--headless --path <副本路径> res://hud_crop_probe.tscn`，日志以 `HUD CROP PASS` 验证边框宽 244 个界面单位，完整包住存活人数、命数和倒计时。
 
 ## 2026-11-09 玩家命数与安全区复活
 

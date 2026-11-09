@@ -58,7 +58,7 @@ static func limits(world, mind: Dictionary, now: int) -> Dictionary:
 	var rhythm := AIRhythm.sample(now - world.game.start_tick)
 	var radius: float = world.game.rules.safe_radius(now - world.game.start_tick)
 	var calm: bool = rhythm.phase == "calm" or mind.round_kind == "calm"
-	return {"open": rhythm.phase == "pressure" or (rhythm.phase == "calm" and rhythm.age >= 240),
+	return {"open": rhythm.phase == "pressure" or (rhythm.phase == "calm" and rhythm.remaining <= AIRhythm.CALM),
 		"stopped": radius <= 64, "global": rhythm.phase != "pressure" or radius <= 192,
 		"investigate": 120 if calm else 360 if radius <= 192 else 720,
 		"total": 180 if calm else 480 if radius <= 192 else 960,

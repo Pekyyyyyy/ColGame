@@ -482,9 +482,24 @@ func _check_monster_pressure() -> void:
 	MonsterStrategy.hear(mind, _monster_sound(1440), 80, 1440)
 	game.world._update_monster(monster, 1440)
 	verify(mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Unload phase retained active pursuit")
-	game.world._update_monster(monster, 1560)
-	verify(mind.velocity == Vector2.ZERO, "Strong release resumed after the transition")
-	verify(AIRhythm.sample(479).phase == "calm" and AIRhythm.sample(480).phase == "pressure" and AIRhythm.sample(1920).phase == "release" and AIRhythm.sample(2040).phase == "calm", "Public pressure clock has incorrect boundaries")
+	MonsterStrategy.hear(mind, _monster_sound(1679), 80, 1679)
+	game.world._update_monster(monster, 1679)
+	verify(mind.round_start < 0 and mind.velocity == Vector2.ZERO, "Release ended before its last tick")
+	game.world._update_monster(monster, 1680)
+	verify(mind.round_start == 1680 and mind.round_kind == "calm" and mind.velocity.length() > 0.0 and mind.velocity.length() <= 51.21, "Cyclic calm did not open a short investigation")
+
+	var clock := {
+		0: ["calm", -1, 480], 479: ["calm", -1, 1],
+		480: ["pressure", 0, 1440], 1919: ["pressure", 0, 1],
+		1920: ["release", 0, 240], 2159: ["release", 0, 1],
+		2160: ["calm", 0, 240], 2399: ["calm", 0, 1],
+		2400: ["pressure", 1, 1440], 3840: ["release", 1, 240],
+		4080: ["calm", 1, 240], 4320: ["pressure", 2, 1440],
+	}
+	for elapsed in clock:
+		var rhythm := AIRhythm.sample(elapsed)
+		verify([rhythm.phase, rhythm.cycle, rhythm.remaining] == clock[elapsed], "Public pressure clock mismatch at tick %d" % elapsed)
+	verify(AIRhythm.label(1920, 800.0) == "怪物卸压 · 4 秒" and AIRhythm.label(2160, 800.0) == "怪物舒缓 · 4 秒", "HUD did not show the new phase countdowns")
 
 func _check_monster_spacing() -> void:
 	_quiet_monsters()

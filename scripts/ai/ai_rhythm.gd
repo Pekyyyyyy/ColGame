@@ -1,17 +1,19 @@
 extends RefCounted
 class_name AIRhythm
 ## Public, deterministic encounter clock. No actor information is shared.
-const CALM := 480
+const OPENING_CALM := 480
 const PRESSURE := 1440
-const RELEASE := 120
-const STRONG_RELEASE := 240
+const RELEASE := 240
+const CALM := 240
+const CYCLE_TICKS := PRESSURE + RELEASE + CALM
 
 static func sample(elapsed: int) -> Dictionary:
 	var age := maxi(0, elapsed)
-	if age < CALM:
-		return {"phase": "calm", "age": age, "cycle": -1, "remaining": CALM - age}
-	var cycle := (age - CALM) / (PRESSURE + RELEASE + CALM)
-	age = (age - CALM) % (PRESSURE + RELEASE + CALM)
+	if age < OPENING_CALM:
+		return {"phase": "calm", "age": age, "cycle": -1, "remaining": OPENING_CALM - age}
+	age -= OPENING_CALM
+	var cycle := age / CYCLE_TICKS
+	age %= CYCLE_TICKS
 	if age < PRESSURE:
 		return {"phase": "pressure", "age": age, "cycle": cycle, "remaining": PRESSURE - age}
 	age -= PRESSURE

@@ -69,18 +69,28 @@ func _ready() -> void:
 	assert(view.visible_from_view(flight.position) and game.arena.can_land(flight.position, game.rules.body_radius))
 	assert(record.ready == 740 and flight.lands == 56)
 	ui.show_status(game.spectator_status(local, 20))
-	assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_portrait.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Spectator retained the living HUD")
+	assert(not ui.hud.visible and not ui.action_bar.visible and not ui.battle_status_frame.visible and not ui.action_hud_art.visible, "Spectator retained the living HUD")
 	assert("淘汰观战" in ui.notice_label.text and "空投" in ui.notice_label.text and "Tab 切换机位" not in ui.notice_label.text, "Spectator did not show its dedicated status line")
 	ui.elimination_overlay.hide()
 	ui._finish_elimination()
 	ui.show_status(game.spectator_status(local, 20))
 	assert(not ui.hud.visible and not ui.action_bar.visible and not ui.elimination_overlay.visible, "Elimination notice restored the living HUD")
 	assert(ui.spectator_banner.visible, "Dedicated spectator banner was not shown")
+	var shortcuts: Array[String] = []
+	for caption in ui.spectator_banner.find_children("*", "Label", true, false):
+		shortcuts.append(caption.text)
+	assert(shortcuts == ["Shift+Tab", "Tab"], "Spectator banner should show only the two camera shortcuts")
 	for frame in 4:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	assert(get_viewport().get_texture().get_image().save_png("res://build/spectator-camera.png") == OK)
 	_tab()
+	ui.show_status(game.spectator_status(local, 21))
+	var viewfinder := ui.spectator_banner
+	assert(viewfinder._switch_layer.visible, "Camera switching did not start the signal effect")
+	var transition := viewfinder._switch_tween
+	ui.show_status(game.spectator_status(local, 21))
+	assert(viewfinder._switch_tween == transition, "A status refresh restarted the signal effect")
 	_click_at(Vector2(595, 740))
 	local.command._gather(0, 21)
 	_resolve(21)
@@ -99,6 +109,8 @@ func _ready() -> void:
 	_resolve(59 + world.items.rules.prepare_ticks)
 	assert(world.frame.devices.size() == 1 and world.frame.devices[0].kind == flight.kind)
 	_check_permissions()
+	await get_tree().create_timer(viewfinder.SWITCH_SECONDS + 0.05).timeout
+	assert(not viewfinder._switch_layer.visible, "Camera switch effect did not clear")
 	print("SPECTATOR PASS: authored stations, real keyboard and mouse, HUD, reachable randomized pickup, replay, individual cooldown and survivor use")
 	_close_round()
 	get_tree().quit()

@@ -117,9 +117,9 @@ func _check_monster_wander() -> void:
 	game.world._update_monster(monster, 1920)
 	verify(game.world.frame.monsters[0].velocity == Vector2.ZERO, "Wander bypassed the unload phase")
 	game.rules.zone_enabled = true
-	game.start_tick = -225 * 60
+	game.start_tick = -136 * 60
 	game.world._update_monster(monster, 1921)
-	verify(game.world.frame.monsters[0].decision == "endgame_wait" and game.world.frame.monsters[0].velocity == Vector2.ZERO, "Wander bypassed the final zone stop")
+	verify(game.world.frame.monsters[0].phase == "wander", "Final eight-meter zone blocked high-pressure wandering")
 
 func _check_sampling() -> void:
 	var arena := ColGameArena.new()

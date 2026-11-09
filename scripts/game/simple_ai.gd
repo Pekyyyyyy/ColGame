@@ -55,6 +55,9 @@ var _disengage_goal := Vector2.ZERO
 var _conflict_target := 0
 var _conflict_target_last_seen := -1
 var _conflict_resolved := false
+var visit_position := Vector2.ZERO
+var visit_platform := -1
+var visit_until := -1
 
 func _init(owner_actor: PlayerActor, actors: Array[PlayerActor], owner_arena: ColGameArena) -> void:
 	actor = owner_actor
@@ -80,6 +83,7 @@ func gather(current_tick: int) -> Vector2:
 	request_dash = false
 	request_interact = false
 	if current_tick < start_tick or actor.death_tick >= 0:
+		visit_until = -1
 		return Vector2.ZERO
 	tick = current_tick
 	var elapsed := maxi(1, tick - _last_gather) if _last_gather >= 0 else 1
@@ -123,9 +127,20 @@ func gather(current_tick: int) -> Vector2:
 		return Vector2.ZERO
 	if tick < actor.dash_until:
 		return actor.dash_direction
+	if decision == "visit_player_position" and actor.height_layer == 1:
+		return point.direction_to(_goal)
 	return navigation.direction(self)
 
+func visit_player_position(location: Vector2, platform: int, until: int) -> void:
+	visit_position = location
+	visit_platform = platform
+	visit_until = until
+	_next_think = -1
+	navigation.reset_progress()
+
 func _consider_item() -> void:
+	if decision == "visit_player_position":
+		return
 	if actor.item_until >= 0 or actor.height_layer != 0 or actor.transit_until >= 0 or actor.charge_until >= 0 or tick < actor.dash_until:
 		return
 	if request_interact:

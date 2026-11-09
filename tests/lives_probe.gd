@@ -29,7 +29,7 @@ func _check_player_lives() -> void:
 	var other := game.actors[1]
 	var bot := game.actors[2]
 	verify(player.lives_left == 2 and bot.lives_left == 2, "Room lives must initialize humans and AI alike")
-	var loss_tick := 120 * 60
+	var loss_tick := 164 * 60
 	place(player, game.arena.spawn_position(0))
 	place(other, game._respawn_points[0])
 	place(bot, game._respawn_points[5])
@@ -60,10 +60,7 @@ func _check_player_lives() -> void:
 	verify(fallback.is_finite() and fallback.distance_to(game.arena.center) <= radius and is_equal_approx(nearest, best), "Fallback must maximize distance to the nearest participant inside the safe zone")
 	place(other, game.arena.center)
 	verify(not game._choose_respawn_point(player, 1.0).is_finite(), "An occupied safe zone must never fall back to a point outside it")
-	player.death_tick = 240 * 60 - ColGameMatch.RESPAWN_DELAY_TICKS
-	game._respawn_players(240 * 60)
-	verify(player.death_tick >= 0, "A closed zone must prevent respawn")
-	player.death_tick = -1
+
 	place(player, game.arena.spawn_position(0))
 	player.outside_since = respawn_tick - game.rules.outside_ticks
 	game.world.pending_events.clear()

@@ -131,8 +131,7 @@ func _room_changed(snapshot: Dictionary) -> void:
 		if not _map_fixture:
 			Session.map_seed = 20261030 + reports.size() * 7919
 		# Changing a rule must preserve readiness and reach every peer before loading.
-		Session.update_settings({"zone": not Session.settings.zone})
-		if _platform_fixture: Session.update_settings({"environment": false})
+		Session.update_settings({"rear_hit": reports.size() % 2 == 1, "player_lives": 3 if reports.size() % 2 == 0 else 2})
 		for player in Session.roster.values():
 			if not player.ready:
 				_fail("changing room settings cleared readiness")
@@ -142,15 +141,19 @@ func _room_changed(snapshot: Dictionary) -> void:
 func _build_round(ids: Array, number: int, layout: ArenaLayout) -> void:
 	if _ds:
 		assert(not ids.has(1) and ids.size() <= Session.MAX_PLAYERS, "DS consumed a player slot")
-	if Session.settings.zone != (number % 2 == 0):
+	var expected_lives := 3 if number % 2 == 1 else 2
+	if Session.settings.rear_hit != (number % 2 == 0) or Session.settings.player_lives != expected_lives:
 		_fail("updated room settings did not reach peer before loading")
 		return
 	super._build_round(ids, number, layout)
-	assert(game.rules.player_lives == 2 and game.rules.rear_hit_required, "Room overrode the fixed combat defaults")
+	assert(game.rules.player_lives == expected_lives and game.rules.rear_hit_required == Session.settings.rear_hit, "Room combat settings did not reach the match")
+	assert(game.rules.environment_enabled and game.rules.high_points_enabled and game.rules.zone_enabled, "Removed room options disabled a default system")
 	for participant in game.actors:
-		assert(participant.lives_left == 2 and participant.confirmed_lives_left == 2)
+		assert(participant.lives_left == expected_lives and participant.confirmed_lives_left == expected_lives)
+	if _platform_fixture:
+		game.rules.environment_enabled = false # Isolate platform timing from monster attacks.
 	# Spectator and duel-ending fixtures start the victim on the final life.
-	# Regular four-player rounds retain both lives and exercise replicated respawn.
+	# Regular four-player rounds retain the selected lives and exercise replicated respawn.
 	if _items_fixture or expected_players == 2 and _ai_count == 0:
 		game.actors[1].lives_left = 1
 		game.actors[1].confirmed_lives_left = 1

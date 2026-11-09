@@ -19,7 +19,7 @@ func _run() -> void:
 	var old_owner := Session.room_owner_id
 	_commands.rpc()
 	await get_tree().create_timer(1.0).timeout
-	assert(not Session.settings.environment and Session.settings.zone, "Owner authorization failed")
+	assert(not Session.settings.rear_hit and Session.settings.player_lives == 4, "Owner authorization failed")
 	assert(Session.phase == "lobby" and Session.roster.size() == 4)
 	_depart.rpc_id(old_owner)
 	while Session.human_count() != 3:
@@ -49,10 +49,10 @@ func _run() -> void:
 @rpc("authority", "call_remote", "reliable")
 func _commands() -> void:
 	if multiplayer.get_unique_id() == Session.room_owner_id:
-		Session.update_settings({"environment": false})
+		Session.update_settings({"rear_hit": false, "player_lives": 4})
 		Session.change_ai_count(1)
 	else:
-		Session.update_settings({"zone": false})
+		Session.update_settings({"rear_hit": true, "player_lives": 5})
 		Session.change_ai_count(1)
 		Session.start_round()
 	Session.return_to_lobby()

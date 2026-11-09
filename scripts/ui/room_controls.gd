@@ -18,7 +18,7 @@ const LIME := Color("f3b447")
 const ACTIVE := Color("513022")
 const HOVER := Color("62402c")
 const PRESSED := Color("7b5132")
-const RULES := {"environment": "怪物与陷阱", "high_points": "高点争夺", "zone": "安全区收缩"}
+const RULES := {"rear_hit": "仅背部命中可淘汰"}
 
 var room: Dictionary
 var accent := LIME

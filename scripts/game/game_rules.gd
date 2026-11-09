@@ -8,7 +8,7 @@ const ZONE_MIN_RADIUS_METERS := 8.0
 const ZONE_SHRINK_STEPS := 5
 const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item contacts.
 @export_category("玩法规则")
-## 每名真人和陪练 AI 在一局中的初始命数。默认 2，房间内不可调整。
+## 每名真人和陪练 AI 在一局中的初始命数。默认 2，房主可在房间规则中调整。
 @export_range(1, 5, 1) var player_lives: int = 2
 @export_group("移动与物理")
 ## 移动速度。单位：世界单位/秒。默认 96，即 3 米/秒；这是力驱动的目标速度，实际速度还受碰撞影响。
@@ -46,7 +46,7 @@ const DASH_CONTACT_MARGIN := 0.5 # Sub-pixel tolerance for swept body and item c
 @export_range(0.0, 80.0, 1.0) var knockback_height := 32.0
 ## 正面碰撞后恢复完整移动驱动力所需的时间步。60 步为 1 秒，0 表示立即恢复。期间可瞄准和转向。
 @export_range(0, 30) var impact_recovery_ticks := 12
-## 玩家冲撞必须命中目标背部才会扣命，耗尽命数后淘汰。默认开启，房间内不可调整。
+## 玩家冲撞必须命中目标背部才会扣命，耗尽命数后淘汰。默认开启，房主可在房间规则中调整。
 @export var rear_hit_required := true
 ## 背部判定角度。单位：度。默认 100，表示以目标背向为中心的完整扇区角度；仅在启用背击规则时生效。
 @export_range(1.0, 180.0) var rear_cone_degrees: float = 100.0

@@ -45,6 +45,8 @@ func _fit_canvas() -> void:
 	_canvas.position = (size - DESIGN_SIZE * factor) * 0.5
 
 func update_room(snapshot: Dictionary) -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	var lives_focus: String = focus.name if is_instance_valid(focus) and _hud.is_ancestor_of(focus) and String(focus.name).begins_with("PlayerLives_") else ""
 	room = snapshot
 	_ids = Session.ordered_ids(room.players)
 	_page = clampi(_page, 0, maxi(0, ceili(_ids.size() / 4.0) - 1))
@@ -56,6 +58,8 @@ func update_room(snapshot: Dictionary) -> void:
 			_close_drawer()
 			return
 	_refresh()
+	if not lives_focus.is_empty():
+		_focus_button(lives_focus)
 
 func _assigned(id: int) -> int:
 	return room.players[id].get("character", _ids.find(id) % ANIMALS.frames.size())
@@ -308,3 +312,24 @@ func _build_rules(sheet: Control) -> void:
 		check.position = Vector2(25, y)
 		check.size = Vector2(348, 47)
 		y += 58
+	var row := Panel.new()
+	row.add_theme_stylebox_override("panel", box(TILE, EDGE))
+	sheet.add_child(row)
+	row.position = Vector2(25, y)
+	row.size = Vector2(348, 47)
+	_label(row, "玩家命数", Rect2(10, 0, 103, 47), 16)
+	var lives: int = room.settings.get("player_lives", Session.DEFAULT_SETTINGS.player_lives)
+	for value in range(Session.MIN_PLAYER_LIVES, Session.MAX_PLAYER_LIVES + 1):
+		var selected := value == lives
+		var x := 114 + (value - Session.MIN_PLAYER_LIVES) * 45
+		if room.host:
+			var button := _button(row, str(value), Rect2(x, 6, 39, 35), _select_player_lives.bind(value), selected, selected)
+			button.name = "PlayerLives_%d" % value
+		else:
+			var label := _label(row, str(value), Rect2(x, 6, 39, 35), 16, LIME if selected else MUTED)
+			label.name = "PlayerLives_%d" % value
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _select_player_lives(value: int) -> void:
+	if value != room.settings.get("player_lives", Session.DEFAULT_SETTINGS.player_lives):
+		settings_requested.emit({"player_lives": value})

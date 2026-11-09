@@ -118,9 +118,8 @@ func _build_round(ids: Array, round_id: int, layout: ArenaLayout) -> void:
 	game.name = "Match"
 	add_child(game)
 	game.rules = game.rules.duplicate()
-	game.rules.environment_enabled = Session.settings.environment
-	game.rules.high_points_enabled = Session.settings.high_points
-	game.rules.zone_enabled = Session.settings.zone
+	game.rules.player_lives = Session.settings.player_lives
+	game.rules.rear_hit_required = Session.settings.rear_hit
 	game.build(ids, round_id, bot_mode, layout, Session.roster, Session.round_seed)
 	game.finished.connect(Session.mark_results)
 	if is_instance_valid(ui):

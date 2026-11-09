@@ -92,6 +92,8 @@
 
 ## 2026-11-09 单机陪练接收玩家坐标
 
-- 从正式开局起，每 30 秒在确认的对局帧读取真人位置和在场状态。从同一帧仍在场的陪练中按对局种子随机抽一名，只向它提交坐标。真人倒地或无在场陪练时跳过当次发令。
+- 从正式开局起，第 30、60 秒各发令一次，第 75 秒起每 15 秒发令一次。每次在确认的对局帧读取真人位置和在场状态。从同一帧仍在场的陪练中按对局种子随机抽一名，只向它提交坐标。真人倒地或无在场陪练时跳过当次发令。
 - `scripts/game/match.gd` 负责单机发令，`scripts/game/simple_ai.gd` 和 `scripts/ai/leaves/visit_player_position.gd` 在 `scenes/ai/bot_tree.tscn` 中接入移动与攀爬。陪练先处理已开始的动作、避险和回圈，再前往采样坐标。抵达附近、倒地或 30 秒有效期结束后恢复通常行为。
-- 在 E 盘项目副本用 Godot 4.7.2 验证。4／8 人单机回归已通过，连续发令与实际寻路专项正在运行。
+- 在 `E:\desktop\codex\.tmp\ColGame-solo-player-position-20261109\project` 使用 `E:\godot\Godot_v4.7.2-stable_win64_console.exe`。运行 `tools/test-solo.ps1 -Godot <控制台程序>` 和 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes ai_probe,platform_probe,lives_probe`，均通过。
+- 使用同一控制台程序运行 `--headless --path <副本路径> res://tests/position_visit_probe.tscn`，验证正式单机流程第 30、60 秒各发一次，首个陪练绕过真实地图障碍抵达玩家移动前的位置。加 `-- --lan` 验证局域网房间第 30 秒没有发令。另运行 `res://tests/position_visit_platform_probe.tscn` 验证指令驱动上下台。日志位于副本上一级，成功标记分别是 `POSITION VISIT PASS`、`LAN POSITION PASS` 和 `POSITION PLATFORM PASS`。
+- 15 秒节奏验证使用 `E:\desktop\codex\.tmp\ColGame-solo-player-position-cadence-20261109\project`。从该副本运行控制台程序 `--headless --path <副本路径> res://tests/position_cadence_probe.tscn`，日志 `position_cadence.log` 以 `CADENCE PASS` 确认第 30、60、75、90 秒各发令一次，且指令有效期为 30 秒。同一副本的 4／8 人单机回归通过。

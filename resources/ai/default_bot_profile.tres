@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="BotProfile" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="BotProfile" format=3 uid="uid://imkdrisjmf18"]
 
-[ext_resource type="Script" path="res://scripts/ai/bot_profile.gd" id="1"]
+[ext_resource type="Script" uid="uid://ctsies8vx6c1p" path="res://scripts/ai/bot_profile.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
+difficulty = 2
 conflict_ramp_start_seconds = 30.0
 conflict_plateau_start_seconds = 90.0
 conflict_plateau_end_seconds = 120.0

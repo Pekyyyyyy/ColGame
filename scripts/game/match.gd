@@ -10,6 +10,9 @@ const MAX_KNOCKOUT_VIEW_TICKS := 40
 const RESPAWN_DELAY_TICKS := 60
 const RESPAWN_RETRY_TICKS := 15
 const SOLO_POSITION_INTERVAL_SECONDS := 30
+const SOLO_POSITION_FAST_INTERVAL_SECONDS := 15
+const SOLO_POSITION_SPEEDUP_SECONDS := 60
+const SOLO_POSITION_ORDER_DURATION_SECONDS := 30
 var rules: GameRules = preload("res://resources/default_rules.tres")
 var actors: Array[PlayerActor] = []
 var arena: ColGameArena
@@ -395,9 +398,14 @@ func _after_simulation() -> void:
 					_finish_round(tick, winner_id)
 					break
 			if Session.offline_mode and tick > start_tick:
+				var elapsed := tick - start_tick
 				var interval := NetworkTime.seconds_to_ticks(SOLO_POSITION_INTERVAL_SECONDS)
-				if (tick - start_tick) % interval == 0:
-					_send_solo_player_position(tick, interval)
+				var speedup_tick := NetworkTime.seconds_to_ticks(SOLO_POSITION_SPEEDUP_SECONDS)
+				if elapsed > speedup_tick:
+					elapsed -= speedup_tick
+					interval = NetworkTime.seconds_to_ticks(SOLO_POSITION_FAST_INTERVAL_SECONDS)
+				if elapsed % interval == 0:
+					_send_solo_player_position(tick)
 	for tick in events.keys():
 		if tick < NetworkRollback.history_start:
 			events.erase(tick)
@@ -433,7 +441,7 @@ func _after_simulation() -> void:
 			"lives_left": local.confirmed_lives_left if local else rules.player_lives, "respawning": local != null and local.death_tick >= 0 and local.lives_left > 0})
 
 
-func _send_solo_player_position(tick: int, interval: int) -> void:
+func _send_solo_player_position(tick: int) -> void:
 	var player := local_actor()
 	if not player:
 		return
@@ -451,7 +459,8 @@ func _send_solo_player_position(tick: int, interval: int) -> void:
 	rng.seed = [Session.round_seed, round_id, tick].hash()
 	var brain := candidates[rng.randi_range(0, candidates.size() - 1)]
 	var platform: int = player_state[":platform_index"] if player_state[":height_layer"] == 1 else -1
-	brain.visit_player_position(player_state[":physics_state"][NetworkRigidBody2D.ORIGIN], platform, tick + interval)
+	var expires := tick + NetworkTime.seconds_to_ticks(SOLO_POSITION_ORDER_DURATION_SECONDS)
+	brain.visit_player_position(player_state[":physics_state"][NetworkRigidBody2D.ORIGIN], platform, expires)
 
 
 func spectator_status(local: PlayerActor, tick: int) -> Dictionary:

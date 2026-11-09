@@ -52,6 +52,8 @@ func _ready() -> void:
 	ui.show_room(snapshot)
 	await capture("ds-guest")
 	ui.board._show_drawer(ui.board.Drawer.RULES)
+	assert(ui.board.find_children("*", "CheckButton", true, false).size() == 3, "Room must expose only environment, high points and zone")
+	assert(ui.board.find_children("PlayerLives_*", "", true, false).is_empty(), "Removed life selector is still visible")
 	for check in ui.board.find_children("*", "CheckButton", true, false): assert(check.disabled)
 	await capture("rules-guest")
 	# An open drawer must react to a DS ownership transfer without recreating the UI.
@@ -90,8 +92,18 @@ func _ready() -> void:
 	assert(ui.board == null and ui.connection_setup == null)
 	ui.show_room({"phase": "connecting"})
 	assert(ui.page_art.visible and ui.page_art.texture == ui.OfflineLobby.BACKDROP)
+	_check_room_rules()
 	print("UNIFIED LOBBY PASS: setup routes, room permissions, ready/cancel, selection, DS transfer, start, resize and cleanup")
 	get_tree().quit()
+
+func _check_room_rules() -> void:
+	Session.start_solo("Fixed rules probe")
+	Session.update_settings({"rear_hit": false, "player_lives": 5, "zone": false})
+	assert(Session.settings == {"environment": true, "high_points": true, "zone": false}, "Removed room options were still editable")
+	Session._room_state(Session.roster, "lobby", {"rear_hit": false, "player_lives": 1, "high_points": false})
+	assert(Session.settings == {"environment": true, "high_points": false, "zone": true}, "Legacy snapshot restored removed room options")
+	Session.leave()
+	assert(Session.settings == Session.DEFAULT_SETTINGS)
 
 func button(label: String) -> Button:
 	return ui.board.find_child(label, true, false) as Button

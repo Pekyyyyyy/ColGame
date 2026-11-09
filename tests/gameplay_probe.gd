@@ -41,6 +41,8 @@ func place(actor: PlayerActor, point: Vector2) -> void:
 	actor.before_step_position = point
 
 func reset() -> void:
+	# These isolated contact fixtures exercise a final life; respawns have their own probe.
+	game.rules.player_lives = 1
 	game.bot_acoustics = preload("res://scripts/ai/bot_acoustics.gd").new()
 	game.start_tick = 0
 	game.rules.environment_enabled = false
@@ -64,6 +66,8 @@ func reset() -> void:
 		place(actor, Vector2(600 + actor.slot * 35, 1040))
 		actor.death_tick = -1
 		actor.confirmed_dead = false
+		actor.lives_left = 1
+		actor.confirmed_lives_left = 1
 		actor.charge_until = -1
 		actor.dash_until = -1
 		actor.impact_tick = -1
@@ -203,7 +207,7 @@ func _check_impact_response() -> void:
 			step(tick)
 			if a.impact_tick == tick: break
 		var hit := a.impact_tick
-		verify(hit >= 42, "Dash did not register a wall impact")
+		verify(hit >= game.rules.charge_ticks, "Dash did not register a wall impact")
 		var cues: Array = game.events[hit].filter(func(e): return e.type == "impact")
 		verify(cues.size() == 1 and cues[0].surface == "wall" and cues[0].normal.x < -0.99, "Wall cue lost material or contact direction")
 		verify(absf(cues[0].intensity - aim.x) < 0.01, "Glancing impact did not carry reduced feedback strength")
@@ -229,7 +233,7 @@ func _check_impact_response() -> void:
 	for tick in range(75):
 		step(tick)
 		if a.impact_tick == tick: break
-	verify(a.impact_tick >= 42 and a.direct_state.linear_velocity.x > 0 and a.direct_state.linear_velocity.y > 0, "Inside corner did not rebound away from both walls")
+	verify(a.impact_tick >= game.rules.charge_ticks and a.direct_state.linear_velocity.x > 0 and a.direct_state.linear_velocity.y > 0, "Inside corner did not rebound away from both walls")
 	reset()
 	game.rules.rear_hit_required = true
 	place(a, Vector2(500, 520))
@@ -240,7 +244,7 @@ func _check_impact_response() -> void:
 		step(tick)
 		if b.impact_tick == tick: break
 	var contact := b.impact_tick
-	verify(contact >= 42 and b.death_tick < 0 and b.impact_vector.x > 0.99, "Frontal hit should push a surviving player away")
+	verify(contact >= game.rules.charge_ticks and b.death_tick < 0 and b.impact_vector.x > 0.99, "Frontal hit should push a surviving player away")
 	var hit_x: float = b.direct_state.transform.origin.x
 	var hit_speed: float = b.direct_state.linear_velocity.x
 	verify(hit_speed >= game.rules.dash_speed * game.rules.dash_knockback - 0.1, "Solver and authored knockback failed to reach the target speed")
@@ -261,7 +265,7 @@ func _check_impact_response() -> void:
 		if b.death_tick == tick: break
 	contact = b.death_tick
 	hit_x = b.direct_state.transform.origin.x
-	verify(contact >= 42, "Knockout fixture missed the victim")
+	verify(contact >= game.rules.charge_ticks, "Knockout fixture missed the victim")
 	var furthest_x := hit_x
 	for tick in range(contact + 1, contact + 15):
 		step(tick)

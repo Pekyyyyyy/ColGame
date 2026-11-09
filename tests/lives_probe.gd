@@ -6,7 +6,7 @@ var game: ColGameMatch
 func _ready() -> void:
 	game = ColGameMatch.new()
 	game.rules = GameRules.new()
-	game.rules.player_lives = 2
+	verify(game.rules.player_lives == 2 and game.rules.rear_hit_required, "Defaults must use two lives and rear hits")
 	game.rules.environment_enabled = false
 	add_child(game)
 	var generator := preload("res://resources/maps/map_library_generator.tres")

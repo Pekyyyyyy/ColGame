@@ -6,6 +6,7 @@ func _ready() -> void:
 	game.rules = GameRules.new()
 	add_child(game)
 	game.build([1, 2, 3, 4, 5, 6, 7, 8], 1)
+	game.world.frame.pickups.clear()
 	game.start_tick = 0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -77,10 +78,14 @@ func _check_combat() -> void:
 	fresh()
 	var a := game.actors[0]
 	var b := game.actors[1]
+	place(b, Vector2(568, 520))
 	a.cooldown_until = 240
 	var brain := brain_for(a)
 	var movement := brain.gather(0)
 	verify(brain.decision == "recover_distance" and movement.x < -0.5 and not brain.request_dash, "Cooling bot walked into opponent")
+	place(b, Vector2(610, 520))
+	movement = brain.gather(6)
+	verify(brain.decision == "recover_distance" and absf(movement.x) < 0.1 and not brain.request_dash, "Cooling bot did not strafe at a safe distance")
 	fresh()
 	place(a, Vector2(500, 25))
 	place(b, Vector2(600, 25))
@@ -96,6 +101,7 @@ func _check_combat() -> void:
 	fresh()
 	brain = brain_for(a)
 	brain.attack_retry_at = 24
+	b.facing = Vector2.LEFT
 	for now in range(0, 61, 6):
 		place(b, Vector2(610 + now * 1.6, 520))
 		brain.gather(now)
@@ -112,11 +118,38 @@ func _check_combat() -> void:
 	verify(attacks == 1 and a.dash_count == 1 and b.death_tick >= 0, "Stationary opportunity did not produce one real charged kill")
 	fresh()
 	game.rules.rear_hit_required = true
+	place(b, Vector2(558, 520))
 	b.facing = Vector2.LEFT
+	b.command.aim = Vector2.LEFT
 	brain = brain_for(a)
-	for now in range(0, 61, 6):
-		brain.gather(now)
-		verify(not brain.request_dash, "Rear-hit mode accepted a frontal attack")
+	brain.profile.early_conflict_chance = 0.0
+	brain.gather(0)
+	verify(brain.request_dash and brain.decision == "attack", "Clear frontal impact did not take priority over disengage and flanking")
+	a.command.aim = brain.aim
+	a.command.dash_sequence += 1
+	for now in range(100):
+		step(now)
+		if b.knockback_start >= 0:
+			break
+	verify(a.dash_count == 1 and b.knockback_start >= 0 and b.death_tick < 0, "Frontal attack did not knock the target back without eliminating it")
+	fresh()
+	game.rules.rear_hit_required = true
+	place(b, Vector2(558, 520))
+	b.facing = Vector2.UP
+	b.command.aim = Vector2.UP
+	brain = brain_for(a)
+	attacks = 0
+	for now in range(200):
+		a.command.movement = brain.gather(now)
+		a.command.aim = brain.aim
+		if brain.request_dash:
+			verify(game.rules.is_rear_hit(b.facing, a.direct_state.transform.origin - b.direct_state.transform.origin), "Flanking bot attacked before reaching the rear arc")
+			a.command.dash_sequence += 1
+			attacks += 1
+		step(now)
+		if b.death_tick >= 0:
+			break
+	verify(attacks == 1 and b.death_tick >= 0, "Flanking bot did not circle a stationary opponent for a rear hit")
 
 func _check_hearing_and_search() -> void:
 	fresh()
@@ -322,6 +355,7 @@ func _check_reaction_and_evidence() -> void:
 	var b := game.actors[1]
 	var brain := brain_for(a)
 	brain.perception.reaction_override = -1
+	brain.profile.difficulty = BotProfile.Difficulty.STANDARD
 	var delay := brain.profile.reaction_ticks(a.slot)
 	for now in range(delay):
 		brain.gather(now)
@@ -387,10 +421,11 @@ func _check_regroup_and_budget() -> void:
 	brain.random.seed = 2
 	brain.gather(0)
 	var first_retry := brain.attack_retry_at
-	verify(first_retry == 24, "A valid opportunity did not establish a retry window")
-	for now in range(1, 24):
+	verify(first_retry == 12, "A valid opportunity did not establish a 0.2-second retry window")
+	for now in range(1, first_retry):
 		brain.gather(now)
-		verify(not brain.request_dash, "An opportunity was sampled again before 0.4 seconds")
+		verify(not brain.request_dash, "An opportunity was sampled again before the retry window ended")
+	brain.profile.difficulty = BotProfile.Difficulty.STANDARD
 	verify(is_equal_approx(brain.profile.attack_probability(true, true), 0.15) and is_equal_approx(brain.profile.attack_probability(false, true), 0.15), "Blind chance incorrectly depends on the pressure stage")
 
 func _check_conflict_curve() -> void:
@@ -402,8 +437,8 @@ func _check_conflict_curve() -> void:
 	verify(is_equal_approx(brain.conflict_chance(), 1.0), "Equal endpoint chances did not hold through the plateau")
 	brain.profile = game.rules.bot_profile.duplicate()
 	var expected := {
-		0: 0.15, 29: 0.15, 30: 0.15, 45: 0.2359375, 60: 0.425, 90: 0.7,
-		105: 0.7, 120: 0.7, 135: 0.75, 150: 0.8, 180: 0.8,
+		0: 0.65, 29: 0.65, 30: 0.65, 45: 0.6890625, 60: 0.775, 90: 0.9,
+		105: 0.9, 120: 0.9, 135: 0.94, 150: 0.98, 180: 0.98,
 	}
 	for seconds in expected:
 		brain.tick = game.start_tick + int(seconds) * 60
@@ -412,7 +447,7 @@ func _check_conflict_curve() -> void:
 	brain.tick = 0
 	var movement := brain.gather(0)
 	verify(brain.decision == "disengage" and movement.length() > 0.0 and not brain.request_dash, "Early nearby threat did not trigger one disengage decision")
-	verify(brain.disengage_until > brain.tick and brain.reengage_until >= brain.disengage_until, "Disengage did not reserve its minimum duration and re-engage cooldown")
+	verify(brain.disengage_until == brain.tick + 60 and brain.reengage_until == brain.tick + 120, "Disengage did not reserve one second to leave and one second to re-engage")
 	place(b, brain._disengage_goal)
 	brain.gather(6)
 	verify(brain.decision == "disengage", "An active disengage was canceled without a higher-priority threat")

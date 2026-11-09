@@ -39,6 +39,10 @@ script = ExtResource("6")
 [node name="VisitPlayerPosition" type="Node" parent="Priorities"]
 script = ExtResource("16")
 
+[node name="FrontalImpactOpportunity" type="Node" parent="Priorities"]
+script = ExtResource("9")
+frontal_only = true
+
 [node name="DisengageNearbyThreat" type="Node" parent="Priorities" unique_id=443776179]
 script = ExtResource("15")
 

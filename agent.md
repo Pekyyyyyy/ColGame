@@ -2,6 +2,13 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 陪练攻击性
+
+- 正式资源 `resources/ai/default_bot_profile.tres` 将开局、中段和后期的单次近身接战概率设为 65%、90%、98%，沿用 30／90／120／150 秒曲线节点。主动脱战目标距离为 4.5 米，脱离 1 秒，随后等待 1 秒即可再次挑战同一目标。冷却恢复距离缩至 3 米，攻击机会重试间隔缩至 0.2 秒。
+- `scenes/ai/bot_tree.tscn` 在脱战和绕侧前判断可见的正面冲撞机会。满足同层、射程、路径、冷却与安全条件即可发起冲撞。背击模式下，正面命中会击退对手。侧面遇敌且需要背击时，`scripts/ai/leaves/combat_position.gd` 比较两侧路线并逐段绕背。冷却期间达到恢复距离后横移。联机标识为 `ai-1.8-frontal-impact`。配置和行为说明见 `docs/ai-behavior.md`。
+- 测试副本为 `E:\desktop\codex\.tmp\ColGame-bot-aggression-20261109\project`。使用 Godot 4.7.2 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes ai_probe,wander_probe,platform_probe` 和 `tools/test-solo.ps1 -Godot <控制台程序>`。AI 169 项、游走 105 项、高塔 776 项及 4 人离线两局通过。AI 探针验证正面优先、正面击退、绕背淘汰、冷却横移、接战曲线和重试窗口。两项按标准难度断言的旧用例显式加载标准档，改动前日志为副本上一级的 `baseline-ai_probe.log`。
+- 同一副本运行 `tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2 -ReportDirectory build/frontal-impact-app`，双端加两名陪练完成两局，结果一致，最终位置误差 0 像素。离线和联机探针顺序运行，以便共用默认测试端口。
+
 ## 2026-11-09 战斗 HUD 文字复验
 
 - 当前工程的 `scripts/ui/game_ui.gd` 在空手 E 槽将「道具栏」与「交互」统一为 15 号字，常规对局的左下角操作说明已移除。观战状态和菜单通知继续使用各自的提示。圈外倒计时的字号按条幅高度缩放，覆盖超宽窗口。

@@ -5,6 +5,14 @@
 [resource]
 script = ExtResource("1")
 difficulty = 2
+retreat_distance = 96.0
+attack_retry_ticks = 12
 conflict_ramp_start_seconds = 30.0
 conflict_plateau_start_seconds = 90.0
 conflict_plateau_end_seconds = 120.0
+early_conflict_chance = 0.65
+plateau_conflict_chance = 0.9
+late_conflict_chance = 0.98
+disengage_distance = 144.0
+disengage_ticks = 60
+same_target_cooldown_ticks = 60

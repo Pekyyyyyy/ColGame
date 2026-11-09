@@ -2,6 +2,13 @@
 
 当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
 
+## 2026-11-09 战斗 HUD 文字复验
+
+- 当前工程的 `scripts/ui/game_ui.gd` 在空手 E 槽将「道具栏」与「交互」统一为 15 号字，常规对局的左下角操作说明已移除。观战状态和菜单通知继续使用各自的提示。圈外倒计时的字号按条幅高度缩放，覆盖超宽窗口。
+- 在 `E:\desktop\codex\.tmp\ColGame-hud-caption-cleanup-20261109\project` 使用 Godot 4.7.2 非无头依次运行 `res://tests/presentation_probe.tscn`、`res://tests/props_probe.tscn`、`res://tests/spectator_probe.tscn`。副本内仅重定向截图路径，三项均通过。演示探针验证 960 × 540、1920 × 1080、1024 × 768、1728 × 720 四种窗口的字号、操作说明与圈外条幅。
+- 复现可从测试副本运行 `E:\godot\Godot_v4.7.2-stable_win64_console.exe --path <副本路径> --audio-driver Dummy --log-file <E盘日志路径> res://tests/presentation_probe.tscn`，以 `PRESENTATION PASS` 为成功标记。日志在副本上一级，文件名以 `_probe-final-source.log` 结尾。实渲染截图见 `E:\codex\生成图像_按批次归档\20261109_184042_HEY_BUMP战斗文字复验\images`。
+
+
 ## 2026-11-09 高塔个人冷却
 
 - `scripts/game/world_simulation.gd` 保留共享使用窗口和安全下台流程，按高塔与玩家 ID 存储冷却截止时间。窗口结束时给登顶过的玩家（包括提前离场的玩家）与当时需要强制下台的玩家记冷却。未使用该塔的玩家可在下台完成后攀登。陪练感知读取自己的冷却。联机标识更新为 `platforms-4`。
@@ -15,9 +22,15 @@
 - `MonsterStrategy.selected` 在舒缓期间及尚未结束的舒缓轮次中，只选择距怪物 3 米内的线索。该距离也约束诱饵优先级和路线失败后的备用线索。近身攻击仍通过行为树优先分支处理 1.5 米内同层无遮挡的玩家，即使怪物正在停追或停听。联机标识为 `ai-1.7-calm-range`。
 - 使用 Godot 4.7.2 在 `E:\desktop\codex\.tmp\ColGame-calm-range-20261109\project` 运行 `tools/test-gameplay.ps1 -Godot <控制台程序> -Probes monster_calm_runtime_probe,wander_probe`。怪物专项 53 项通过，覆盖追查距离边界、线索离开范围后停追，以及停追期间近身攻击造成淘汰。游走专项 105 项通过。`tools/test-app.ps1 -Godot <控制台程序> -Players 2 -AI 2` 完成双端两局，最终位置误差 0 像素。全量 `ai_probe` 的陪练瞄准转速断言与 `map_probe` 的地图清理断言均在同目录的改动前 `baseline` 副本复现。
 
+## 2026-11-09 战斗提示与圈外条幅
+
+- `scripts/ui/game_ui.gd` 将 E 槽的「道具栏」「交互」统一为 15 号及相同描边，移除左下角的战斗操作说明。观战机位与空投状态使用原有独立显示逻辑。
+- 圈外倒计时移入顶部警告贴图的红色条幅。警告贴图按窗口完整铺展，文字按条幅安全区重新布局并按尺寸选择字号。「等待复活」在原状态区显示。
+- 在 `E:\desktop\codex\.tmp\ColGame-hud-caption-cleanup-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn`、`res://tests/props_probe.tscn` 和 `res://tests/spectator_probe.tscn`，三项通过。四种窗口尺寸验证倒计时在条幅内，截图位于 `E:\codex\生成图像_按批次归档\20261109_181335_HEY_BUMP圈外倒计时条幅\images`。
+
 ## 2026-11-09 道具槽双行文字
 
-- `scripts/ui/game_ui.gd` 在空手 E 槽内居中排列 15 号「道具栏」和 13 号「交互」。持有道具时两行一起切换为道具图标。沿用原槽位和 HUD 尺寸。
+- `scripts/ui/game_ui.gd` 在空手 E 槽内居中排列「道具栏」和「交互」。现行字号见上节。持有道具时两行一起切换为道具图标。沿用原槽位和 HUD 尺寸。
 - 在 `E:\desktop\codex\.tmp\ColGame-item-caption-20261109\project` 用 Godot 4.7.2 非无头运行 `res://tests/presentation_probe.tscn` 和 `res://tests/props_probe.tscn`，均通过。已检查实渲染截图 `E:\codex\生成图像_按批次归档\20261109_180829_HEY_BUMP道具栏双行文字\images\echo-1920x1080.png`。
 
 ## 2026-11-09 缩小右下角战斗 HUD

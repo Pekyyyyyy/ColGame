@@ -696,7 +696,7 @@ func _finish_elimination() -> void:
 func _layout_zone_warning() -> void:
 	var artwork_scale := zone_warning_frame.size / ZONE_WARNING.get_size()
 	var text_size := ZONE_BANNER_TEXT_REGION.size * artwork_scale
-	var font_size := maxi(10, floori(minf(text_size.y * 0.62, text_size.x / 8.0)))
+	var font_size := maxi(10, floori(minf(text_size.y * 0.53, text_size.x / 8.0)))
 	zone_warning_label.add_theme_font_size_override("font_size", font_size)
 	zone_warning_label.position = ZONE_BANNER_TEXT_REGION.position * artwork_scale
 	zone_warning_label.size = text_size

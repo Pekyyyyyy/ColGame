@@ -12,12 +12,15 @@ var start_tick: int = 0
 var step_count: int = 0
 var replay_count: int = 0
 var last_gameplay_tick := -1
-var snapshots: Dictionary[int, Variant] = {}
+var _snapshot_ticks: Array[int] = []
 var space: RID
 var manager: StateManager2D
 var _first_tick: bool = true
 var _enabled: bool = false
 var _last_tick: int = -1
+var snapshot_save_usec := 0
+var snapshot_load_usec := 0
+var simulation_usec := 0
 
 
 func initialize(root: Node2D, bodies: Array[Node], first_tick: int) -> void:
@@ -28,8 +31,9 @@ func initialize(root: Node2D, bodies: Array[Node], first_tick: int) -> void:
 	PhysicsServer2D.space_set_active(space, false)
 	manager = StateManager2D.new()
 	manager.root_node = root
+	manager.max_cache_length = NetworkRollback.history_limit + 2
 	add_child(manager)
-	snapshots[first_tick] = manager.export_state(space, "RustBincode")
+	_save_snapshot(first_tick)
 	NetworkRollback.before_loop.connect(_begin_loop)
 	NetworkRollback.on_prepare_tick.connect(_prepare_tick)
 	# This stage runs after every synchronizer's preparation and simulation,
@@ -41,12 +45,16 @@ func initialize(root: Node2D, bodies: Array[Node], first_tick: int) -> void:
 
 func _begin_loop() -> void:
 	_first_tick = true
+	snapshot_save_usec = 0
+	snapshot_load_usec = 0
+	simulation_usec = 0
 
 
 func arm(tick: int) -> void:
 	start_tick = tick
-	snapshots.clear()
-	snapshots[tick] = manager.export_state(space, "RustBincode")
+	manager.clear_cache()
+	_snapshot_ticks.clear()
+	_save_snapshot(tick)
 
 
 func _prepare_tick(tick: int) -> void:
@@ -60,8 +68,17 @@ func _prepare_tick(tick: int) -> void:
 		return
 	if _first_tick:
 		_first_tick = false
-		if snapshots.has(tick):
-			manager.import_state(space, snapshots[tick])
+		var snapshot_index := _snapshot_ticks.find(tick)
+		if snapshot_index >= 0:
+			var restore_started := Time.get_ticks_usec()
+			var restored := manager.load_cached_state(space, snapshot_index)
+			assert(restored, "Physics rollback snapshot is unavailable")
+			# The old future belongs to the prediction being replaced. Keep the
+			# restored tick, then append the newly simulated branch in order.
+			while _snapshot_ticks.size() > snapshot_index + 1:
+				manager.remove_cached_by_index(-1)
+				_snapshot_ticks.pop_back()
+			snapshot_load_usec += Time.get_ticks_usec() - restore_started
 		# Synchronizers restore authoritative body state after this callback.
 	# Subsequent ticks already have the preceding _step_tick's snapshot.
 	# Exporting the identical space again here doubles rollback snapshot work.
@@ -73,6 +90,7 @@ func _step_tick(tick: int) -> void:
 	if tick <= _last_tick:
 		replay_count += 1
 	_last_tick = maxi(tick, _last_tick)
+	var simulation_started := Time.get_ticks_usec()
 	if last_gameplay_tick >= 0 and tick > last_gameplay_tick:
 		# The result is committed. Only defeated bodies finish their existing motion.
 		var coasting: Array[Node] = []
@@ -86,7 +104,20 @@ func _step_tick(tick: int) -> void:
 		advance_space(participants, space, NetworkTime.ticktime, tick)
 	step_count += 1
 	stepped.emit(tick)
-	snapshots[tick + 1] = manager.export_state(space, "RustBincode")
+	simulation_usec += Time.get_ticks_usec() - simulation_started
+	_save_snapshot(tick + 1)
+
+
+func _save_snapshot(tick: int) -> void:
+	var save_started := Time.get_ticks_usec()
+	# Native cached states avoid binary serialization on every replayed tick.
+	# Trim before appending: a catch-up loop may span an entire history window.
+	while not _snapshot_ticks.is_empty() and (_snapshot_ticks[0] < NetworkRollback.history_start or _snapshot_ticks.size() >= manager.max_cache_length):
+		manager.remove_cached_by_index(0)
+		_snapshot_ticks.pop_front()
+	manager.cache_state(space, tick)
+	_snapshot_ticks.append(tick)
+	snapshot_save_usec += Time.get_ticks_usec() - save_started
 
 
 ## Advance one gameplay step. The editor lab uses the same order with a local clock.
@@ -98,9 +129,9 @@ static func advance_space(bodies: Array[Node], physics_space: RID, delta: float,
 
 
 func _end_loop() -> void:
-	for tick in snapshots.keys():
-		if tick < NetworkRollback.history_start:
-			snapshots.erase(tick)
+	while not _snapshot_ticks.is_empty() and _snapshot_ticks[0] < NetworkRollback.history_start:
+		manager.remove_cached_by_index(0)
+		_snapshot_ticks.pop_front()
 
 
 func shutdown() -> void:
@@ -111,7 +142,8 @@ func shutdown() -> void:
 	NetworkRollback.on_prepare_tick.disconnect(_prepare_tick)
 	NetworkRollback.after_process_tick.disconnect(_step_tick)
 	NetworkRollback.after_loop.disconnect(_end_loop)
-	snapshots.clear()
+	manager.clear_cache()
+	_snapshot_ticks.clear()
 	participants.clear()
 
 

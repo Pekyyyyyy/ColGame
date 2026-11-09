@@ -61,15 +61,21 @@ func _run_probe() -> void:
 	manager.set("root_node", self)
 	add_child(manager)
 	var snapshot: Variant = manager.call("export_state", space, "RustBincode")
+	manager.call("cache_state", space, 0)
 	var first := _simulate(space)
 	manager.call("import_state", space, snapshot)
 	var second := _simulate(space)
+	var restored: bool = manager.call("load_cached_state", space, 0)
+	if not restored:
+		failures.append("Native physics cache restore failed")
+	var cached_replay := _simulate(space)
 	var maximum_error := 0.0
 	for tick in range(first.size()):
 		var a: PackedVector2Array = first[tick]
 		var b: PackedVector2Array = second[tick]
 		for value in range(a.size()):
 			maximum_error = maxf(maximum_error, a[value].distance_to(b[value]))
+			maximum_error = maxf(maximum_error, a[value].distance_to(cached_replay[tick][value]))
 	if maximum_error > 0.001:
 		failures.append("Replay drift: %f" % maximum_error)
 	var fast_position := PhysicsServer2D.body_get_direct_state(fast_body.get_rid()).transform.origin

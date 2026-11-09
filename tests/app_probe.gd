@@ -27,6 +27,7 @@ var _network_samples: Array = []
 var _sample_age := 0.0
 var _max_frame_ms := 0.0
 var _previous_frame_usec := Time.get_ticks_usec()
+var _sample_max_frame_ms := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -386,6 +387,7 @@ func _process(delta: float) -> void:
 	_previous_frame_usec = frame_usec
 	if Session.phase == "playing":
 		_max_frame_ms = maxf(_max_frame_ms, wall_delta * 1000.0)
+		_sample_max_frame_ms = maxf(_sample_max_frame_ms, wall_delta * 1000.0)
 	_sample_age += delta
 	if Session.phase == "playing" and _sample_age >= 0.25:
 		_sample_age = 0.0
@@ -399,12 +401,19 @@ func _process(delta: float) -> void:
 					"throttle_limit": connection.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT),
 				})
 		_network_samples.append({
+			"unix_time": Time.get_unix_time_from_system(),
+			"round": Session.round_id,
+			"frame_max_ms": _sample_max_frame_ms,
+			"physics_save_ms": game.driver.snapshot_save_usec / 1000.0,
+			"physics_load_ms": game.driver.snapshot_load_usec / 1000.0,
+			"simulation_ms": game.driver.simulation_usec / 1000.0,
 			"rtt_ms": NetworkTime.remote_rtt * 1000.0, "tick": NetworkTime.tick,
 			"rollback_ms": NetworkPerformance.get_rollback_loop_duration_ms(),
 			"rollback_ticks": NetworkPerformance.get_rollback_ticks(),
 			"sent_state_props": NetworkPerformance.get_sent_state_props_count(),
 			"transport": transport,
 		})
+		_sample_max_frame_ms = 0.0
 	if is_instance_valid(game) and game.actors.size() == 2:
 		var victim := game.actors[1]
 		# A predicting client may already have shown the flight before the reliable result arrives.

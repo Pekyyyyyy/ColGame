@@ -18,10 +18,10 @@ import json, sys
 from pathlib import Path
 base = dict(server_exe='/opt/colgame/server/ColGameServer.x86_64',
             runtime='/var/lib/colgame/rooms', bind='127.0.0.1', http_port=18080,
-            public_host=sys.argv[1], first_port=24900, max_rooms=1, empty_timeout=60)
+            public_host=sys.argv[1], first_port=24900, max_rooms=4, max_queue=32, empty_timeout=60)
 Path('/etc/colgame/lobby.json').write_text(json.dumps(base, indent=2))
 base.update(server_exe='/opt/colgame/probe/ColGameServer.x86_64',
-            runtime='/var/lib/colgame-probe/rooms', empty_timeout=15,
+            runtime='/var/lib/colgame-probe/rooms', max_rooms=1, empty_timeout=15,
             test_args=['--ds', '--index=-1', '--players=4'])
 Path('/etc/colgame/probe.json').write_text(json.dumps(base, indent=2))
 PY

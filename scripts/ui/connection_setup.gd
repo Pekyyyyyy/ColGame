@@ -3,6 +3,7 @@ extends "res://scripts/ui/room_controls.gd"
 signal submitted(mode: int, address: String, player_name: String)
 signal draft_changed(mode: int, address: String, player_name: String)
 signal back_requested
+signal queue_cancel_requested
 const BACKDROP := preload("res://assets/ui/备战室背景.jpg")
 var mode := 3
 var room_title := ""
@@ -12,6 +13,12 @@ var listing := false
 var address := "127.0.0.1"
 var player_name := "Player"
 var canvas := Control.new()
+var queue_label: Label
+var queue_cancel: Button
+
+func _exit_tree() -> void:
+	if busy and mode == 3:
+		OnlineLobby.cancel_create()
 
 func _ready() -> void:
 	var backdrop := TextureRect.new()
@@ -101,6 +108,10 @@ func _build() -> void:
 			draft_changed.emit(mode, address, player_name))
 		address_field.text_submitted.connect(func(_value): _submit())
 	name_field.text_submitted.connect(func(_value): _submit())
+	queue_label = _label(sheet, "", Rect2(28, 350, 414, 42), 18)
+	queue_cancel = _button(sheet, "取消排队", Rect2(28, 398, 414, 36), func(): queue_cancel_requested.emit())
+	queue_cancel.name = "CancelQueue"
+	queue_cancel.visible = false
 	var enter := _button(sheet, "加入房间   →" if mode in [2, 4] else "创建房间   →" if mode == 3 else "进入备战大厅   →", Rect2(28, 445, 414, 55), _submit, false, true)
 	enter.name = "Connect"
 	_button(sheet, "返回主界面", Rect2(28, 515, 414, 36), func(): back_requested.emit())
@@ -110,10 +121,17 @@ func _submit() -> void:
 		var value := room_title if mode == 3 else room_code if mode == 4 else address
 		submitted.emit(mode, value.strip_edges(), player_name.strip_edges())
 
-func set_busy(value: bool) -> void:
+func set_busy(value: bool, allow_cancel: bool = false) -> void:
 	busy = value
 	for button in canvas.find_children("*", "Button", true, false):
 		button.disabled = value
+	queue_cancel.visible = value and allow_cancel
+	queue_cancel.disabled = false
+	if not value:
+		queue_label.text = ""
+
+func show_queue(position: int) -> void:
+	queue_label.text = "等待空闲房间 · 排队第 %d 位" % position
 
 func _refresh_rooms() -> void:
 	if listing or busy:

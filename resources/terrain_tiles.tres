@@ -1,7 +1,9 @@
-[gd_resource type="TileSet" load_steps=7 format=3]
-[ext_resource type="Texture2D" path="res://assets/terrain/grass.png" id="1"]
-[ext_resource type="Texture2D" path="res://assets/terrain/stone.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/terrain/wood.png" id="3"]
+[gd_resource type="TileSet" format=3 uid="uid://bqc4xs3bcd00"]
+
+[ext_resource type="Texture2D" uid="uid://c52sgr0mx2jp6" path="res://assets/terrain/grass.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://bmiun7s1mydsq" path="res://assets/terrain/stone.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://lverlvxkvi2m" path="res://assets/terrain/wood.png" id="3"]
+
 [sub_resource type="TileSetAtlasSource" id="Atlas0"]
 texture = ExtResource("1")
 texture_region_size = Vector2i(32, 32)
@@ -69,6 +71,7 @@ texture_region_size = Vector2i(32, 32)
 5:7/0 = 0
 6:7/0 = 0
 7:7/0 = 0
+
 [sub_resource type="TileSetAtlasSource" id="Atlas1"]
 texture = ExtResource("2")
 texture_region_size = Vector2i(32, 32)
@@ -136,6 +139,7 @@ texture_region_size = Vector2i(32, 32)
 5:7/0 = 0
 6:7/0 = 0
 7:7/0 = 0
+
 [sub_resource type="TileSetAtlasSource" id="Atlas2"]
 texture = ExtResource("3")
 texture_region_size = Vector2i(32, 32)
@@ -203,6 +207,7 @@ texture_region_size = Vector2i(32, 32)
 5:7/0 = 0
 6:7/0 = 0
 7:7/0 = 0
+
 [resource]
 tile_size = Vector2i(32, 32)
 sources/0 = SubResource("Atlas0")

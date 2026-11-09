@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="FieldItemRules" format=3]
+[gd_resource type="Resource" script_class="FieldItemRules" format=3 uid="uid://dlb5u0fe1kj0n"]
 
-[ext_resource type="Script" path="res://scripts/items/field_item_rules.gd" id="1"]
+[ext_resource type="Script" uid="uid://bqvgxhr6v4gyd" path="res://scripts/items/field_item_rules.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

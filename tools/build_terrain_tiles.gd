@@ -5,8 +5,15 @@ const OUTPUT := "res://assets/terrain/"
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(OUTPUT)
-	for pair in [["草地", "grass"], ["石头墙", "stone"], ["高塔地板", "wood"]]:
+	var grass_only := "--grass-only" in OS.get_cmdline_user_args()
+	for pair in [["草地（新）", "grass"], ["石头墙", "stone"], ["高塔地板", "wood"]]:
+		if grass_only and pair[1] != "grass":
+			continue
 		var source := Image.load_from_file("res://assets/Arts/场景/%s.png" % pair[0])
+		if source == null:
+			push_error("Missing terrain source: " + pair[0])
+			quit(1)
+			return
 		source.convert(Image.FORMAT_RGBA8)
 		source.resize(128, 128, Image.INTERPOLATE_LANCZOS)
 		var sheet := Image.create(256, 256, false, Image.FORMAT_RGBA8)
@@ -17,6 +24,10 @@ func _initialize() -> void:
 				if y == 1: piece.flip_y()
 				sheet.blit_rect(piece, Rect2i(0, 0, 128, 128), Vector2i(x, y) * 128)
 		assert(sheet.save_png(OUTPUT + pair[1] + ".png") == OK)
+	if grass_only:
+		print("Grass TileMap sheet prepared")
+		quit()
+		return
 	var tower := Image.load_from_file("res://assets/Arts/场景/高塔.png")
 	# The isolated rear ladder above the deck; discard the large transparent margins.
 	var size := Vector2(tower.get_size())

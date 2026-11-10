@@ -17,12 +17,9 @@ func build(target: ColGameArena) -> void:
 	queue_redraw()
 
 func _obstacle(points: PackedVector2Array, kind: int) -> void:
-	var source := 1
-	if kind == ArenaLayout.ObstacleKind.LOW: source = 0
-	elif kind == ArenaLayout.ObstacleKind.HIGH: source = 2
-	var mask := _fill("Obstacle", points, source)
-	if kind == ArenaLayout.ObstacleKind.LOW:
-		mask.modulate = Color("9ab482")
+	# Low obstacles use wood; high and ordinary rock obstacles use stone.
+	var source := 2 if kind == ArenaLayout.ObstacleKind.LOW else 1
+	_fill("Obstacle", points, source)
 
 func _fill(label: String, points: PackedVector2Array, source: int) -> Polygon2D:
 	# Clip tiles to the actual contour, including thin walls and fractional bounds.
@@ -57,7 +54,6 @@ func _draw() -> void:
 		outline.append(outline[0])
 		var kind := arena.layout.obstacle_kind(i)
 		var color := Color("3d4b45")
-		if kind == ArenaLayout.ObstacleKind.LOW: color = Color("486846")
-		elif kind == ArenaLayout.ObstacleKind.HIGH: color = Color("694b34")
+		if kind == ArenaLayout.ObstacleKind.LOW: color = Color("694b34")
 		draw_polyline(outline, color, 2.0, true)
 	draw_rect(arena.bounds, Color("354b3c"), false, 3.0)

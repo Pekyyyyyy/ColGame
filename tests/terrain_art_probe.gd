@@ -17,7 +17,8 @@ func _ready() -> void:
 		var ground := art.get_node("Grass/Tiles") as TileMapLayer
 		assert(ground.get_used_cells().size() > 0 and not ground.collision_enabled and not ground.navigation_enabled)
 		assert(ground.tile_set.get_source_count() == 3)
-		assert(art.get_child_count() == 1 + layout.obstacle_rects.size() + layout.obstacle_polygons.size() + layout.platforms.size())
+		assert(art.find_children("Deck*", "", true, false).is_empty(), "Legacy platform tiles overlap the platform illustration")
+		assert(art.get_child_count() == 1 + layout.obstacle_rects.size() + layout.obstacle_polygons.size())
 		for frame in 3: await get_tree().process_frame
 		if DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw

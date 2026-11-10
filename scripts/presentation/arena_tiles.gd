@@ -1,7 +1,6 @@
 extends Node2D
 ## Decoration only: collision and light occluders belong to ColGameArena.
 const TILES = preload("res://resources/terrain_tiles.tres")
-const LADDER = preload("res://assets/terrain/ladder.png")
 const CELL := 32
 var arena: ColGameArena
 
@@ -14,9 +13,7 @@ func build(target: ColGameArena) -> void:
 		_obstacle(ArenaGeometry.rectangle_polygon(rectangle), ArenaLayout.ObstacleKind.ROCK)
 	for i in arena.layout.obstacle_polygons.size():
 		_obstacle(arena.layout.obstacle_polygons[i], arena.layout.obstacle_kind(i))
-	if arena.high_points_enabled:
-		for platform in arena.platforms:
-			_fill("Deck", ArenaGeometry.rectangle_polygon(platform), 2)
+	# Platforms and their ladders are drawn once by ColGameArena using PLATFORM_ART.
 	queue_redraw()
 
 func _obstacle(points: PackedVector2Array, kind: int) -> void:
@@ -63,14 +60,4 @@ func _draw() -> void:
 		if kind == ArenaLayout.ObstacleKind.LOW: color = Color("486846")
 		elif kind == ArenaLayout.ObstacleKind.HIGH: color = Color("694b34")
 		draw_polyline(outline, color, 2.0, true)
-	if arena.high_points_enabled:
-		for i in arena.platforms.size():
-			var platform := arena.platforms[i]
-			draw_rect(platform, Color("694b34"), false, 3.0)
-			draw_line(Vector2(platform.position.x, platform.end.y - 3), platform.end - Vector2(0, 3), Color("885b40"), 6.0)
-			for side in 2:
-				var foot := arena.ladder_position(i, side)
-				var top := arena.ladder_position(i, side, true)
-				var rect := Rect2(Vector2(foot.x - 14, minf(foot.y, top.y)), Vector2(28, absf(foot.y - top.y)))
-				draw_texture_rect(LADDER, rect, false)
 	draw_rect(arena.bounds, Color("354b3c"), false, 3.0)

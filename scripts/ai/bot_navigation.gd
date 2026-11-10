@@ -10,7 +10,6 @@ var _escape_until := -1
 var _escape_goal := Vector2.ZERO
 var repaths := 0
 var _failed_routes := 0
-var _progress_goal := Vector2.ZERO
 
 func reset_progress() -> void:
 	_progress_tick = -1
@@ -28,14 +27,12 @@ func direction(ai) -> Vector2:
 		_progress_tick = ai.tick
 		_progress_point = point
 		return Vector2.ZERO
-	var progressed := point.distance_to(_progress_goal) < _progress_point.distance_to(_progress_goal) - 9.6
-	if ai.decision == "wander":
-		# A legal path around a rock can initially lead away from its endpoint.
-		progressed = point.distance_to(_progress_point) >= 9.6
+	# Following a legal detour can increase distance to the final destination.
+	# Measure actual movement for every branch, including zone evacuation.
+	var progressed := point.distance_to(_progress_point) >= 9.6
 	if _progress_tick < 0 or progressed:
 		_progress_tick = ai.tick
 		_progress_point = point
-		_progress_goal = goal
 		_failed_routes = 0
 	elif ai.tick - _progress_tick >= 60:
 		_failed_routes += 1
@@ -49,7 +46,6 @@ func direction(ai) -> Vector2:
 		_escape_until = ai.tick + 42
 		_progress_tick = ai.tick
 		_progress_point = point
-		_progress_goal = goal
 		_next_path = -1
 		goal = _escape_goal
 	var hazards: PackedVector2Array = ai.perception.hazards(ai.tick) if ai.actor.height_layer == 0 else PackedVector2Array()
@@ -57,7 +53,8 @@ func direction(ai) -> Vector2:
 	for hazard in hazards:
 		if Geometry2D.get_closest_point_to_segment(hazard, point, goal).distance_to(hazard) < 46:
 			clear = false
-	if not clear and ai.actor.height_layer == 0:
+	var following_path: bool = not clear and ai.actor.height_layer == 0
+	if following_path:
 		if ai.tick >= _next_path or goal.distance_to(_path_goal) > 24:
 			_path = ai.arena.find_path(point, goal, hazards)
 			_path_goal = goal
@@ -78,7 +75,9 @@ func direction(ai) -> Vector2:
 		var end := point + candidate * 34
 		if not traversable(ai, point, end):
 			continue
-		var score := candidate.dot(desired) * 30 - risk(ai, end)
+		# The global route may have to lead away from the circle around a wall.
+		# Zone cost must not steer us off that route; local threats still apply.
+		var score := candidate.dot(desired) * 30 - risk(ai, end, not following_path)
 		if score > best_score:
 			best_score = score
 			best_direction = candidate
@@ -124,10 +123,10 @@ func traversable(ai, from: Vector2, to: Vector2) -> bool:
 		return ai.actor.platform_index >= 0 and ai.arena.platforms[ai.actor.platform_index].grow(-radius).has_point(to)
 	return ai.arena.has_clear_path(from, to, radius, 0)
 
-func risk(ai, location: Vector2) -> float:
+func risk(ai, location: Vector2, include_zone: bool = true) -> float:
 	var cost := 0.0
 	var radius: float = ai.safe_radius
-	if radius < 10000:
+	if include_zone and radius < 10000:
 		cost += maxf(0, location.distance_to(ai.arena.center) - maxf(0, radius - 20)) * 8
 	if ai.actor.height_layer == 0:
 		for hazard in ai.perception.hazards(ai.tick):

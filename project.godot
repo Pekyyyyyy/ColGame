@@ -16,6 +16,10 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene.cloud_probe="res://tests/app_probe.tscn"
 run/flush_stdout_on_print.dedicated_server=true
 
+[audio]
+
+buses/default_bus_layout="uid://bs8k2mbhb75wx"
+
 [autoload]
 
 NetworkTime="*uid://cnqdxyjptkfvp"

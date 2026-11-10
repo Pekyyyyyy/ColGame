@@ -12,6 +12,8 @@ signal ready_requested(value: bool)
 signal start_requested
 signal leave_requested
 signal lobby_requested
+signal page_changed(page: String)
+signal result_presented(won: bool)
 
 const RoomControls := preload("res://scripts/ui/room_controls.gd")
 const RoomBoard := preload("res://scripts/ui/room_board.gd")
@@ -103,7 +105,12 @@ var elimination_reason: Label
 var elimination_icon: TextureRect
 var _elimination_shown := false
 var _elimination_tween: Tween
-var page := "menu"
+var page := "menu":
+	set(value):
+		if page == value:
+			return
+		page = value
+		page_changed.emit(page)
 var _room: Dictionary = {}
 var _result_data: Dictionary = {}
 var _result_page := 0
@@ -551,6 +558,10 @@ func show_credits() -> void:
 	_label("制作人员", 36)
 	_label("策划、程序、美术与测试", 20)
 	_label("HEY，BUMP 团队", 18, null).add_theme_color_override("font_color", RoomBoard.MUTED)
+	_label("音乐致谢", 24).add_theme_color_override("font_color", RoomBoard.LIME)
+	_label("音乐采自以下作品，感谢创作者：", 18).add_theme_color_override("font_color", RoomBoard.MUTED)
+	_label("Darren_Hirst - Magic forest", 20)
+	_label("Grand_Project - funky_30sec", 20)
 	_button("返回主界面", show_menu)
 
 func show_room(snapshot: Dictionary) -> void:
@@ -732,6 +743,7 @@ func show_result(result: Dictionary) -> void:
 	_render_result_page()
 	result_layout.show()
 	_layout_result_layer()
+	result_presented.emit(int(result.winner_id) == int(_room.get("local_id", multiplayer.get_unique_id())))
 
 func _render_result_page() -> void:
 	for child in result_content.get_children():

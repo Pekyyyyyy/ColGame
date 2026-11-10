@@ -2,6 +2,8 @@
 
 本项目使用以下组件；版本及下载包 SHA-256 见 `dependencies.lock.json`。
 
+按钮音效使用 [Kenney Interface Sounds 1.0](https://kenney.nl/assets/interface-sounds) 的 `click_003.ogg`，许可为 CC0。原始许可位于 `assets/audio/Kenney-License.txt`，Windows 导出附带 `licenses/kenney-interface-sounds.txt`。局内、局外和胜负音频由用户提供；来源、处理方式及校验值见 [场景音频说明](assets/audio/README.md)。
+
 碰撞素材使用 [Kenney Impact Sounds 1.0](https://kenney.nl/assets/impact-sounds) 和 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack)，均为 CC0。8 个音效由原始录音剪辑和混音而成，另使用 2 张粒子贴图。原始许可位于 `assets/feedback/audio/License.txt` 和 `assets/feedback/particles/License.txt`。Windows 导出附带 `licenses/kenney-impact-sounds.txt` 和 `licenses/kenney-particle-pack.txt`。[资源清单与 SHA-256](assets/feedback/README.md)
 
 - Godot 4.7.2，MIT。引擎及其内置第三方库的许可信息由 `Engine.get_license_text()`、`Engine.get_copyright_info()` 和 `Engine.get_license_info()` 导出到发行包的 `licenses/GODOT_COPYRIGHT.txt`。

@@ -32,6 +32,7 @@ func initialize(owner_perception: LocalPerception) -> void:
 	perception = owner_perception
 	for index in MAX_VOICES:
 		var voice := AudioStreamPlayer2D.new()
+		voice.bus = &"Gameplay"
 		add_child(voice)
 		voices.append(voice)
 

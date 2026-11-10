@@ -7,6 +7,7 @@ extends Node
 @export var map_seed: int = -1
 
 var ui: ColGameUI
+var scene_audio: SceneAudio
 var game: ColGameMatch
 var bot_mode := false
 
@@ -51,6 +52,9 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color.BLACK)
 	ui = ColGameUI.new()
 	add_child(ui)
+	scene_audio = SceneAudio.new()
+	add_child(scene_audio)
+	scene_audio.initialize(ui)
 	ui.solo_requested.connect(Session.start_solo)
 	ui.host_requested.connect(Session.host)
 	ui.join_requested.connect(Session.join)

@@ -42,4 +42,5 @@ Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/beehave/LICENSE') -Destin
 Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/godot_state_charts/LICENSE') -Destination (Join-Path $licenses 'godot-state-charts.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'assets/feedback/audio/License.txt') -Destination (Join-Path $licenses 'kenney-impact-sounds.txt')
 Copy-Item -LiteralPath (Join-Path $projectRoot 'assets/feedback/particles/License.txt') -Destination (Join-Path $licenses 'kenney-particle-pack.txt')
+Copy-Item -LiteralPath (Join-Path $projectRoot 'assets/audio/Kenney-License.txt') -Destination (Join-Path $licenses 'kenney-interface-sounds.txt')
 Write-Output "Export ready: $destination"

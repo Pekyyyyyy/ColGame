@@ -280,6 +280,7 @@ func _play_audio(event: Dictionary) -> void:
 	if collision_feedback.heard_knockout(event):
 		return
 	var player := AudioStreamPlayer2D.new()
+	player.bus = &"Gameplay"
 	player.stream = _tones.get(event.type, _tones.step)
 	player.position = event.position
 	player.max_distance = match_node.rules.hearing_distance

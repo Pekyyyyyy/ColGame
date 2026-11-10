@@ -1,0 +1,71 @@
+{
+  "menu": {
+    "source": "grand_project-funky_30sec-局内.mp3",
+    "source_sha256": "b587a319d1f661c855a6a8f5bf6b6c6c34b893ba782eaefc321870856e1813b3",
+    "duration": 15.36,
+    "peak_dbfs": -13.53,
+    "loudness": {
+      "input_i": -23.08,
+      "input_tp": -13.25,
+      "input_lra": 0.7
+    },
+    "loop_region": [
+      7.705,
+      15.36,
+      0.06
+    ],
+    "seam_delta_dbfs": -38.21
+  },
+  "battle": {
+    "source": "darren_hirst-magic-forest-局外.mp3",
+    "source_sha256": "645dc30a9acaabd43b62c1840c5d4fa8f7d5b7186ba72b5cb4300b04d29c22ef",
+    "duration": 90.0,
+    "peak_dbfs": -4.98,
+    "loudness": {
+      "input_i": -22.99,
+      "input_tp": -4.97,
+      "input_lra": 6.7
+    },
+    "loop_region": [
+      9.025,
+      90.0,
+      0.12
+    ],
+    "seam_delta_dbfs": -56.29
+  },
+  "victory": {
+    "source": "victory sound.mp3",
+    "source_sha256": "41de4b9f72486f30a5953c26dd17fd76c491e86f1693f82976c9b8bc4f1231a8",
+    "duration": 1.9324,
+    "peak_dbfs": -13.39,
+    "loudness": {
+      "input_i": -23.0,
+      "input_tp": -13.36,
+      "input_lra": 0.0
+    },
+    "loop_region": null,
+    "seam_delta_dbfs": null
+  },
+  "defeat": {
+    "source": "defeat sound.mp3",
+    "source_sha256": "fea96aa1b00e05d92481de03ab761881fede8e66567558c2ccbe25e7f7913fdc",
+    "duration": 2.3235,
+    "peak_dbfs": -11.76,
+    "loudness": {
+      "input_i": -22.97,
+      "input_tp": -11.75,
+      "input_lra": 0.0
+    },
+    "loop_region": null,
+    "seam_delta_dbfs": null
+  },
+  "button": {
+    "source": "click_003.ogg",
+    "source_sha256": "2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292",
+    "duration": 0.0189,
+    "peak_dbfs": -20.23,
+    "loudness": {},
+    "loop_region": null,
+    "seam_delta_dbfs": null
+  }
+}

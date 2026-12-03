@@ -1,36 +1,34 @@
-# Godot generated cache and imported translations.
+# Godot generated cache, translations, and local export credentials.
 .godot/
 *.translation
+.nomedia
+export.cfg
+export_credentials.cfg
+*.tmp
 
 # C# build output and local IDE state.
 .vs/
 .idea/
+.mono/
 bin/
 obj/
 *.user
 *.suo
+data_*/
+mono_crash.*.json
+
+# Python caches and local environment settings.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+!.env.example
 
 # Local exported builds.
 /build/
 /dist/
-/server/__pycache__/
-
-# Godot 4+ 专有忽略
-.godot/
-.nomedia
-
-# Godot 相关临时与导出配置
-export.cfg
-export_credentials.cfg
-*.tmp
-*.translation
-
-# Mono / C# 专有忽略 (如果你使用的是 C# 版本)
-.mono/
-data_*/
-mono_crash.*.json
-
-# 导出构建产物
 *.exe
 *.dll
 *.pck
@@ -41,7 +39,7 @@ mono_crash.*.json
 !/addons/godot-rapier2d/bin/libgodot_rapier.windows.x86_64-pc-windows-msvc.dll
 !/addons/godot-rapier2d/bin/libgodot_rapier.linux.x86_64-unknown-linux-gnu.so
 
-# 操作系统生成的文件
+# Operating-system generated files.
 .DS_Store
 Thumbs.db
 desktop.ini

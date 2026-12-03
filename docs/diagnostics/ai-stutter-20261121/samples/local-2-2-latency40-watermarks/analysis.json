@@ -1,0 +1,51 @@
+{
+  "folder": "local-2-2-latency40-watermarks",
+  "runtime_errors": 0,
+  "max_position_error": 0,
+  "clients": {
+    "samples": 108,
+    "rollback_ms": {
+      "mean": 20.259,
+      "p95": 36.0,
+      "max": 53.0
+    },
+    "rollback_ticks": {
+      "mean": 12.111,
+      "p95": 22,
+      "max": 33
+    },
+    "frame_max_ms": {
+      "mean": 30.354,
+      "p95": 47.036,
+      "max": 61.216
+    },
+    "rtt_ms": {
+      "mean": 101.037,
+      "p95": 118.5,
+      "max": 118.5
+    }
+  },
+  "server": {
+    "samples": 54,
+    "rollback_ms": {
+      "mean": 9.537,
+      "p95": 12.0,
+      "max": 14.0
+    },
+    "rollback_ticks": {
+      "mean": 5.111,
+      "p95": 6,
+      "max": 7
+    },
+    "frame_max_ms": {
+      "mean": 19.929,
+      "p95": 21.422,
+      "max": 21.679
+    },
+    "rtt_ms": {
+      "mean": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    }
+  }
+}

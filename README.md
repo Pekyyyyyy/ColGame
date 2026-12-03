@@ -2,6 +2,25 @@
 
 GDScript Windows 单人／局域网／独立服务器派对游戏原型，采用俯视 2D 刚体、精灵排序和双高度层呈现 2.5D 场景。支持真人与陪练 AI 合计最多 4 席，包含听声探测、蓄力冲撞、高点、怪物、陷阱和缩圈。玩家角色使用猪、狗、兔、猴四套序列帧，冲撞使用 Kenney 免费音效和粒子素材，其余声音与 UI 使用占位素材。
 
+游戏内名称为「HEY，BUMP」。[演示视频与制作源文件](docs/media/README.md) · [工作区与归档说明](docs/workspace.md) · [第三方素材说明](THIRD_PARTY_NOTICES.md)
+
+## 获取项目
+
+```powershell
+git clone https://github.com/Pekyyyyyy/ColGame.git
+cd ColGame
+```
+
+仓库保留原有提交历史，并包含游戏源码、美术与音频资源、插件运行库、测试、工具和文档。Godot 引擎需单独安装；版本以 [dependencies.lock.json](dependencies.lock.json) 为准。首次导入及验证命令见下文「验证与导出」。
+
+| 目录 | 内容 |
+| --- | --- |
+| `scenes/`、`scripts/`、`shaders/` | 游戏场景、逻辑与着色器 |
+| `assets/`、`resources/` | 美术、音频、地图和玩法配置 |
+| `addons/` | 已锁定版本的第三方插件与项目编辑器插件 |
+| `server/`、`tools/`、`tests/` | 大厅服务、构建工具和验证用例 |
+| `docs/` | 设计、运行说明、性能诊断和演示素材 |
+
 ## 开始游玩
 
 1. 使用 Godot **4.7.2** 导入 `project.godot`，等待扫描完成后按 F5。

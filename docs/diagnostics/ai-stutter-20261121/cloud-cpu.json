@@ -1,0 +1,31 @@
+{
+  "input": {
+    "max_ms": 9.665,
+    "mean_ms": 1.218,
+    "p95_ms": 2.944
+  },
+  "layout": "a9576442b6a037c1473cf1cd633abd62b3b49df753d03b08dc82eb2dd31c89df",
+  "path_cache_hits": 2589,
+  "path_queries": 274,
+  "physics": {
+    "max_ms": 1.649,
+    "mean_ms": 0.352,
+    "p95_ms": 0.596
+  },
+  "snapshot": {
+    "max_ms": 1.958,
+    "mean_ms": 0.639,
+    "p95_ms": 0.89
+  },
+  "total": {
+    "max_ms": 13.112,
+    "mean_ms": 3.329,
+    "p95_ms": 6.218
+  },
+  "wave_steps": 4140,
+  "world": {
+    "max_ms": 7.586,
+    "mean_ms": 1.12,
+    "p95_ms": 2.168
+  }
+}

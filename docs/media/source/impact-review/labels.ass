@@ -1,0 +1,15 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 768
+PlayResY: 432
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Microsoft YaHei,22,&H00F1ECE3,&H00FFFFFF,&H00251B1A,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,22,18,18,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,正面撞墙　/　原版
+Dialogue: 0,0:00:02.00,0:00:04.00,Default,,0,0,0,,正面撞墙　/　调整后
+Dialogue: 0,0:00:04.00,0:00:06.00,Default,,0,0,0,,擦墙　/　原版
+Dialogue: 0,0:00:06.00,0:00:08.00,Default,,0,0,0,,擦墙　/　调整后
+Dialogue: 0,0:00:08.00,0:00:10.00,Default,,0,0,0,,撞到角色　/　原版
+Dialogue: 0,0:00:10.00,0:00:12.00,Default,,0,0,0,,撞到角色　/　调整后

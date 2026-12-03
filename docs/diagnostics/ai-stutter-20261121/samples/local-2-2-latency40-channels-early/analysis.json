@@ -1,0 +1,51 @@
+{
+  "folder": "local-2-2-latency40-channels-early",
+  "runtime_errors": 0,
+  "max_position_error": 0,
+  "clients": {
+    "samples": 109,
+    "rollback_ms": {
+      "mean": 20.697,
+      "p95": 34.0,
+      "max": 45.0
+    },
+    "rollback_ticks": {
+      "mean": 12.495,
+      "p95": 20,
+      "max": 30
+    },
+    "frame_max_ms": {
+      "mean": 30.502,
+      "p95": 45.219,
+      "max": 51.349
+    },
+    "rtt_ms": {
+      "mean": 98.94,
+      "p95": 108.5,
+      "max": 108.5
+    }
+  },
+  "server": {
+    "samples": 54,
+    "rollback_ms": {
+      "mean": 9.278,
+      "p95": 12.0,
+      "max": 12.0
+    },
+    "rollback_ticks": {
+      "mean": 5.074,
+      "p95": 6,
+      "max": 7
+    },
+    "frame_max_ms": {
+      "mean": 20.011,
+      "p95": 20.791,
+      "max": 21.215
+    },
+    "rtt_ms": {
+      "mean": 0.0,
+      "p95": 0.0,
+      "max": 0.0
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # HEY，BUMP 项目交接
 
-当前 Godot 编辑器打开的游戏工程为 `E:\gamejam\ColGame1\ColGame`，入口为 `project.godot` 指向的 `scenes/main.tscn`。`E:\gamejam\ColGame` 是先前聊天工作区的独立旧原型。
+当前工程为本仓库根目录下的 `project.godot`，入口为 `scenes/main.tscn`。GitHub 仓库为 `https://github.com/Pekyyyyyy/ColGame`。下文保留历史交接记录，其中的绝对路径和临时测试副本路径仅代表当时的环境，不作为当前工作目录。
 
 ## 2026-11-09 陪练攻击性
 
